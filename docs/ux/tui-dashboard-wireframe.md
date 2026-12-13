@@ -33,7 +33,7 @@ Last Refresh: 14:24
 │  ripgrep      Confirmed                 13.0.0-1  Publish      14.1.1-1       No         LOW                       │
 │  units        Published                 2.24-1    —            —              Yes        LOW      2                │
 │                                                                                                                    │
-│ ^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C ...  ? more                        │
+│ ^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c ...  ? more                        │
 └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ┌────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ Operations                                                                                                         │  ← App level
@@ -128,10 +128,17 @@ Columns, in order:
 | Local | Commits on local `master` not on upstream (below) |
 | Behind | `↑N`: commits behind upstream, i.e. fetched but not merged. Blank when 0 |
 
-A package whose remotes cannot be read is left out of the table: it has no
-`origin` or no `upstream` remote, or git fails on its clone. Each one is
-written to the error log with the reason (git's error, or "no
-origin/upstream remotes found"), and the status bar names them (§ 7).
+A package whose clone is not a curated one is left out of the table: it
+has no `origin` or no `upstream` remote. Each one is written to the error
+log with the reason ("no origin/upstream remotes found"), and the status
+bar names them (§ 7).
+
+A package whose clone cannot be read (git fails on it, say its `.git` is
+unreadable) is not left out: whether its remotes are right is unknown, and
+a failed read is never a fact (#404). It is listed, the remote check is
+written to the error log, and its row shows what its reads give (§ State):
+`⚠` and, when a read its state depends on failed, `unknown`. Once the
+clone can be read again, the next load checks its remotes.
 
 If git cannot be started at all (not installed, not on `PATH`), or the
 load times out or is cancelled, the list is not loaded and no package is
@@ -179,6 +186,7 @@ from git at a commit:
 | Review Pending, Approved, first review | `Review Pending → 1.11.0-1` | The reviewed commit. A first review has no base commit |
 | Rejected | `Rejected 1.11.0-1` | The reviewed commit |
 | Merged, Built, Confirmed, Published | `Merged 1.11.0-1` | Local `master` HEAD: what Build builds, and what Published compares against |
+| unknown (a read the state depends on failed, #404) | `⚠ unknown` | — |
 
 - Next Action shows no versions. It always sits beside State, so the
   same pair would show twice.
@@ -202,10 +210,25 @@ from git at a commit:
   of the package (Available shows `?` for it). A failed git read is
   written to the error log.
 - Sorting and filtering go by the state, not the versions.
+- `unknown` means a read the state depends on failed: the review, the
+  merge check, local HEAD or the last success (`workflow.md` § Dashboard
+  / Package Details). The row's Merge, Build, Confirm and Publish are
+  unavailable ("state unknown"); Fetch and Refresh still work. The row
+  counts in the Packages card only, in no lifecycle card.
+- `⚠` before the state marks a row whose last load had any failed read,
+  whether or not the state depends on it: `⚠ unknown`, or `⚠ Review
+  Pending` when, say, the clone of a package with a Pending review cannot
+  be read. The status bar names the package (§ 7); Package Details shows
+  each failed read as a warning row, and the error log has the error
+  (#404). A column whose own read failed shows `?`, never a value: Risk
+  without the review, Published without the last success (or, for a
+  published build, without HEAD), and Local as `? local`; Behind is
+  blank.
 
 #### Next Action
 
-Derived from the lifecycle state.
+Derived from the same mapping as the actions (#404), so it never names an
+action that is unavailable.
 
 | State | Next Action |
 | --- | --- |
@@ -216,11 +239,13 @@ Derived from the lifecycle state.
 | Built | Confirm |
 | Confirmed | Publish |
 | Published | — |
+| unknown | — |
 | any other state | — |
 
-Not Reviewed normally cannot be seen: Import creates the review, and
-loading the Dashboard creates a missing one for older packages. It shows
-only when that creation failed, which is also written to the error log.
+Not Reviewed normally cannot be seen: Import creates the review, and the
+TUI creates a missing one at startup (#547). It shows only when that
+creation failed, which is also written to the error log; Fetch creates
+the review.
 
 Building has no state of its own between Merged and Built. Build progress
 is shown in the Operations Panel (§ 7), not by a Next Action.
@@ -309,12 +334,12 @@ Actions, in bar order:
 | `^PgDn` / `^PgUp` | Next / previous card | Always |
 | `^O` | Toggle sort | Packages card selected |
 | `Enter` | Open Package Details | A row is selected |
-| `M` | Merge | State is Approved and commits behind > 0 |
-| `F` | Fetch | A row is selected |
-| `R` | Refresh | Always |
-| `B` | Build | State is Merged, Built, Confirmed or Published (a rebuild from the last three) |
-| `C` | Confirm | State is Built |
-| `P` | Publish | State is Confirmed |
+| `m` | Merge | State is Approved and commits behind > 0 |
+| `f` | Fetch | A row is selected |
+| `r` | Refresh | Always |
+| `b` | Build | State is Merged, Built, Confirmed or Published (a rebuild from the last three) |
+| `c` | Confirm | State is Built |
+| `p` | Publish | State is Confirmed |
 
 These conditions follow `workflow.md` § Action Availability. Actions apply
 to the selected row only.
@@ -324,7 +349,7 @@ Build always goes through the Build confirmation flow (`workflow.md`
 Confirm always goes through the Confirm modal (`workflow.md` § Confirm
 Confirmation, #525); its `a` opens Package Details on the Artifacts tab.
 
-`R` reloads the package list, review data and AUR check. If the list is
+`r` reloads the package list, review data and AUR check. If the list is
 empty (for example because the first load failed), it shows the loading
 state while retrying; otherwise the rows update in place.
 
@@ -335,7 +360,7 @@ state while retrying; otherwise the rows update in place.
 | Situation | Shown |
 | --- | --- |
 | Package list loading | `Loading packages...` |
-| Package list failed to load, including git not starting (§ 4) | `Error loading packages: <error>` (press `R` to retry); the error is also written to the error log |
+| Package list failed to load, including git not starting (§ 4) | `Error loading packages: <error>` (press `r` to retry); the error is also written to the error log |
 | No curated packages | `No curated packages found.` |
 | Packages found, but every one left out (§ 4) | `No packages loaded: <N> left out (see the error log).` |
 | Review data still loading | A plain list of package names, each with its state or `(loading...)`; cards, toolbar and columns appear once every package's data has arrived |
@@ -359,7 +384,7 @@ Drawn by the App, around every screen, not by the Dashboard:
   `aur-curator`, the running version dimmed (the same value as
   `--version`, #481) and the workspace path; the second shows the last refresh
   time (`Last Refresh: HH:MM`): when the package list last loaded
-  successfully, at start or on `R`. A failed load leaves it (the
+  successfully, at start or on `r`. A failed load leaves it (the
   Dashboard shows the error); before the first load it is `—`.
   Navigating does not change it (#532).
 - **Toast row**: the very first line, above the header. Short messages
@@ -376,7 +401,11 @@ Drawn by the App, around every screen, not by the Dashboard:
   packages out (§ 4), it also shows
   `⚠ <N> package(s) not loaded (see the error log): a, b, c`, naming up to
   three and then `+<M> more`, on every screen, until a load leaves none
-  out (#513).
+  out (#513). When a package's last load had a failed read (§ State),
+  it shows `⚠ Could not read: a, b, c (see the error log)`, named the
+  same way, until that package's reads succeed (#404). With both, they
+  are one warning: `⚠ 1 package not loaded (see the error log): x; could
+  not read: a`.
 
 ---
 

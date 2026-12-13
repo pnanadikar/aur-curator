@@ -65,7 +65,7 @@ func (s *ReviewStore) Save(pkgName domain.PackageName, review *domain.Review) er
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(file, data, 0o600); err != nil {
+	if err := writeFileAtomic(file, data); err != nil {
 		return fmt.Errorf("write review for %s: %w", pkgName, err)
 	}
 	return nil

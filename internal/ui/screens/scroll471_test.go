@@ -122,7 +122,9 @@ func TestReviewOtherKeysDoNotScroll471(t *testing.T) {
 }
 
 // TestReviewLineScrollBlocked471: no line scrolling with the Approve
-// modal open (its notes input owns the keys) or while loading.
+// modal open (its notes input owns the keys). During this screen's
+// Analyze line scrolling works (#551); before the review has loaded there
+// is nothing to scroll.
 func TestReviewLineScrollBlocked471(t *testing.T) {
 	model := pressReview(t, reviewWithLongPanes(t), tea.KeyMsg{Type: tea.KeyEnter})
 	if model.modal == nil {
@@ -134,10 +136,18 @@ func TestReviewLineScrollBlocked471(t *testing.T) {
 	}
 
 	model = reviewWithLongPanes(t)
+	model.analyzing = true
+	model = pressReview(t, model, downKeyMsg, jKeyMsg)
+	if got := model.diffPane.ScrollPosition(); got != 2 {
+		t.Fatalf("scrolled to %d during an Analyze, want 2 (#551)", got)
+	}
+
+	model = reviewWithLongPanes(t)
 	model.loading = true
+	model.review = nil
 	model = pressReview(t, model, downKeyMsg, jKeyMsg)
 	if got := model.diffPane.ScrollPosition(); got != 0 {
-		t.Fatalf("scrolled to %d while loading", got)
+		t.Fatalf("scrolled to %d before the review loaded", got)
 	}
 }
 

@@ -63,7 +63,7 @@ func TestLoadReviewUsesStoredRange387(t *testing.T) {
 		Status: domain.ReviewApproved, FindingsStatus: domain.FindingsNotRun,
 	})
 
-	msg := screen.loadReviewCmd()()
+	screen, msg := loadFromStore(screen)
 	if g.reviewDiffCalls != 1 || g.base != "base1234567" || g.upstream != "up76543210" {
 		t.Fatalf("ReviewDiff calls=%d range=%q→%q, want 1 call base1234567→up76543210",
 			g.reviewDiffCalls, g.base, g.upstream)

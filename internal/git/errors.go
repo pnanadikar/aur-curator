@@ -13,6 +13,13 @@ func CannotStart(err error) bool {
 	return errors.As(err, &execErr)
 }
 
+// NoSuchRemote reports whether err says a remote does not exist: `git
+// remote get-url` exits 2 for that (git-remote(1)). It is a fact about
+// the clone, unlike a clone git cannot read, which exits 128 (#404).
+func NoSuchRemote(err error) bool {
+	return isExitCode(err, 2)
+}
+
 // Sentinel errors returned by Import and Remove.
 var (
 	ErrCreateRepository  = errors.New("create repository")

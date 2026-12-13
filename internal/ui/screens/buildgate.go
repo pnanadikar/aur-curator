@@ -2,16 +2,15 @@ package screens
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/pramod/aur-curator/internal/checksum"
 	"github.com/pramod/aur-curator/internal/deps"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/git"
@@ -395,23 +394,12 @@ func (g BuildGate) rebuildCheckCmd() tea.Cmd {
 				store.NewStorePaths(d.Config.RootPath).BuildArtifactsDir(artifact.BuildID),
 				artifact.Filename,
 			)
-			if sha256Hash(artifactFile) != artifact.Checksum {
+			// Unreadable counts as corrupted, like a different checksum.
+			if sum, err := checksum.File(artifactFile); err != nil || sum != artifact.Checksum {
 				out.verified = false
 				break
 			}
 		}
 		return out
 	}
-}
-
-// sha256Hash computes the lowercase hex SHA-256 digest of the file at
-// path, or "" if it cannot be read. Same algorithm as build artifact
-// recording in internal/build/engine.go.
-func sha256Hash(path string) string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	h := sha256.Sum256(data)
-	return fmt.Sprintf("%x", h)
 }

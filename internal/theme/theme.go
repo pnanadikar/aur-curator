@@ -115,15 +115,6 @@ func ModalStyle() lipgloss.Style {
 		Background(lipgloss.Color("236"))
 }
 
-// ActionBarStyle is the action bar's background. Not used at present: the
-// action bar styles its entries with ActionBarEnabledStyle and
-// ActionBarDimmedStyle.
-func ActionBarStyle() lipgloss.Style {
-	return lipgloss.NewStyle().
-		Background(lipgloss.Color("238")).
-		Padding(0, 1)
-}
-
 // ActionBarEnabledStyle is an available action in the action bar.
 func ActionBarEnabledStyle() lipgloss.Style {
 	return lipgloss.NewStyle().

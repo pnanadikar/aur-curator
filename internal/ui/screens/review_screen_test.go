@@ -2,6 +2,7 @@ package screens
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -66,7 +67,7 @@ func TestReviewScreenApproveRequiresConfirmation(t *testing.T) {
 		t.Fatal("approve with empty notes should save review")
 	}
 
-	msg := cmd()
+	msg := decide(t, screen, cmd)
 	updated, cmd = screen.Update(msg)
 	screen = updated
 	if cmd == nil {
@@ -126,11 +127,11 @@ func TestReviewScreenRejectSkipStoresEmptyRationale(t *testing.T) {
 		t.Fatal("skip should save rejected review")
 	}
 
-	msg := cmd()
+	msg := decide(t, screen, cmd)
 
 	_, cmd = screen.Update(msg)
 	if cmd == nil {
-		t.Fatal("expected sequence command from reviewSavedMsg")
+		t.Fatal("expected sequence command from DecisionSavedMsg")
 	}
 
 	result := cmd()
@@ -211,11 +212,11 @@ func TestReviewScreenSaveErrorDispatchesToastAndBack(t *testing.T) {
 		t.Fatal("approve with empty rationale should save review")
 	}
 
-	result := cmd()
+	result := decide(t, model, cmd)
 	updated, cmd = model.Update(result)
 	model = updated
 	if cmd == nil {
-		t.Fatal("expected sequence command from reviewSavedMsg")
+		t.Fatal("expected sequence command from DecisionSavedMsg")
 	}
 
 	result = cmd()
@@ -276,11 +277,11 @@ func TestReviewScreenAutoMerge_ApproveWithAutoMerge(t *testing.T) {
 		t.Fatal("approve with empty rationale should save review")
 	}
 
-	result := cmd()
+	result := decide(t, model, cmd)
 	updated, cmd = model.Update(result)
 	model = updated
 	if cmd == nil {
-		t.Fatal("expected sequence command from reviewSavedMsg")
+		t.Fatal("expected sequence command from DecisionSavedMsg")
 	}
 
 	v := reflect.ValueOf(cmd())
@@ -334,10 +335,10 @@ func TestReviewScreenAutoMerge_ApproveWithoutAutoMerge(t *testing.T) {
 		t.Fatal("approve with empty rationale should save review")
 	}
 
-	result := cmd()
+	result := decide(t, model, cmd)
 	_, cmd = model.Update(result)
 	if cmd == nil {
-		t.Fatal("expected sequence command from reviewSavedMsg")
+		t.Fatal("expected sequence command from DecisionSavedMsg")
 	}
 
 	v := reflect.ValueOf(cmd())
@@ -390,11 +391,11 @@ func TestReviewScreenAutoMerge_RejectNoMerge(t *testing.T) {
 	}
 
 	// Run the save cmd, then run the sequence it returns
-	result := cmd()
+	result := decide(t, model, cmd)
 	updated, cmd = model.Update(result)
 	model = updated
 	if cmd == nil {
-		t.Fatal("expected sequence command from reviewSavedMsg")
+		t.Fatal("expected sequence command from DecisionSavedMsg")
 	}
 
 	seqVal := reflect.ValueOf(cmd)
@@ -548,7 +549,7 @@ func TestReviewScreenNoOpApproveOnDecidedReview(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("approve with empty notes should save review")
 	}
-	msg := cmd()
+	msg := decide(t, screen, cmd)
 	updated, _ = screen.Update(msg)
 	screen = updated
 	if screen.review.Status != domain.ReviewApproved {
@@ -586,7 +587,7 @@ func TestReviewScreenNoOpRejectOnDecidedReview(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("reject should save review")
 	}
-	msg := cmd()
+	msg := decide(t, screen, cmd)
 	updated3, _ := screen.Update(msg)
 	screen = updated3
 	if screen.review.Status != domain.ReviewRejected {
@@ -619,30 +620,32 @@ func TestReviewScreenNoOpAnalyzeOnDecidedReview(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("approve with empty notes should save review")
 	}
-	msg := cmd()
+	msg := decide(t, screen, cmd)
 	updated, _ = screen.Update(msg)
 	screen = updated
 	if screen.review.Status != domain.ReviewApproved {
 		t.Fatalf("status = %v, want approved", screen.review.Status)
 	}
 
-	before := screen.loading
 	updated2, cmd2 := screen.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
 	screen2 := updated2
-	if screen2.loading != before {
-		t.Fatal("a on an already-decided review should not start loading")
+	if screen2.analyzing {
+		t.Fatal("a on an already-decided review should not start analyzing")
 	}
 	if cmd2 != nil {
 		t.Fatal("a on an already-decided review should return no command")
 	}
 }
 
+// TestReviewScreenViewShowsLoadingIndicatorWithContent: the analyzer
+// indicator shows while this screen's Analyze runs (#551: only then),
+// with the review still rendered.
 func TestReviewScreenViewShowsLoadingIndicatorWithContent(t *testing.T) {
 	t.Parallel()
 
 	model, _ := newTestReviewScreen(t)
 	model, _ = loadReadyScreen(t, model)
-	model.loading = true
+	model.analyzing = true
 
 	view := model.View()
 	if !strings.Contains(view, "Running analyzers…") {
@@ -846,7 +849,7 @@ func TestApproveWithFindingsConfirmSavesReview(t *testing.T) {
 	}
 
 	// Run the save command
-	result := cmd()
+	result := decide(t, screen, cmd)
 	updated, _ = screen.Update(result)
 	screen = updated
 
@@ -888,7 +891,7 @@ func TestRejectFlowSkipsReasonWhenEmpty(t *testing.T) {
 		t.Fatal("reject skip should save review")
 	}
 
-	result := cmd()
+	result := decide(t, screen, cmd)
 	updated, _ = screen.Update(result)
 	screen = updated
 
@@ -933,7 +936,7 @@ func TestRejectFlowAcceptsReasonWhenProvided(t *testing.T) {
 		t.Fatal("reject with reason should save review")
 	}
 
-	result := cmd()
+	result := decide(t, screen, cmd)
 	updated, _ = screen.Update(result)
 	screen = updated
 
@@ -984,7 +987,7 @@ func loadReadyScreen(t *testing.T, model ReviewScreen) (ReviewScreen, tea.Cmd) {
 
 // fakeGitProvider satisfies the full git.Provider interface. These tests
 // never actually invoke it — loadReadyScreen injects reviewLoadedMsg
-// directly rather than driving Init()/loadReviewCmd() — but the field
+// directly rather than driving a load (loadFromStore) — but the field
 // type on ReviewScreen is git.Provider, so every method must be present
 // for this to compile, even the ones this test file never exercises.
 type fakeGitProvider struct{}
@@ -1507,8 +1510,8 @@ func TestReviewScreenOperationCompletedMsgReloadsAndClearsLoading(t *testing.T) 
 				if cmd == nil {
 					t.Fatal("expected a reload cmd")
 				}
-				if _, ok := cmd().(reviewLoadedMsg); !ok {
-					t.Fatal("reload cmd did not produce a reviewLoadedMsg")
+				if _, ok := cmd().(msgs.SnapshotWantedMsg); !ok {
+					t.Fatal("reload cmd did not ask for the snapshot")
 				}
 			} else if cmd != nil {
 				t.Fatalf("expected nil cmd, got %T", cmd())
@@ -1587,10 +1590,10 @@ func TestReviewScreenBackFromApprovedReviewSetsChangedTrue(t *testing.T) {
 		t.Fatal("approve with empty notes should save review")
 	}
 
-	result := cmd()
+	result := decide(t, model, cmd)
 	_, cmd = model.Update(result)
 	if cmd == nil {
-		t.Fatal("expected sequence command from reviewSavedMsg")
+		t.Fatal("expected sequence command from DecisionSavedMsg")
 	}
 
 	seqVal := reflect.ValueOf(cmd())
@@ -1650,5 +1653,167 @@ func TestReviewScreenActionBarDimmedState(t *testing.T) {
 				t.Errorf("compact bar shows reason text: %q", bar)
 			}
 		})
+	}
+}
+
+// decide runs cmd, a decision command from the Review screen, and answers
+// its msgs.DecisionRequestedMsg the way the App does (#545): it records
+// the decision with m's engine and returns the msgs.DecisionSavedMsg. Any
+// other message is returned unchanged.
+func decide(t *testing.T, m ReviewScreen, cmd tea.Cmd) tea.Msg {
+	t.Helper()
+	msg := cmd()
+	req, ok := msg.(msgs.DecisionRequestedMsg)
+	if !ok {
+		return msg
+	}
+	event := "reject"
+	if req.Status == domain.ReviewApproved {
+		event = "approve"
+	}
+	r, err := m.engine.RecordDecision(context.Background(), req.Pkg, req.Status, req.Rationale, req.ReviewerNotes, req.ReviewID)
+	return msgs.DecisionSavedMsg{Pkg: req.Pkg, Review: r, Err: err, Event: event, TraceCtx: req.TraceCtx}
+}
+
+// TestKeysWaitForDecision545: after Approve is confirmed, the screen's keys
+// do nothing until the App's DecisionSavedMsg arrives (#545).
+func TestKeysWaitForDecision545(t *testing.T) {
+	screen, _ := newTestReviewScreen(t)
+	screen = reloadFromStore(screen)
+	screen, _ = screen.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	screen, cmd := screen.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd == nil || !screen.Deciding() {
+		t.Fatalf("cmd=%v deciding=%v, want a request and deciding", cmd != nil, screen.Deciding())
+	}
+
+	if _, cmd := screen.Update(tea.KeyMsg{Type: tea.KeyEsc}); cmd != nil {
+		t.Error("Esc acted while the decision is being saved")
+	}
+	if _, cmd := screen.Update(tea.KeyMsg{Type: tea.KeyCtrlX}); cmd != nil {
+		t.Error("ctrl+x acted while the decision is being saved")
+	}
+
+	screen, _ = screen.Update(msgs.DecisionSavedMsg{Pkg: "other", Event: "approve"})
+	if !screen.Deciding() {
+		t.Error("another package's result ended the wait")
+	}
+	screen, _ = screen.Update(msgs.DecisionSavedMsg{Pkg: screen.pkgName, Event: "approve", Err: errors.New("save failed")})
+	if screen.Deciding() {
+		t.Error("its own result did not end the wait")
+	}
+}
+
+// analyzingScreen551 is a loaded, Pending Review screen whose own Analyze
+// has just been requested.
+func analyzingScreen551(t *testing.T) ReviewScreen {
+	t.Helper()
+	screen, _ := newTestReviewScreen(t)
+	screen = reloadFromStore(screen)
+	screen, _ = screen.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	screen, cmd := screen.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	if cmd == nil || !screen.analyzing {
+		t.Fatal("setup: a did not start an Analyze")
+	}
+	return screen
+}
+
+// TestCancelledAnalyzeReleasesScreen551: a cancelled Analyze ends the
+// wait and reloads the stored review; Esc then leaves (#551).
+func TestCancelledAnalyzeReleasesScreen551(t *testing.T) {
+	screen := analyzingScreen551(t)
+
+	screen, cmd := screen.Update(msgs.OperationCancelledMsg{OpID: "other"})
+	if !screen.analyzing || cmd != nil {
+		t.Fatal("another package's cancel ended the wait")
+	}
+
+	screen, cmd = screen.Update(msgs.OperationCancelledMsg{OpID: string(screen.pkgName)})
+	if screen.analyzing {
+		t.Fatal("still analyzing after its Analyze was cancelled")
+	}
+	if cmd == nil {
+		t.Fatal("no reload after the cancel")
+	}
+	if _, ok := cmd().(msgs.SnapshotWantedMsg); !ok {
+		t.Fatal("the cancel's command is not a review reload")
+	}
+	if _, cmd := screen.Update(tea.KeyMsg{Type: tea.KeyEsc}); cmd == nil {
+		t.Fatal("Esc does nothing after the cancel")
+	}
+}
+
+// TestKeysDuringAnalyze551: while this screen's Analyze runs, Esc, the tab
+// keys and help act; Analyze, Approve and Reject do nothing, and the
+// action bar says why (#551).
+func TestKeysDuringAnalyze551(t *testing.T) {
+	screen := analyzingScreen551(t)
+
+	if _, cmd := screen.Update(tea.KeyMsg{Type: tea.KeyEsc}); cmd == nil {
+		t.Error("Esc does nothing during an Analyze")
+	} else if _, ok := cmd().(msgs.BackMsg); !ok {
+		t.Error("Esc during an Analyze does not go back")
+	}
+	before := screen.tabs.Active().Label
+	if next, _ := screen.Update(tea.KeyMsg{Type: tea.KeyCtrlPgDown}); next.tabs.Active().Label == before {
+		t.Error("the tab key does nothing during an Analyze")
+	}
+	if next, _ := screen.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")}); !next.helpOpen {
+		t.Error("help does not open during an Analyze")
+	}
+
+	for _, k := range []tea.KeyMsg{
+		{Type: tea.KeyRunes, Runes: []rune("a")},
+		{Type: tea.KeyEnter},
+		{Type: tea.KeyCtrlX},
+	} {
+		next, cmd := screen.Update(k)
+		if cmd != nil || next.modal != nil {
+			t.Errorf("%s acted during an Analyze", k)
+		}
+	}
+	for _, a := range screen.actions() {
+		switch a.Label {
+		case "Run Analyzers", "Approve", "Reject":
+			if a.Enabled || a.Reason != reasonAnalyzing {
+				t.Errorf("%s: enabled=%v reason=%q, want dimmed with %q", a.Label, a.Enabled, a.Reason, reasonAnalyzing)
+			}
+		}
+	}
+}
+
+// TestAnalyzeResultEndsWait551: a completed or failed Analyze ends the
+// wait as a cancelled one does, so the actions come back (#551).
+func TestAnalyzeResultEndsWait551(t *testing.T) {
+	for name, result := range map[string]func(pkg string) tea.Msg{
+		"completed": func(pkg string) tea.Msg { return msgs.OperationCompletedMsg{OpID: pkg} },
+		"failed": func(pkg string) tea.Msg {
+			return msgs.OperationFailedMsg{OpID: pkg, Kind: "analyze", Err: errors.New("analyzer failed")}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			screen := analyzingScreen551(t)
+			screen, _ = screen.Update(result(string(screen.pkgName)))
+			if screen.analyzing {
+				t.Fatalf("still analyzing after a %s Analyze", name)
+			}
+		})
+	}
+}
+
+// TestKeysDuringReload551: while a loaded review reloads, moving around
+// the screen still works; only a first load, with nothing shown yet,
+// holds every key but Esc and help (#551).
+func TestKeysDuringReload551(t *testing.T) {
+	screen, _ := newTestReviewScreen(t)
+	screen = reloadFromStore(screen)
+	screen, _ = screen.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	screen.loading = true // a reload, e.g. after an operation for the package
+
+	before := screen.tabs.Active().Label
+	if next, _ := screen.Update(tea.KeyMsg{Type: tea.KeyCtrlPgDown}); next.tabs.Active().Label == before {
+		t.Error("the tab key does nothing during a reload")
+	}
+	if next, cmd := screen.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil || next.modal != nil {
+		t.Error("Enter acted during a reload")
 	}
 }

@@ -40,7 +40,7 @@ func newPublisher379(t *testing.T, repoAdd string, files ...artifactFile) (*impl
 	for i, f := range files {
 		id := domain.ArtifactID("art-" + string(rune('a'+i)))
 		build.ArtifactIDs = append(build.ArtifactIDs, id)
-		arts = append(arts, domain.Artifact{ID: id, BuildID: buildID, Filename: f.name})
+		arts = append(arts, domain.Artifact{ID: id, BuildID: buildID, Filename: f.name, Checksum: sha256Of(f.content)})
 		if err := os.WriteFile(filepath.Join(buildDir, f.name), f.content, 0o644); err != nil {
 			t.Fatal(err)
 		}

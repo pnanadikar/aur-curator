@@ -52,6 +52,17 @@ type App struct {
 
 	// shared, cross-screen state
 	ops OperationsQueue // single global queue — no concurrent builds
+	// decision is the one review decision held or being saved: one
+	// writer per package (#545, decisions.go).
+	decision decisionSlot
+	// gens is each package's generation, bumped when a writer for it
+	// starts, so a snapshot load that overlapped a writer is dropped
+	// (#404, generations.go).
+	gens generations
+	// loads is the snapshot loads' bookkeeping: packages wanted while a
+	// writer runs, and each package's last accepted snapshot (#404,
+	// snapshots.go).
+	loads snapshotLoads
 
 	// one sub-model per screen
 	dashboard  screens.DashboardModel
@@ -237,15 +248,20 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m, cmd, done := a.handleToasts(msg); done {
 		return m, cmd
 	}
-	// 4. Operation results: never stops a message; results go on to
+	// 4. Snapshot loads: asked for, and their results; both stop here
+	// (#404).
+	if m, cmd, done := a.handleSnapshots(msg); done {
+		return m, cmd
+	}
+	// 5. Operation results: never stops a message; results go on to
 	// every screen but Help, with the App and queue command returned
 	// here.
 	a, queueCmd := a.handleOperationResult(msg)
-	// 5. Requests: every one is queued and stops here.
+	// 6. Requests: every one is queued and stops here.
 	if m, cmd, done := a.handleRequest(msg); done {
 		return m, cmd
 	}
-	// 6. Everything else, and the results, to the screens.
+	// 7. Everything else, and the results, to the screens.
 	return a.forward(msg, queueCmd)
 }
 
@@ -357,8 +373,40 @@ func (a App) statusBarState() widgets.StatusBarState {
 		}
 	}
 	state.LastResult = lastMsg
-	state.Warning = skippedWarning(a.dashboard.Skipped())
+	state.Warning = statusWarning(a.dashboard.Skipped(), a.dashboard.FailedReads())
 	return state
+}
+
+// statusWarning is the status bar's warning: packages the last package
+// load left out (#513) and packages whose last snapshot had a failed read
+// (#404), as one line, or "" when there are neither
+// (tui-dashboard-wireframe.md § 7).
+func statusWarning(skipped, failed []domain.PackageName) string {
+	parts := make([]string, 0, 2)
+	if w := skippedWarning(skipped); w != "" {
+		parts = append(parts, w)
+	}
+	if len(failed) > 0 {
+		label := "Could not read: "
+		if len(parts) > 0 {
+			label = "could not read: "
+		}
+		parts = append(parts, label+namedPackages(failed)+" (see the error log)")
+	}
+	return strings.Join(parts, "; ")
+}
+
+// namedPackages names up to skippedWarningNames packages, then "+N more".
+func namedPackages(pkgs []domain.PackageName) string {
+	n := len(pkgs)
+	names := make([]string, 0, skippedWarningNames+1)
+	for _, pkg := range pkgs[:min(n, skippedWarningNames)] {
+		names = append(names, string(pkg))
+	}
+	if n > skippedWarningNames {
+		names = append(names, fmt.Sprintf("+%d more", n-skippedWarningNames))
+	}
+	return strings.Join(names, ", ")
 }
 
 // skippedWarningNames is how many skipped packages the status bar names
@@ -377,14 +425,7 @@ func skippedWarning(skipped []domain.PackageName) string {
 	if n == 1 {
 		noun = "package"
 	}
-	names := make([]string, 0, skippedWarningNames+1)
-	for _, pkg := range skipped[:min(n, skippedWarningNames)] {
-		names = append(names, string(pkg))
-	}
-	if n > skippedWarningNames {
-		names = append(names, fmt.Sprintf("+%d more", n-skippedWarningNames))
-	}
-	return fmt.Sprintf("%d %s not loaded (see the error log): %s", n, noun, strings.Join(names, ", "))
+	return fmt.Sprintf("%d %s not loaded (see the error log): %s", n, noun, namedPackages(skipped))
 }
 
 // viewScreen renders the currently active screen only — split out from
@@ -456,10 +497,10 @@ func (a App) handleKeys(msg tea.Msg) (App, tea.Cmd, bool) {
 func (a App) handleNavigation(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case msgs.BackMsg:
-		m, cmd := a.handleBack(msg, nil)
+		m, cmd := a.handleBack(msg)
 		return m, cmd, true
 	case msgs.ReviewDecisionBackMsg:
-		m, cmd := a.handleBack(msgs.BackMsg{Changed: msg.Changed}, &msg)
+		m, cmd := a.handleBack(msgs.BackMsg(msg))
 		return m, cmd, true
 	case msgs.NavigateMsg:
 		m, cmd := a.handleNavigate(msg)
@@ -497,7 +538,7 @@ func (a App) handleToasts(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	return a, nil, false
 }
 
-// handleOperationResult is update's stage 4 (#529): App owns the
+// handleOperationResult is update's stage 5 (#529): App owns the
 // queue. It records a result and starts the next operation, and never
 // stops the message, which goes on to every screen but Help; the
 // returned command is batched with the screens' there.
@@ -509,6 +550,8 @@ func (a App) handleOperationResult(msg tea.Msg) (App, tea.Cmd) {
 		return a.onOperationFailed(msg)
 	case msgs.OperationCancelledMsg:
 		return a.onOperationCancelled(msg)
+	case msgs.DecisionSavedMsg:
+		return a.onDecisionSaved()
 	}
 	return a, nil
 }
@@ -528,6 +571,9 @@ func (a App) onOperationCompleted(msg msgs.OperationCompletedMsg) (App, tea.Cmd)
 	a.ops.MarkCompleted(op, message)
 	var next App
 	next, queueCmd = a.drainQueueCmd()
+	var loadCmd tea.Cmd
+	next, loadCmd = next.endWriter(op.Pkg) // #404
+	queueCmd = tea.Batch(queueCmd, loadCmd)
 	if reason, ok := msg.Result.(string); ok && reason != "" {
 		var toastCmd tea.Cmd
 		next, toastCmd = next.setToast(reason)
@@ -552,6 +598,9 @@ func (a App) onOperationFailed(msg msgs.OperationFailedMsg) (App, tea.Cmd) {
 	a.ops.MarkFailed(op, msg.Err)
 	var next App
 	next, queueCmd = a.drainQueueCmd()
+	var loadCmd tea.Cmd
+	next, loadCmd = next.endWriter(op.Pkg) // #404
+	queueCmd = tea.Batch(queueCmd, loadCmd)
 	reason := "Operation failed: " + msg.Err.Error()
 	var toastCmd tea.Cmd
 	next, toastCmd = next.setToast(reason)
@@ -586,6 +635,9 @@ func (a App) onOperationCancelled(msg msgs.OperationCancelledMsg) (App, tea.Cmd)
 	a.ops.Complete()
 	var next App
 	next, queueCmd = a.drainQueueCmd()
+	var loadCmd tea.Cmd
+	next, loadCmd = next.endWriter(op.Pkg) // #404
+	queueCmd = tea.Batch(queueCmd, loadCmd)
 	var toastCmd tea.Cmd
 	next, toastCmd = next.setToast("Operation cancelled: " + string(op.Pkg))
 	queueCmd = tea.Batch(queueCmd, toastCmd)
@@ -593,7 +645,7 @@ func (a App) onOperationCancelled(msg msgs.OperationCancelledMsg) (App, tea.Cmd)
 	return a, queueCmd
 }
 
-// handleRequest is update's stage 5 (#529): a user's request is queued,
+// handleRequest is update's stage 6 (#529): a user's request is queued,
 // never run directly. done reports that the message stops here; every
 // request does.
 func (a App) handleRequest(msg tea.Msg) (App, tea.Cmd, bool) {
@@ -611,6 +663,9 @@ func (a App) handleRequest(msg tea.Msg) (App, tea.Cmd, bool) {
 		op = Operation{ID: string(msg.Pkg), Kind: OpPublish, Pkg: msg.Pkg, TraceCtx: msg.TraceCtx}
 	case msgs.MergeRequestedMsg:
 		op = Operation{ID: string(msg.Pkg), Kind: OpMerge, Pkg: msg.Pkg, TraceCtx: msg.TraceCtx}
+	case msgs.DecisionRequestedMsg:
+		next, cmd := a.requestDecision(msg)
+		return next, cmd, true
 	default:
 		return a, nil, false
 	}
@@ -642,8 +697,8 @@ func (a App) enqueueRequest(op Operation) (App, tea.Cmd) {
 	return a, queueCmd
 }
 
-// forward is update's stage 6 (#529): it delivers msg to the screens,
-// batching queueCmd (from stage 4) with their commands.
+// forward is update's stage 7 (#529): it delivers msg to the screens,
+// batching queueCmd (from stage 5) with their commands.
 func (a App) forward(msg tea.Msg, queueCmd tea.Cmd) (App, tea.Cmd) {
 	// Broadcast operation completion/failure/cancellation to every screen
 	// except Help (it has no derived state), so each can independently
@@ -685,7 +740,21 @@ func (a App) forward(msg tea.Msg, queueCmd tea.Cmd) (App, tea.Cmd) {
 		}
 		a.settings = s
 		cmd = tea.Batch(cmds...)
-	case screens.PackagesLoadedMsg, screens.ReviewDataMsg, msgs.AURUpdateMsg:
+	case msgs.DecisionSavedMsg:
+		// The Review screen made the decision; it handles the result
+		// whichever screen is active (#545). The Dashboard and Package
+		// Details reload the package's snapshot after a decision on it
+		// (#404).
+		var rc, dc, bc tea.Cmd
+		a.review, rc = a.review.Update(msg)
+		a.detail, dc = a.detail.Update(msg)
+		a.dashboard, bc = a.dashboard.Update(msg)
+		cmd = tea.Batch(rc, dc, bc)
+	case msgs.DecisionRefusedMsg:
+		// Only the Review screen asked; nothing was written, so nothing
+		// reloads (#554).
+		a.review, cmd = a.review.Update(msg)
+	case screens.PackagesLoadedMsg, msgs.AURUpdateMsg:
 		// Dashboard-only consumers: these startup messages must reach the
 		// dashboard regardless of the active screen, otherwise navigating
 		// away before they resolve drops them (see #286).
@@ -777,11 +846,9 @@ func (a App) handleWindowSize(msg tea.WindowSizeMsg) (App, tea.Cmd) {
 // handleBack pops the history stack and navigates to the previous screen.
 // When msg.Changed is true, re-initializes PackageDetailModel to reflect
 // state modifications made on the source screen, and relays the change
-// signal through the back-navigation chain to the Dashboard.
-// If reviewMsg is non-nil (from a ReviewDecisionBackMsg), the Dashboard
-// updates state from the in-memory review using the same trace context
-// that originated the operation, instead of re-fetching from disk.
-func (a App) handleBack(msg msgs.BackMsg, reviewMsg *msgs.ReviewDecisionBackMsg) (tea.Model, tea.Cmd) {
+// signal through the back-navigation chain to the Dashboard, which
+// reloads the package's snapshot (#404).
+func (a App) handleBack(msg msgs.BackMsg) (tea.Model, tea.Cmd) {
 	if len(a.history) == 0 {
 		return a, nil
 	}
@@ -797,18 +864,9 @@ func (a App) handleBack(msg msgs.BackMsg, reviewMsg *msgs.ReviewDecisionBackMsg)
 		return a, a.detail.Init()
 	}
 	if prev == msgs.ScreenDashboard && msg.Changed {
-		if reviewMsg != nil && reviewMsg.Review != nil {
-			var ctx context.Context
-			if reviewMsg.TraceCtx != nil {
-				ctx = reviewMsg.TraceCtx
-			} else {
-				ctx = context.Background()
-			}
-			var cmd tea.Cmd
-			a.dashboard, cmd = a.dashboard.UpdateFromReview(ctx, a.detail.Package(), reviewMsg.Review)
-			return a, cmd
-		}
-		return a, a.dashboard.LoadReviewCmd(context.Background(), a.detail.Package())
+		// The package changed on another screen: reload its snapshot, as
+		// after any result (#404).
+		return a, a.dashboard.WantSnapshotCmd(a.detail.Package())
 	}
 	a.detail = a.detail.Refresh()
 	return a, nil
@@ -818,15 +876,24 @@ func (a App) handleBack(msg msgs.BackMsg, reviewMsg *msgs.ReviewDecisionBackMsg)
 // it opens the confirm-to-quit modal (#179). The single quit path for
 // both App's own quitKeys and screen-emitted QuitRequestedMsg (#300).
 func (a App) requestQuit() (App, tea.Cmd) {
+	// A decision being saved takes milliseconds: quit when it is saved,
+	// so it is never lost (#545).
+	if a.decision.saving {
+		a.decision.quitAfter = true
+		return a.setToast("Quitting after your decision is saved…")
+	}
 	if a.ops.active == nil {
 		return a, tea.Quit
 	}
 	op := *a.ops.active
 	var text string
 	if op.Pkg != "" {
-		text = fmt.Sprintf("Background task running (%s): %s", op.Kind, op.Pkg)
+		text = fmt.Sprintf("Operation running (%s): %s", op.Kind, op.Pkg)
 	} else {
-		text = fmt.Sprintf("Background task running (%s)", op.Kind)
+		text = fmt.Sprintf("Operation running (%s)", op.Kind)
+	}
+	if held := a.decision.held; held != nil {
+		text += fmt.Sprintf(". Your decision on %s is not saved yet", held.Pkg)
 	}
 	a.quitConfirmActive = true
 	a.quitConfirmModal = widgets.NewChoiceModal(text)
@@ -1135,6 +1202,14 @@ func (a App) gateFailed(ctx context.Context, op Operation, verb string, err erro
 // closure must never be the thing that mutates queue state, since Cmd
 // closures run later, asynchronously, over their own captured copies.
 func (a App) drainQueueCmd() (App, tea.Cmd) {
+	// One writer per package (#545): a held decision whose package is
+	// now free goes first, and nothing starts while one is saving.
+	if next, cmd, started := a.startHeldDecision(); started {
+		return next, cmd
+	}
+	if a.decision.saving {
+		return a, nil
+	}
 	if a.ops.IsIdle() {
 		return a, nil
 	}
@@ -1143,6 +1218,7 @@ func (a App) drainQueueCmd() (App, tea.Cmd) {
 		return a, nil
 	}
 	a.ops.MarkStarted(op)
+	a.gens = a.gens.Bump(op.Pkg) // a writer starts (#404)
 	return a, a.executeOperation(op)
 }
 

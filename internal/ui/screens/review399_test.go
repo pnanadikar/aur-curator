@@ -3,10 +3,6 @@ package screens
 import (
 	"context"
 	"errors"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -73,66 +69,23 @@ func TestReviewChangedText399(t *testing.T) {
 	}
 }
 
-// TestSaveRefusalIsLogged399: a decision refused because the stored review
-// changed records nothing and writes one activity-log and one error-log
-// entry, like a refused Confirm/Publish.
-func TestSaveRefusalIsLogged399(t *testing.T) {
-	root := t.TempDir()
-	actDir := t.TempDir()
-	cfg := domain.WorkspaceConfig{RootPath: root, ActivityLogPath: filepath.Join(actDir, "activity.log")}
-	m, store := newScreen399(t, fakeGitProvider{}, review399B(), review399A(), cfg)
+// TestSaveRequestsDecision399: Approve and Reject ask the App to record the
+// decision on the review this screen shows (#399, #545); the App saves and
+// logs it (decisions.go).
+func TestSaveRequestsDecision399(t *testing.T) {
+	m, store := newScreen399(t, fakeGitProvider{}, review399B(), review399A(), domain.WorkspaceConfig{})
 
-	msg := m.saveReviewCmd(&domain.Review{Status: domain.ReviewApproved})()
+	msg := m.saveReviewCmd(&domain.Review{Status: domain.ReviewRejected, Rationale: "no", ReviewerNotes: "n"})()
 
-	saved, ok := msg.(reviewSavedMsg)
+	req, ok := msg.(msgs.DecisionRequestedMsg)
 	if !ok {
-		t.Fatalf("got %T, want reviewSavedMsg", msg)
+		t.Fatalf("got %T, want msgs.DecisionRequestedMsg", msg)
 	}
-	var rce *review.ReviewChangedError
-	if saved.event != "approve" || !errors.As(saved.err, &rce) {
-		t.Fatalf("event/err = %q/%v, want approve/*review.ReviewChangedError", saved.event, saved.err)
+	if req.Pkg != "yay" || req.ReviewID != "yay@A" || req.Status != domain.ReviewRejected || req.Rationale != "no" || req.ReviewerNotes != "n" {
+		t.Fatalf("request = %+v, want yay, yay@A (the review shown), rejected, \"no\", \"n\"", req)
 	}
-	if store.review.Status != domain.ReviewPending {
-		t.Fatalf("stored status = %q, want pending (nothing recorded)", store.review.Status)
-	}
-
-	const text = "review for yay changed while it was being viewed"
-	act, err := os.ReadFile(cfg.ActivityLogPath)
-	if err != nil || !strings.Contains(string(act), text) || !strings.Contains(string(act), "approve") {
-		t.Fatalf("activity log = %q (err %v), want an approve entry containing %q", act, err, text)
-	}
-	found := false
-	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			if b, rerr := os.ReadFile(path); rerr == nil && strings.Contains(string(b), text) {
-				found = true
-			}
-		}
-		return nil
-	})
-	if !found {
-		t.Fatalf("no error-log entry under %s containing %q", root, text)
-	}
-}
-
-// TestSaveSuccessLogsNoRefusal399: an accepted decision is not logged as a
-// refusal.
-func TestSaveSuccessLogsNoRefusal399(t *testing.T) {
-	root := t.TempDir()
-	cfg := domain.WorkspaceConfig{RootPath: root, ActivityLogPath: filepath.Join(t.TempDir(), "activity.log")}
-	m, store := newScreen399(t, fakeGitProvider{}, review399A(), review399A(), cfg)
-
-	msg := m.saveReviewCmd(&domain.Review{Status: domain.ReviewRejected, Rationale: "no"})()
-
-	saved, ok := msg.(reviewSavedMsg)
-	if !ok || saved.err != nil || saved.event != "reject" {
-		t.Fatalf("got %#v, want reviewSavedMsg with event reject and no error", msg)
-	}
-	if store.review.Status != domain.ReviewRejected {
-		t.Fatalf("stored status = %q, want rejected", store.review.Status)
-	}
-	if act, _ := os.ReadFile(cfg.ActivityLogPath); strings.Contains(string(act), "changed while it was being viewed") {
-		t.Fatalf("activity log has a refusal entry: %q", act)
+	if store.review.ID != "yay@B" || store.review.Status != domain.ReviewPending {
+		t.Fatalf("store = %s/%s, want yay@B/pending: the screen saves nothing itself", store.review.ID, store.review.Status)
 	}
 }
 
@@ -143,13 +96,15 @@ func TestLoadReadsVersionOnlyAfterRefusal399(t *testing.T) {
 	g := pkgbuildGit399{fileCalls: &calls}
 	m, _ := newScreen399(t, g, review399B(), review399A(), domain.WorkspaceConfig{})
 
-	msg, ok := m.loadReviewCmd()().(reviewLoadedMsg)
+	m, raw := loadFromStore(m)
+	msg, ok := raw.(reviewLoadedMsg)
 	if !ok || msg.err != nil || msg.upstreamVersion != "" || calls != 0 {
 		t.Fatalf("ordinary load: version=%q calls=%d err=%v; want \"\", 0, nil", msg.upstreamVersion, calls, msg.err)
 	}
 
 	m.pendingRefusal = "approve"
-	msg, ok = m.loadReviewCmd()().(reviewLoadedMsg)
+	m, raw = loadFromStore(m)
+	msg, ok = raw.(reviewLoadedMsg)
 	if !ok || msg.err != nil || msg.upstreamVersion != "12.5-1" || calls != 1 {
 		t.Fatalf("refusal load: version=%q calls=%d err=%v; want 12.5-1, 1, nil", msg.upstreamVersion, calls, msg.err)
 	}
@@ -175,7 +130,11 @@ func TestReloadsAfterOwnOperation399(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("expected a reload cmd")
 	}
-	loaded, ok := cmd().(reviewLoadedMsg)
+	if _, ok := cmd().(msgs.SnapshotWantedMsg); !ok {
+		t.Fatal("the reload does not ask for the snapshot")
+	}
+	_, raw := loadFromStore(m)
+	loaded, ok := raw.(reviewLoadedMsg)
 	if !ok || loaded.err != nil || loaded.review.ID != "yay@B" {
 		t.Fatalf("reload produced %#v, want the stored review yay@B", loaded)
 	}
@@ -276,8 +235,8 @@ func TestRefusalBanner399(t *testing.T) {
 func TestDecisionRefusedStays399(t *testing.T) {
 	m, _ := newScreen399(t, fakeGitProvider{}, review399B(), review399A(), domain.WorkspaceConfig{})
 
-	m, cmd := update399(t, m, reviewSavedMsg{event: "approve",
-		err: &review.ReviewChangedError{Package: "yay", Expected: "yay@A", Current: *review399B()}})
+	m, cmd := update399(t, m, msgs.DecisionSavedMsg{Pkg: "yay", Event: "approve",
+		Err: &review.ReviewChangedError{Package: "yay", Expected: "yay@A", Current: *review399B()}})
 
 	if m.err != nil || m.modal != nil || m.pendingRefusal != "approve" || !m.changed {
 		t.Fatalf("err=%v modal=%v pendingRefusal=%q changed=%v; want nil, nil, approve, true",
@@ -286,13 +245,13 @@ func TestDecisionRefusedStays399(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("expected a reload cmd")
 	}
-	switch got := cmd().(type) {
-	case reviewLoadedMsg:
-		if got.review.ID != "yay@B" || got.upstreamVersion != "" {
-			t.Fatalf("reload = %q / version %q; want yay@B / \"\" (fake PKGBUILD is empty)", got.review.ID, got.upstreamVersion)
-		}
-	default:
-		t.Fatalf("cmd produced %T, want reviewLoadedMsg (no toast, no back)", got)
+	if got, ok := cmd().(msgs.SnapshotWantedMsg); !ok {
+		t.Fatalf("cmd produced %T, want a reload (no toast, no back)", got)
+	}
+	_, raw := loadFromStore(m)
+	got, ok := raw.(reviewLoadedMsg)
+	if !ok || got.review.ID != "yay@B" || got.upstreamVersion != "" {
+		t.Fatalf("reload = %#v; want yay@B / \"\" (fake PKGBUILD is empty)", raw)
 	}
 }
 
@@ -301,7 +260,7 @@ func TestDecisionRefusedStays399(t *testing.T) {
 func TestOtherSaveErrorStillLeaves399(t *testing.T) {
 	m, _ := newScreen399(t, fakeGitProvider{}, review399A(), review399A(), domain.WorkspaceConfig{})
 
-	m, cmd := update399(t, m, reviewSavedMsg{event: "approve", err: errors.New("save failed")})
+	m, cmd := update399(t, m, msgs.DecisionSavedMsg{Pkg: "yay", Event: "approve", Err: errors.New("save failed")})
 
 	if m.err == nil || m.pendingRefusal != "" || cmd == nil {
 		t.Fatalf("err=%v pendingRefusal=%q cmd=%v; want an error, \"\", a cmd", m.err, m.pendingRefusal, cmd != nil)

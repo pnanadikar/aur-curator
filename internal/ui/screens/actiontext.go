@@ -1,7 +1,7 @@
 package screens
 
 import (
-	"github.com/pramod/aur-curator/internal/lifecycle"
+	"github.com/pramod/aur-curator/internal/pkgstate"
 	"github.com/pramod/aur-curator/internal/widgets"
 )
 
@@ -31,6 +31,7 @@ const (
 	prereqBuilt         = "requires Built"
 	prereqConfirmed     = "requires Confirmed"
 	prereqPendingReview = "requires a Pending review"
+	reasonAnalyzing     = "analyzers running"
 
 	// Reasons the lifecycle does not express.
 	reasonNoPackage      = "no package selected"
@@ -40,35 +41,112 @@ const (
 	reasonPackagesCard   = "Packages card only"
 	reasonNoDiffTab      = "open a tab with a diff"
 	reasonNothingToView  = "nothing to show"
+	// reasonStateUnknown: a read the state depends on failed; the
+	// warning row says which (#404).
+	reasonStateUnknown = "state unknown"
 )
 
-// isMergeAvailable: Merge (T9) is available exactly when the package is
-// Approved — the review is approved and its reviewed commit is not yet in
-// master. Where upstream's tip is plays no part (#406).
-func isMergeAvailable(lc lifecycle.State) bool {
-	return lc == lifecycle.Approved
-}
+// stateUnknownText is how a screen shows an unknown state (#404,
+// developer-guide.md § How Unknown Looks).
+const stateUnknownText = "unknown"
 
-// isBuildAvailable reports whether Build (T10) or rebuild (T15) is
-// available in state lc (workflow.md § Dashboard / Package Details). Local
-// commits never disable it: the Build confirmation flow asks instead. Both
-// screens use it, so they cannot disagree.
-func isBuildAvailable(lc lifecycle.State) bool {
-	switch lc {
-	case lifecycle.Merged, lifecycle.Built, lifecycle.Confirmed, lifecycle.Published:
-		return true
-	}
-	return false
-}
-
-// mergeReason is why Merge is unavailable in lc: an approved review whose
-// commit is already merged has nothing to merge; anything else is not
-// approved yet.
-func mergeReason(lc lifecycle.State) string {
-	switch lc {
-	case lifecycle.Merged, lifecycle.Built, lifecycle.Confirmed, lifecycle.Published:
-		return reasonNothingToMerge
-	default:
+// reasonText is the text of a pkgstate reason code: the same wording
+// every screen uses. ReasonNone has none.
+func reasonText(r pkgstate.Reason) string {
+	switch r {
+	case pkgstate.ReasonUnknown:
+		return reasonStateUnknown
+	case pkgstate.ReasonNotApproved:
 		return prereqApproved
+	case pkgstate.ReasonNothingToMerge:
+		return reasonNothingToMerge
+	case pkgstate.ReasonNotMerged:
+		return prereqMergedOrLater
+	case pkgstate.ReasonNotBuilt:
+		return prereqBuilt
+	case pkgstate.ReasonNotConfirmed:
+		return prereqConfirmed
+	case pkgstate.ReasonNoReview:
+		return reasonNoReview
+	case pkgstate.ReasonNotPending:
+		return prereqPendingReview
+	}
+	return ""
+}
+
+// failedReadText is the start of a warning row for a failed snapshot
+// read (tui-package-details.md § 5); the error follows it. "" for a read
+// no screen shows a row for (the versions, which only the Dashboard
+// shows, and which decide nothing).
+func failedReadText(r pkgstate.Read) string {
+	switch r {
+	case pkgstate.ReadReview:
+		return "Could not read the review"
+	case pkgstate.ReadMerge:
+		return "Could not check merge state"
+	case pkgstate.ReadHead:
+		return "Could not check local HEAD"
+	case pkgstate.ReadLastSuccess:
+		return "Could not check the last build"
+	case pkgstate.ReadLatest:
+		return "Could not check the latest build"
+	case pkgstate.ReadCommitsBehind:
+		return "Could not check commits behind"
+	case pkgstate.ReadLocalCommits:
+		return "Could not check for local commits not on upstream"
+	}
+	return ""
+}
+
+// nextText is the Next Action column's text for a pkgstate next action
+// (tui-dashboard-wireframe.md § Next Action): "—" when there is none.
+func nextText(n pkgstate.Next) string {
+	switch n {
+	case pkgstate.NextFetch:
+		return "Fetch"
+	case pkgstate.NextReview:
+		return "Review"
+	case pkgstate.NextMerge:
+		return "Merge"
+	case pkgstate.NextBuild:
+		return "Build"
+	case pkgstate.NextConfirm:
+		return "Confirm"
+	case pkgstate.NextPublish:
+		return "Publish"
+	}
+	return "—"
+}
+
+// stateText is the state as a screen shows it: the lifecycle state, or
+// "unknown".
+func stateText(av pkgstate.Availability) string {
+	if av.Unknown.IsUnknown() {
+		return stateUnknownText
+	}
+	return string(av.State)
+}
+
+// availabilityAction is an action bar entry whose availability comes
+// from the mapping.
+func availabilityAction(key, label string, a pkgstate.Avail) widgets.Action {
+	return widgets.Action{Key: key, Label: label, Enabled: a.Enabled, Reason: reasonText(a.Reason)}
+}
+
+// lifecycleActions are the Merge, Build, Confirm and Publish entries of
+// an action bar. Every screen builds them with newLifecycleActions and
+// checks its keys against the same Availability, so a screen's bar and
+// keys agree, and so do the screens (#404).
+type lifecycleActions struct {
+	Merge, Build, Confirm, Publish widgets.Action
+}
+
+// newLifecycleActions builds the four lifecycle entries from av.
+func newLifecycleActions(av pkgstate.Availability) lifecycleActions {
+	return lifecycleActions{
+		Merge:   availabilityAction("m", "Merge", av.Merge),
+		Build:   availabilityAction("b", "Build", av.Build),
+		Confirm: availabilityAction("c", "Confirm", av.Confirm),
+		Publish: availabilityAction("p", "Publish", av.Publish),
 	}
 }

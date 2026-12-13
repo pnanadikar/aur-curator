@@ -62,19 +62,25 @@ func (s *ArtifactStore) Save(id domain.ArtifactID, artifact *domain.Artifact) er
 	}
 	data = append(data, '\n')
 
-	if err := os.WriteFile(s.paths.ArtifactPath(id), data, 0o600); err != nil {
+	if err := writeFileAtomic(s.paths.ArtifactPath(id), data); err != nil {
 		return fmt.Errorf("write artifact %s: %w", id, err)
 	}
 	return nil
 }
 
-// Delete removes the stored artifact by ID, if present.
+// Delete removes the stored artifact by ID, if present, with its directory
+// and any temporary files a killed save left in it.
 func (s *ArtifactStore) Delete(id domain.ArtifactID) error {
 	if id == "" {
 		return fmt.Errorf("empty artifact ID")
 	}
 	if err := os.Remove(s.paths.ArtifactPath(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("delete artifact %s: %w", id, err)
+	}
+	// A save killed mid-write leaves a temporary file, which would keep
+	// the directory from being removed (#546).
+	if err := removeTemps(s.paths.ArtifactPath(id)); err != nil {
+		return fmt.Errorf("delete artifact %s temporary files: %w", id, err)
 	}
 	if err := os.Remove(s.paths.ArtifactDir(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("delete artifact %s directory: %w", id, err)

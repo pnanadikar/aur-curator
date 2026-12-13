@@ -22,7 +22,7 @@ func TestBuildLogHeaderNetwork522(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			m := detailWithLog(&logStore{build: build507(domain.BuildSuccess), log: tc.log})
-			m.headCommit = built507
+			m.snap.Head = built507
 			m = loadLog507(m)
 			checkHeader507(t, m.contentPane.Content(), tc.want, "")
 		})

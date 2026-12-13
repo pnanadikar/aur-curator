@@ -406,14 +406,15 @@ func TestDashboardBuildAvailability(t *testing.T) {
 		{lifecycle.NotReviewed, false},
 	}
 	for _, tc := range cases {
-		for _, local := range []widgets.LifecycleEntry{{}, {LocalCommits: 2}, {LocalCommitsUnknown: true}} {
-			entry := local
-			entry.Name, entry.Lifecycle = "yay", tc.lc
-			m := DashboardModel{}
-			m.pkgList = widgets.NewLifecycleList([]widgets.LifecycleEntry{entry})
-			got := actionByKey(t, m.actions(), "B")
+		for _, local := range []struct {
+			n   int
+			err error
+		}{{}, {n: 2}, {err: errors.New("git broke")}} {
+			s := snapInState("yay", tc.lc)
+			s.LocalCommits, s.LocalCommitsErr = local.n, local.err
+			got := actionByKey(t, dashboard404(t, s).actions(), "b")
 			if got.Enabled != tc.enabled {
-				t.Fatalf("%v (local %d, unknown %v): Build enabled = %v, want %v", tc.lc, entry.LocalCommits, entry.LocalCommitsUnknown, got.Enabled, tc.enabled)
+				t.Fatalf("%v (local %d, err %v): Build enabled = %v, want %v", tc.lc, local.n, local.err, got.Enabled, tc.enabled)
 			}
 		}
 	}
@@ -427,8 +428,7 @@ func TestDashboardBuildKeyStartsGate(t *testing.T) {
 		lc   lifecycle.State
 		want bool
 	}{{lifecycle.Published, true}, {lifecycle.Merged, true}, {lifecycle.Approved, false}} {
-		m := NewDashboardModel(deps.Dependencies{Git: gp})
-		m.pkgList = widgets.NewLifecycleList([]widgets.LifecycleEntry{{Name: "yay", Lifecycle: tc.lc}})
+		m := loadSnaps(NewDashboardModel(deps.Dependencies{Git: gp}), snapInState("yay", tc.lc))
 		m, cmd := m.Update(keyRune("b"))
 		started := m.gate.stage == buildGateChecking
 		if started != tc.want || (cmd != nil) != tc.want {

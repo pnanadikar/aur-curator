@@ -164,11 +164,11 @@ func runImport(
 	cancelReview()
 	if err != nil {
 		// The package is imported; only its first review is missing, and
-		// the Dashboard creates it (EnsureReview) the next time it loads
-		// the package. Nothing needs cleaning up (#401).
+		// the TUI creates it the next time it starts (#547); Fetch does
+		// too. Nothing needs cleaning up (#401).
 		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "import", name, "status", "success", "review", "failed", "error", err.Error())
 		_ = errorlog.Log(ctx, cfg.RootPath, "import", fmt.Sprintf("import %q succeeded but creating its review failed: %v", name, err))
-		fmt.Fprintf(os.Stderr, "Imported %q, but creating its review failed: %v\nThe review is created the next time aur-curator opens the package; nothing needs cleaning up.\n", name, err)
+		fmt.Fprintf(os.Stderr, "Imported %q, but creating its review failed: %v\nThe review is created the next time the aur-curator TUI starts, or by a Fetch; nothing needs cleaning up.\n", name, err)
 		os.Exit(1)
 	}
 
@@ -221,13 +221,15 @@ func runTUI(cfg domain.WorkspaceConfig, configPath string, pkgCatalog catalog.Pa
 	d := deps.NewDependencies(cfg, configPath, provider, pkgCatalog)
 
 	// Lock held, nothing started yet: builds left Pending/Running by an
-	// earlier run cannot be live (#311).
-	notice := ""
+	// earlier run cannot be live (#311), and no Fetch can be saving a
+	// review while missing ones are created (#547).
+	recovered := ""
 	if d.BuildEngine != nil {
-		notice = recoverInterruptedBuilds(cfg, pkgCatalog, d.BuildEngine)
+		recovered = recoverInterruptedBuilds(cfg, pkgCatalog, d.BuildEngine)
 	}
+	created := createMissingReviews(cfg, pkgCatalog, d.Reviews)
 
-	app := ui.NewApp(d).WithStartupNotice(notice)
+	app := ui.NewApp(d).WithStartupNotice(joinNotices(recovered, created))
 	if _, err := tea.NewProgram(app, tea.WithAltScreen()).Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "run app: %v\n", err)
 		os.Exit(1)

@@ -11,13 +11,12 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	aurlog "github.com/pramod/aur-curator/internal/activitylog"
 	"github.com/pramod/aur-curator/internal/aurinfo"
 	"github.com/pramod/aur-curator/internal/debug"
 	"github.com/pramod/aur-curator/internal/domain"
-	"github.com/pramod/aur-curator/internal/errorlog"
 	"github.com/pramod/aur-curator/internal/git"
 	"github.com/pramod/aur-curator/internal/overlay"
+	"github.com/pramod/aur-curator/internal/pkgstate"
 	"github.com/pramod/aur-curator/internal/review"
 	"github.com/pramod/aur-curator/internal/theme"
 	"github.com/pramod/aur-curator/internal/trace"
@@ -38,7 +37,16 @@ type ReviewScreen struct {
 	width  int
 	height int
 
-	loading   bool
+	// loading is set while the review is being loaded (#551: not while
+	// analyzers run; see analyzing).
+	loading bool
+	// analyzing is set from `a` until that Analyze's result (completed,
+	// failed or cancelled) arrives (#551). Analyze, Approve and Reject
+	// wait; moving around the screen does not.
+	analyzing bool
+	// deciding is set while the App saves (or holds) this screen's
+	// Approve or Reject (#545); keys do nothing until DecisionSavedMsg.
+	deciding  bool
 	err       error
 	opFailure *opFailure
 	changed   bool
@@ -88,6 +96,10 @@ type ReviewScreen struct {
 	// inconsistencyShown holds the unmapped categories whose modal has
 	// been shown since the screen was opened (#475). Reset by Refresh.
 	inconsistencyShown map[string]bool
+
+	// loadSeq numbers this screen's loads: each snapshot starts one, and
+	// only the latest one's result is applied (#404).
+	loadSeq int
 }
 
 // NewReviewScreen constructs the Review screen: diff rendering, the
@@ -131,15 +143,15 @@ func NewReviewScreen(pkgName domain.PackageName, gitProvider git.Provider, store
 			key.WithHelp("esc", "Back"),
 		),
 		analyzeKey: key.NewBinding(
-			key.WithKeys("a"),
+			key.WithKeys("a", "A"),
 			key.WithHelp("a", "Run Analyzers"),
 		),
 		difftoolKey: key.NewBinding(
-			key.WithKeys("d"),
+			key.WithKeys("d", "D"),
 			key.WithHelp("d", "Diff tool"),
 		),
 		viewKey: key.NewBinding(
-			key.WithKeys("v"),
+			key.WithKeys("v", "V"),
 			key.WithHelp("v", "View"),
 		),
 		scrollKey: key.NewBinding(
@@ -169,9 +181,12 @@ func NewReviewScreen(pkgName domain.PackageName, gitProvider git.Provider, store
 	}
 }
 
-// Init loads Git data and any stored review before the screen renders.
+// Init asks the App for the package's snapshot, which brings the stored
+// review (#404); the screen then loads that review's diff. Every reload
+// goes through here.
 func (m ReviewScreen) Init() tea.Cmd {
-	return m.loadReviewCmd()
+	pkg := m.pkgName
+	return func() tea.Msg { return msgs.SnapshotWantedMsg{Pkg: pkg} }
 }
 
 // Update processes Bubble Tea messages for the review screen.
@@ -187,7 +202,17 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 			m.modal.SetWidth(max(m.width-8, 48))
 		}
 		return m, nil
+	case msgs.SnapshotLoadedMsg:
+		// Only accepted snapshots reach a screen (#404).
+		if msg.Pkg != m.pkgName {
+			return m, nil
+		}
+		m.loadSeq++
+		return m, m.loadReviewCmd(msg.Snapshot)
 	case reviewLoadedMsg:
+		if msg.seq != m.loadSeq {
+			return m, nil // an earlier snapshot's load
+		}
 		prev := m.review
 		wasChanged := m.changed
 		m.applyLoadedReview(msg)
@@ -216,33 +241,39 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 		}
 		m.syncLayout()
 		return m, cmd
-	case reviewSavedMsg:
+	case msgs.DecisionRefusedMsg:
+		// The App refused to start the decision (#554): handled like a
+		// save that failed.
+		if msg.Pkg != m.pkgName {
+			return m, nil
+		}
+		return m.decisionFailed(msg.TraceCtx, msg.Err)
+	case msgs.DecisionSavedMsg:
+		if msg.Pkg != m.pkgName {
+			return m, nil
+		}
+		m.deciding = false
 		var rce *review.ReviewChangedError
-		if msg.err != nil && errors.As(msg.err, &rce) {
+		if msg.Err != nil && errors.As(msg.Err, &rce) {
 			// Refused: nothing was recorded. Stay on this screen and show
 			// the review that is stored now (#399).
-			trace.Log(msg.traceCtx, "handoff", "to", "reviewSavedMsg", "status", "refused", "pkg", m.pkgName)
+			trace.Log(msg.TraceCtx, "handoff", "to", "DecisionSavedMsg", "status", "refused", "pkg", m.pkgName)
 			m.closeModal()
 			m.changed = true
-			m.pendingRefusal = msg.event
-			return m, m.loadReviewCmd()
+			m.pendingRefusal = msg.Event
+			return m, m.Init()
 		}
-		if msg.review != nil {
-			trace.Log(msg.traceCtx, "handoff", "to", "reviewSavedMsg", "status", msg.review.Status, "pkg", m.pkgName)
+		if msg.Review != nil {
+			trace.Log(msg.TraceCtx, "handoff", "to", "DecisionSavedMsg", "status", msg.Review.Status, "pkg", m.pkgName)
 		}
-		if msg.err != nil {
-			m.err = msg.err
-			trace.Log(msg.traceCtx, "handoff", "status", "error", "pkg", m.pkgName)
-			return m, tea.Sequence(
-				func() tea.Msg { return msgs.ToastMsg{Text: msg.err.Error()} },
-				func() tea.Msg { return msgs.ReviewDecisionBackMsg{Changed: m.changed} },
-			)
+		if msg.Err != nil {
+			return m.decisionFailed(msg.TraceCtx, msg.Err)
 		}
-		trace.Log(msg.traceCtx, "handoff", "status", "persisted", "pkg", m.pkgName)
-		m.review = msg.review
+		trace.Log(msg.TraceCtx, "handoff", "status", "persisted", "pkg", m.pkgName)
+		m.review = msg.Review
 		m.changed = true
 		var toastText string
-		switch msg.review.Status {
+		switch msg.Review.Status {
 		case domain.ReviewApproved:
 			toastText = "Package change approved"
 		case domain.ReviewRejected:
@@ -252,10 +283,10 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 		cmds = append(cmds,
 			func() tea.Msg { return msgs.ToastMsg{Text: toastText} },
 			func() tea.Msg {
-				return msgs.ReviewDecisionBackMsg{Changed: m.changed, Review: msg.review, TraceCtx: msg.traceCtx}
+				return msgs.ReviewDecisionBackMsg{Changed: m.changed}
 			},
 		)
-		if msg.review.Status == domain.ReviewApproved && m.config.AutoMerge {
+		if msg.Review.Status == domain.ReviewApproved && m.config.AutoMerge {
 			ctx := trace.Start(context.Background(), "merge")
 			trace.Log(ctx, "key", "action", "auto", "op", "merge", "pkg", m.pkgName)
 			cmds = append(cmds, func() tea.Msg {
@@ -268,6 +299,7 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 			return m, nil
 		}
 		m.loading = false
+		m.analyzing = false
 		m.opFailure = nil
 		m.changed = true
 		// Show what is stored, not msg.Result: the operation may have
@@ -275,12 +307,23 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 		_, analyzed := msg.Result.(*domain.Review)
 		m.showFindingsAfterLoad = analyzed
 		m.syncLayout()
-		return m, m.loadReviewCmd()
+		return m, m.Init()
+	case msgs.OperationCancelledMsg:
+		// A cancelled Analyze saves nothing (#410), but the screen must
+		// stop waiting for it (#551). Any other operation for the package
+		// may have changed the review: reload, as after a failure.
+		if msg.OpID != string(m.pkgName) {
+			return m, nil
+		}
+		m.analyzing = false
+		m.syncLayout()
+		return m, m.Init()
 	case msgs.OperationFailedMsg:
 		if msg.OpID != string(m.pkgName) {
 			return m, nil
 		}
 		m.loading = false
+		m.analyzing = false
 		m.opFailure = &opFailure{
 			kind: msg.Kind,
 			err:  msg.Err,
@@ -292,7 +335,7 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 		}
 		m.syncLayout()
 		// A failed operation may still have replaced the review (#399).
-		return m, m.loadReviewCmd()
+		return m, m.Init()
 	}
 
 	if m.modal != nil {
@@ -312,7 +355,9 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 		}
 	}
 
-	if m.loading {
+	// While the App saves this screen's decision (#545), keys do nothing:
+	// the screen must be here when the result arrives.
+	if m.deciding {
 		return m, nil
 	}
 
@@ -324,8 +369,14 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 			return m, nil
 		}
 
+		// Esc always leaves, even mid-load or mid-analysis (#551).
 		if key.Matches(keyMsg, m.backKey) {
 			return m, func() tea.Msg { return msgs.BackMsg{Changed: m.changed} }
+		}
+
+		// With no review loaded yet there is nothing else to act on.
+		if m.loading && m.review == nil {
+			return m, nil
 		}
 
 		if key.Matches(keyMsg, m.nextTabKey) {
@@ -342,7 +393,7 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 			return m, nil
 		}
 
-		if key.Matches(keyMsg, m.approveKey) && m.review.Status == domain.ReviewPending {
+		if key.Matches(keyMsg, m.approveKey) && m.actionsReady() {
 			ctx := trace.Start(context.Background(), "approve")
 			trace.Log(ctx, "key", "action", "fired", "op", "approve", "pkg", m.pkgName)
 			m.traceCtx = ctx
@@ -350,7 +401,7 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 			return m, m.modal.Focus()
 		}
 
-		if key.Matches(keyMsg, m.rejectKey) && m.review.Status == domain.ReviewPending {
+		if key.Matches(keyMsg, m.rejectKey) && m.actionsReady() {
 			ctx := trace.Start(context.Background(), "reject")
 			trace.Log(ctx, "key", "action", "fired", "op", "reject", "pkg", m.pkgName)
 			m.traceCtx = ctx
@@ -358,12 +409,8 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 			return m, nil
 		}
 
-		if key.Matches(keyMsg, m.analyzeKey) && m.review.Status == domain.ReviewPending {
-			if m.loading {
-				return m, nil
-			}
-
-			m.loading = true
+		if key.Matches(keyMsg, m.analyzeKey) && m.actionsReady() {
+			m.analyzing = true
 			return m, m.runAnalyzersCmd()
 		}
 
@@ -429,6 +476,23 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 func (m ReviewScreen) Package() domain.PackageName {
 	return m.pkgName
 }
+
+// Deciding reports whether the screen is waiting for the App to save its
+// decisionFailed ends this screen's decision with err: a save that failed,
+// or one the App refused to start (#554). The screen shows err, as a toast
+// too, and goes back.
+func (m ReviewScreen) decisionFailed(ctx context.Context, err error) (ReviewScreen, tea.Cmd) {
+	m.deciding = false
+	m.err = err
+	trace.Log(ctx, "handoff", "status", "error", "pkg", m.pkgName)
+	return m, tea.Sequence(
+		func() tea.Msg { return msgs.ToastMsg{Text: err.Error()} },
+		func() tea.Msg { return msgs.ReviewDecisionBackMsg{Changed: m.changed} },
+	)
+}
+
+// Approve or Reject (#545); its keys do nothing meanwhile.
+func (m ReviewScreen) Deciding() bool { return m.deciding }
 
 // Refresh clears stale post-load failure state when the Review screen is
 // re-entered for the same package (no new instance is constructed). This
@@ -519,20 +583,46 @@ func (m ReviewScreen) fixedPartsBelowContent() []string {
 	}
 }
 
+// reviewActions is Analyze, Approve and Reject as this screen offers them
+// now: the mapping's answer for the review it shows (#404,
+// pkgstate.ReviewActions), and then the screen's own conditions — no
+// review loaded yet, a load, or this screen's Analyze in progress (#551).
+// The three always agree, so one value stands for them.
+func (m ReviewScreen) reviewActions() pkgstate.Avail {
+	if m.review == nil {
+		// Nothing loaded yet: the bar says what the actions need.
+		return pkgstate.Avail{Reason: pkgstate.ReasonNotPending}
+	}
+	a := pkgstate.ReviewActions(m.review).Analyze
+	if a.Enabled && (m.loading || m.analyzing) {
+		a = pkgstate.Avail{Reason: pkgstate.ReasonNotPending}
+	}
+	return a
+}
+
+// actionsReady reports whether Analyze, Approve and Reject can act now.
+func (m ReviewScreen) actionsReady() bool {
+	return m.reviewActions().Enabled
+}
+
 // actions lists the Review screen's actions in their fixed bar order
 // (tui-review.md § 5 Action Bar).
 func (m ReviewScreen) actions() []widgets.Action {
-	status := domain.ReviewPending
-	if m.review != nil {
-		status = m.review.Status
+	av := m.reviewActions()
+	ready := av.Enabled
+	reason := reasonText(av.Reason)
+	if reason == "" {
+		reason = prereqPendingReview // shown only when dimmed
 	}
-	pending := status == domain.ReviewPending
+	if m.analyzing && m.review != nil && m.review.Status == domain.ReviewPending {
+		reason = reasonAnalyzing
+	}
 
 	return []widgets.Action{
 		{Key: "^PgDn/^PgUp", Label: "Tabs", Enabled: true},
-		{Key: "a", Label: "Run Analyzers", Enabled: pending, Reason: prereqPendingReview},
-		{Key: "ENTER", Label: "Approve", Enabled: pending, Reason: prereqPendingReview},
-		{Key: "^X", Label: "Reject", Enabled: pending, Reason: prereqPendingReview},
+		{Key: "a", Label: "Run Analyzers", Enabled: ready, Reason: reason},
+		{Key: "ENTER", Label: "Approve", Enabled: ready, Reason: reason},
+		{Key: "^X", Label: "Reject", Enabled: ready, Reason: reason},
 		{Key: "d", Label: "Diff tool", Enabled: m.difftoolEnabled(), Reason: reasonNoDiffTab},
 		{Key: "v", Label: "View", Enabled: m.viewContent() != "", Reason: reasonNothingToView},
 		{Key: "Esc", Label: "Back", Enabled: true},
@@ -547,7 +637,7 @@ func (m ReviewScreen) renderActionBar() string {
 	if m.helpOpen {
 		bar = widgets.RenderActionHelp(withScrollActions(m.actions()), max(m.width-8, 40))
 	}
-	if m.loading {
+	if m.analyzing {
 		sep := "  "
 		if m.helpOpen {
 			sep = "\n" // keep the help's columns aligned
@@ -679,33 +769,46 @@ func (m ReviewScreen) runAnalyzersCmd() tea.Cmd {
 	}
 }
 
-// loadReviewCmd ensures a Review exists for the package and loads the
-// diff of its stored range (BaseCommit → UpstreamCommit) for display —
-// never the live master...upstream/master, which is empty after Merge
-// (#387). It performs no network fetch and never overwrites an existing
-// Review — that is the exclusive role of the explicit F Fetch action.
-func (m ReviewScreen) loadReviewCmd() tea.Cmd {
+// loadReviewCmd loads the diff of the snapshot review's stored range
+// (BaseCommit → UpstreamCommit) for display — never the live
+// master...upstream/master, which is empty after Merge (#387). The review
+// itself comes from the snapshot, as on every screen (#404); a failed
+// review read fails this screen with the same reason as elsewhere. It
+// only reads: it performs no network fetch and never creates or
+// overwrites a Review. A missing review is created at startup or by Fetch
+// (#547); Package Details opens this screen only for a package that has
+// one. The diff is of stored commits, which no writer changes, so it needs
+// no generation check; seq drops a result an earlier snapshot started.
+func (m ReviewScreen) loadReviewCmd(snap pkgstate.Snapshot) tea.Cmd {
 	ctx := context.Background()
+	seq := m.loadSeq
+	pkg := m.pkgName
+	g := m.git
 	// After a refusal, the banner names the version now under review
 	// (#399); read it only then.
 	refused := m.pendingRefusal != ""
 	return func() tea.Msg {
-
-		review, err := m.engine.EnsureReview(ctx, m.pkgName)
-		if err != nil {
-			return reviewLoadedMsg{err: err}
+		if snap.ReviewErr != nil {
+			return reviewLoadedMsg{seq: seq, err: fmt.Errorf("%s: %w", failedReadText(pkgstate.ReadReview), snap.ReviewErr)}
+		}
+		review := snap.Review
+		if review == nil {
+			return reviewLoadedMsg{seq: seq, err: fmt.Errorf("%s has no review: Fetch starts one", pkg)}
+		}
+		if g == nil {
+			return reviewLoadedMsg{seq: seq, err: errors.New("git not configured")}
 		}
 
-		diff, err := m.git.ReviewDiff(ctx, m.pkgName, review.BaseCommit, review.UpstreamCommit)
+		diff, err := g.ReviewDiff(ctx, pkg, review.BaseCommit, review.UpstreamCommit)
 		if err != nil {
-			return reviewLoadedMsg{err: err}
+			return reviewLoadedMsg{seq: seq, err: err}
 		}
 
 		var version string
 		if refused {
 			// Best effort: a version that cannot be read leaves the
 			// banner without one; it never fails the load.
-			if raw, err := m.git.FileAtCommit(ctx, m.pkgName, review.UpstreamCommit, "PKGBUILD"); err == nil {
+			if raw, err := g.FileAtCommit(ctx, pkg, review.UpstreamCommit, "PKGBUILD"); err == nil {
 				if v, unknown := aurinfo.ExtractFullVersion(raw); !unknown {
 					version = v
 				}
@@ -713,6 +816,7 @@ func (m ReviewScreen) loadReviewCmd() tea.Cmd {
 		}
 
 		return reviewLoadedMsg{
+			seq:             seq,
 			diff:            *diff,
 			review:          review,
 			upstreamVersion: version,
@@ -786,52 +890,24 @@ func (m *ReviewScreen) showActiveTabFiles() {
 	m.diffPane.GotoTop()
 }
 
+// saveReviewCmd asks the App to record decided on the review this screen
+// shows (#399). The App saves it only while nothing else is writing the
+// package (#545, workflow.md note 16); the result comes back as
+// msgs.DecisionSavedMsg.
 func (m ReviewScreen) saveReviewCmd(decided *domain.Review) tea.Cmd {
-	ctx := m.traceCtx
-	// The decision applies only to the review this screen shows (#399).
 	var expected domain.ReviewID
 	if m.review != nil {
 		expected = m.review.ID
 	}
-	event := "reject"
-	if decided.Status == domain.ReviewApproved {
-		event = "approve"
+	req := msgs.DecisionRequestedMsg{
+		Pkg:           m.pkgName,
+		ReviewID:      expected,
+		Status:        decided.Status,
+		Rationale:     decided.Rationale,
+		ReviewerNotes: decided.ReviewerNotes,
+		TraceCtx:      m.traceCtx,
 	}
-	return func() tea.Msg {
-		trace.Log(ctx, "store", "op", "RecordDecision", "status", decided.Status, "pkg", m.pkgName)
-		r, err := m.engine.RecordDecision(
-			ctx,
-			m.pkgName,
-			decided.Status,
-			decided.Rationale,
-			decided.ReviewerNotes,
-			expected,
-		)
-		if err != nil {
-			var rce *review.ReviewChangedError
-			if errors.As(err, &rce) {
-				// Logged like a refused Confirm/Publish (#399).
-				_ = aurlog.Log(ctx, m.config.ActivityLogPath, event, string(m.pkgName), "status", "failed", "error", err.Error())
-				_ = errorlog.Log(ctx, m.config.RootPath, event, fmt.Sprintf("%q: %s", m.pkgName, err.Error()))
-			}
-			return reviewSavedMsg{err: err, event: event, traceCtx: ctx}
-		}
-
-		_ = aurlog.Log(ctx, m.config.ActivityLogPath, event, string(m.pkgName), "comment", decisionComment(r))
-
-		return reviewSavedMsg{review: r, event: event, traceCtx: ctx}
-	}
-}
-
-// decisionComment returns the free text recorded in the activity log for a
-// decision: an approval's reviewer notes, or a rejection's reason. The two
-// live in different fields (Review.ReviewerNotes vs Review.Rationale), so
-// logging one field for both silently dropped every rejection reason.
-func decisionComment(r *domain.Review) string {
-	if r.Status == domain.ReviewRejected {
-		return r.Rationale
-	}
-	return r.ReviewerNotes
+	return func() tea.Msg { return req }
 }
 
 // reviewRangeLabel names the reviewed range shown in the comparison

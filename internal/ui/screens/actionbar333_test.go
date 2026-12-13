@@ -36,10 +36,8 @@ func helpKeyMsg() tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []ru
 
 func dashboardWith(lc lifecycle.State) DashboardModel {
 	m := NewDashboardModel(deps.Dependencies{})
-	m.lifecycle = map[domain.PackageName]lifecycle.State{"yay": lc}
-	m.pkgList = widgets.NewLifecycleList([]widgets.LifecycleEntry{{Name: "yay", Lifecycle: lc}})
 	m, _ = m.Update(tea.WindowSizeMsg{Width: theme.MinScreenWidth, Height: 40})
-	return m
+	return loadSnaps(m, snapInState("yay", lc))
 }
 
 // TestCompactBarsFitMinimumWidth: in every state, each screen's compact
@@ -67,7 +65,7 @@ func TestCompactBarsFitMinimumWidth(t *testing.T) {
 // prerequisite text; with no row selected, row actions say so.
 func TestDashboardActionReasons(t *testing.T) {
 	m := dashboardWith(lifecycle.ReviewPending)
-	cases := map[string]string{"M": prereqApproved, "B": prereqMergedOrLater, "C": prereqBuilt, "P": prereqConfirmed}
+	cases := map[string]string{"m": prereqApproved, "b": prereqMergedOrLater, "c": prereqBuilt, "p": prereqConfirmed}
 	for k, want := range cases {
 		a := actionByKey(t, m.actions(), k)
 		if a.Enabled || a.Reason != want {
@@ -76,15 +74,15 @@ func TestDashboardActionReasons(t *testing.T) {
 	}
 	// Merge follows the state alone, not commits behind upstream (#406).
 	approved := dashboardWith(lifecycle.Approved) // no commits-behind data
-	if a := actionByKey(t, approved.actions(), "M"); !a.Enabled {
+	if a := actionByKey(t, approved.actions(), "m"); !a.Enabled {
 		t.Errorf("Approved: Merge %+v, want enabled", a)
 	}
 	merged := dashboardWith(lifecycle.Merged)
-	if a := actionByKey(t, merged.actions(), "M"); a.Enabled || a.Reason != reasonNothingToMerge {
+	if a := actionByKey(t, merged.actions(), "m"); a.Enabled || a.Reason != reasonNothingToMerge {
 		t.Errorf("Merged: Merge %+v, want disabled %q", a, reasonNothingToMerge)
 	}
 	empty := NewDashboardModel(deps.Dependencies{})
-	for _, k := range []string{"ENTER", "M", "F", "B", "C", "P"} {
+	for _, k := range []string{"ENTER", "m", "f", "b", "c", "p"} {
 		if a := actionByKey(t, empty.actions(), k); a.Enabled || a.Reason != reasonNoPackage {
 			t.Errorf("no rows, %s: %+v, want disabled %q", k, a, reasonNoPackage)
 		}

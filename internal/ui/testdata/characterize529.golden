@@ -246,7 +246,7 @@ view:
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
 === 10 navigate 1 pkg-a menu=false
-cmd: panic: runtime error: invalid memory address or nil pointer dereference
+cmd: batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg]
 screen: 1 history: [0]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
@@ -382,14 +382,14 @@ view:
 | │                                                                                                                                      │
 | │  ## Keys on every screen                                                                                                             │
 | │                                                                                                                                      │
+| │  Letter keys work in either case:  r  and  R  both refresh.                                                                          │
+| │                                                                                                                                      │
 | │  •  ^T : cancel the running operation (shown as  ^T Cancel  while one                                                                │
 | │  runs). If none can be cancelled, the queued operations are dropped.                                                                 │
 | │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
 | │   y  quits;  n  or  Esc  stays.                                                                                                      │
 | │                                                                                                                                      │
 | │  The Nav Menu, on every screen except Review:                                                                                        │
-| │                                                                                                                                      │
-| │  •  1  Packages (the Dashboard),  2  Repository (Repository Status),                                                                 │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -432,6 +432,8 @@ view:
 | │                                                                                                                                      │
 | │  ## Keys on every screen                                                                                                             │
 | │                                                                                                                                      │
+| │  Letter keys work in either case:  r  and  R  both refresh.                                                                          │
+| │                                                                                                                                      │
 | │  •  ^T : cancel the running operation (shown as  ^T Cancel  while one                                                                │
 | │  runs). If none can be cancelled, the queued operations are dropped.                                                                 │
 | │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
@@ -439,8 +441,6 @@ view:
 | │                                                                                                                                      │
 | │  The Nav Menu, on every screen except Review:                                                                                        │
 | │                                                                                                                                      │
-| │  •  1  Packages (the Dashboard),  2  Repository (Repository Status),                                                                 │
-| │   4  Help;  3  Settings is not available yet                                                                                         │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -539,6 +539,8 @@ view:
 | │                                                                                                                                      │
 | │  ## Keys on every screen                                                                                                             │
 | │                                                                                                                                      │
+| │  Letter keys work in either case:  r  and  R  both refresh.                                                                          │
+| │                                                                                                                                      │
 | │  •  ^T : cancel the running operation (shown as  ^T Cancel  while one                                                                │
 | │  runs). If none can be cancelled, the queued operations are dropped.                                                                 │
 | │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
@@ -546,8 +548,6 @@ view:
 | │                                                                                                                                      │
 | │  The Nav Menu, on every screen except Review:                                                                                        │
 | │                                                                                                                                      │
-| │  •  1  Packages (the Dashboard),  2  Repository (Repository Status),                                                                 │
-| │   4  Help;  3  Settings is not available yet                                                                                         │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -590,6 +590,8 @@ view:
 | │                                                                                                                                      │
 | │  ## Keys on every screen                                                                                                             │
 | │                                                                                                                                      │
+| │  Letter keys work in either case:  r  and  R  both refresh.                                                                          │
+| │                                                                                                                                      │
 | │  •  ^T : cancel the running operation (shown as  ^T Cancel  while one                                                                │
 | │  runs). If none can be cancelled, the queued operations are dropped.                                                                 │
 | │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
@@ -597,8 +599,6 @@ view:
 | │                                                                                                                                      │
 | │  The Nav Menu, on every screen except Review:                                                                                        │
 | │                                                                                                                                      │
-| │  •  1  Packages (the Dashboard),  2  Repository (Repository Status),                                                                 │
-| │   4  Help;  3  Settings is not available yet                                                                                         │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -610,7 +610,7 @@ view:
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
 === 20 navigate 1 pkg-a menu=false
-cmd: panic: runtime error: invalid memory address or nil pointer dereference
+cmd: batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg]
 screen: 1 history: [5]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
@@ -668,6 +668,8 @@ view:
 | │                                                                                                                                      │
 | │  ## Keys on every screen                                                                                                             │
 | │                                                                                                                                      │
+| │  Letter keys work in either case:  r  and  R  both refresh.                                                                          │
+| │                                                                                                                                      │
 | │  •  ^T : cancel the running operation (shown as  ^T Cancel  while one                                                                │
 | │  runs). If none can be cancelled, the queued operations are dropped.                                                                 │
 | │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
@@ -675,8 +677,6 @@ view:
 | │                                                                                                                                      │
 | │  The Nav Menu, on every screen except Review:                                                                                        │
 | │                                                                                                                                      │
-| │  •  1  Packages (the Dashboard),  2  Repository (Repository Status),                                                                 │
-| │   4  Help;  3  Settings is not available yet                                                                                         │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -688,7 +688,7 @@ view:
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
 === 22 navigate 4 pkg-a menu=false
-cmd: panic: runtime error: invalid memory address or nil pointer dereference
+cmd: msgs.SnapshotWantedMsg
 screen: 4 history: [5]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
@@ -727,7 +727,7 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │⠋ Running analyzers…  ^PgDn/^PgUp Tabs  a Run Analyzers  ENTER Approve  ^X Reject  d Diff tool  v View  Esc Back  ? more              │
+| │^PgDn/^PgUp Tabs  a Run Analyzers  ENTER Approve  ^X Reject  d Diff tool  v View  Esc Back  ? more                                    │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -778,7 +778,7 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │⠋ Running analyzers…  ^PgDn/^PgUp Tabs  a Run Analyzers  ENTER Approve  ^X Reject  d Diff tool  v View  Esc Back  ? more              │
+| │^PgDn/^PgUp Tabs  a Run Analyzers  ENTER Approve  ^X Reject  d Diff tool  v View  Esc Back  ? more                                    │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -817,7 +817,7 @@ view:
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
 === 25 packages loaded on the Dashboard
-cmd: batch[screens.ReviewDataMsg, screens.ReviewDataMsg, msgs.AURUpdateMsg]
+cmd: batch[msgs.SnapshotWantedMsg, msgs.SnapshotWantedMsg, msgs.AURUpdateMsg]
 screen: 0 history: []
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
@@ -834,7 +834,7 @@ view:
 | │> pkg-a  (loading...)                                                                                                                 │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -845,8 +845,8 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 26 review data pkg-a
-cmd: nil
+=== 26 snapshot pkg-a
+cmd: screens.reviewLoadedMsg
 screen: 0 history: []
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
@@ -863,7 +863,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -891,7 +891,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -920,7 +920,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -950,7 +950,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -980,7 +980,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1010,7 +1010,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1039,7 +1039,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1068,7 +1068,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1098,7 +1098,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1128,7 +1128,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1158,7 +1158,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1187,7 +1187,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1216,7 +1216,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1246,7 +1246,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1276,7 +1276,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1306,7 +1306,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1335,7 +1335,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1364,7 +1364,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1394,7 +1394,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1424,7 +1424,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1454,7 +1454,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1483,7 +1483,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1512,7 +1512,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1542,7 +1542,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1572,7 +1572,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1602,7 +1602,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1631,7 +1631,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1660,7 +1660,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1690,7 +1690,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1720,7 +1720,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1750,7 +1750,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1779,7 +1779,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1808,7 +1808,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1838,7 +1838,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1868,7 +1868,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1898,7 +1898,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1928,7 +1928,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1958,7 +1958,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -1988,7 +1988,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2018,7 +2018,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2048,7 +2048,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2078,7 +2078,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2108,7 +2108,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2138,7 +2138,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2151,7 +2151,7 @@ view:
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |  ▶ fetch pkg-a   |  5 queued  |  • fetch
 === 70 pkg-a completed with its review
-cmd: batch[batch[panic: runtime error: invalid memory address or nil pointer dereference, panic: runtime error: invalid memory address or nil pointer dereference], batch[OperationFailed(pkg-b analyze: analyze: dependencies not configured), timer(4s → clearToast(33))]]
+cmd: batch[batch[msgs.SnapshotWantedMsg, batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg], msgs.SnapshotWantedMsg], batch[OperationFailed(pkg-b analyze: analyze: dependencies not configured), timer(4s → clearToast(33))]]
 screen: 0 history: []
 toast: "Fetched pkg-a" (id 33) err: <nil> quitModal: false
 active: {pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true}
@@ -2168,7 +2168,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2181,7 +2181,7 @@ view:
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |  ▶ analyze pkg-b   |  4 queued  |  • analyze
 === 71 pkg-b failed
-cmd: batch[OperationFailed(pkg-c build: build: build engine not configured), timer(4s → clearToast(34))]
+cmd: batch[msgs.SnapshotWantedMsg, batch[OperationFailed(pkg-c build: build: build engine not configured), timer(4s → clearToast(34))]]
 screen: 0 history: []
 toast: "Operation failed: analyzer exploded" (id 34) err: <nil> quitModal: false
 active: {pkg-c build pkg=pkg-c review="" build="" cancel=true}
@@ -2198,7 +2198,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2228,7 +2228,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2258,7 +2258,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2288,7 +2288,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2318,7 +2318,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2348,7 +2348,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2378,7 +2378,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2407,7 +2407,7 @@ view:
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2419,7 +2419,7 @@ view:
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
 === 79 navigate 1 pkg-a menu=false
-cmd: panic: runtime error: invalid memory address or nil pointer dereference
+cmd: batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg]
 screen: 1 history: [0]
 toast: "" (id 35) err: <nil> quitModal: false
 active: none
@@ -2474,7 +2474,7 @@ view:
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |  ▶ build pkg-a   |  • build
 === 81 pkg-a failed
-cmd: batch[panic: runtime error: invalid memory address or nil pointer dereference, timer(4s → clearToast(36))]
+cmd: batch[batch[msgs.SnapshotWantedMsg, batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg], msgs.SnapshotWantedMsg], timer(4s → clearToast(36))]
 screen: 1 history: [0]
 toast: "Operation failed: makepkg exited 4" (id 36) err: <nil> quitModal: false
 active: none
@@ -2529,7 +2529,7 @@ view:
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |  ▶ fetch pkg-a   |  • makepkg exited 4
 === 83 pkg-a completed
-cmd: batch[batch[screens.ReviewDataMsg, panic: runtime error: invalid memory address or nil pointer dereference, panic: runtime error: invalid memory address or nil pointer dereference], timer(4s → clearToast(37))]
+cmd: batch[batch[msgs.SnapshotWantedMsg, batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg], msgs.SnapshotWantedMsg], timer(4s → clearToast(37))]
 screen: 1 history: [0]
 toast: "Fetched pkg-a" (id 37) err: <nil> quitModal: false
 active: none
@@ -2605,7 +2605,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle  |  • makepkg exited 4
-=== 86 review data
+=== 86 snapshot loaded
 cmd: nil
 screen: 3 history: []
 toast: "" (id 37) err: <nil> quitModal: false
@@ -2735,7 +2735,7 @@ view:
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |  ▶ fetch pkg-x
 === 91 packages loaded again
-cmd: batch[screens.ReviewDataMsg, screens.ReviewDataMsg, msgs.AURUpdateMsg]
+cmd: batch[msgs.SnapshotWantedMsg, msgs.SnapshotWantedMsg, msgs.AURUpdateMsg]
 screen: 0 history: []
 toast: "" (id 37) err: <nil> quitModal: false
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
@@ -2752,7 +2752,7 @@ view:
 | │> pkg-a  (loading...)                                                                                                                 │
 | │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2764,8 +2764,8 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |  ▶ fetch pkg-x
-=== 92 review data pkg-a again
-cmd: nil
+=== 92 snapshot pkg-a
+cmd: screens.reviewLoadedMsg
 screen: 0 history: []
 toast: "" (id 37) err: <nil> quitModal: false
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
@@ -2779,31 +2779,10 @@ view:
 | aur-curator dev          Workspace: <root>
 | Last Refresh: HH:MM
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
-| │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 1 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
-| │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
-| │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │> pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │  pkg-b                                     —             ?                          No               No review                       │
+| │> pkg-a  (Review Pending)                                                                                                             │
+| │  pkg-b  (loading...)                                                                                                                 │
 | │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2815,7 +2794,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |  ▶ fetch pkg-x
-=== 93 review data pkg-b
+=== 93 snapshot pkg-b
 cmd: nil
 screen: 0 history: []
 toast: "" (id 37) err: <nil> quitModal: false
@@ -2834,8 +2813,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │> pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │  pkg-b                     Review Pending  Review        ?                          No               No review                       │
+| │> pkg-a                     Review Pending  Review        ?                          No               Not Run                         │
+| │  pkg-b                     Review Pending  Review        ?                          No               Not Run                         │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -2854,7 +2833,7 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2885,8 +2864,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │  pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │> pkg-b                     Review Pending  Review        ?                          No               No review                       │
+| │  pkg-a                     Review Pending  Review        ?                          No               Not Run                         │
+| │> pkg-b                     Review Pending  Review        ?                          No               Not Run                         │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -2905,7 +2884,7 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -2936,8 +2915,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │  pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │> pkg-b                     Review Pending  Review        ?                          No               No review                       │
+| │  pkg-a                     Review Pending  Review        ?                          No               Not Run                         │
+| │> pkg-b                     Review Pending  Review        ?                          No               Not Run                         │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -2948,15 +2927,15 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-|                                                 ╭──────────────────────────────────────────╮
-|                                                 │                                          │
-|                                                 │  Background task running (fetch): pkg-x  │
-|                                                 │   [Y]   [n]                              │
-|                                                 │                                          │
-|                                                 ╰──────────────────────────────────────────╯
+|                                                    ╭────────────────────────────────────╮
+|                                                    │                                    │
+|                                                    │  Operation running (fetch): pkg-x  │
+|                                                    │   [Y]   [n]                        │
+|                                                    │                                    │
+|                                                    ╰────────────────────────────────────╯
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |
 |
@@ -3000,8 +2979,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │  pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │> pkg-b                     Review Pending  Review        ?                          No               No review                       │
+| │  pkg-a                     Review Pending  Review        ?                          No               Not Run                         │
+| │> pkg-b                     Review Pending  Review        ?                          No               Not Run                         │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -3012,15 +2991,15 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-|                                                 ╭──────────────────────────────────────────╮
-|                                                 │                                          │
-|                                                 │  Background task running (fetch): pkg-x  │
-|                                                 │   [Y]   [n]                              │
-|                                                 │                                          │
-|                                                 ╰──────────────────────────────────────────╯
+|                                                    ╭────────────────────────────────────╮
+|                                                    │                                    │
+|                                                    │  Operation running (fetch): pkg-x  │
+|                                                    │   [Y]   [n]                        │
+|                                                    │                                    │
+|                                                    ╰────────────────────────────────────╯
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |
 |
@@ -3064,8 +3043,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │  pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │> pkg-b                     Review Pending  Review        ?                          No               No review                       │
+| │  pkg-a                     Review Pending  Review        ?                          No               Not Run                         │
+| │> pkg-b                     Review Pending  Review        ?                          No               Not Run                         │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -3084,7 +3063,7 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -3115,8 +3094,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │  pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │> pkg-b                     Review Pending  Review        ?                          No               No review                       │
+| │  pkg-a                     Review Pending  Review        ?                          No               Not Run                         │
+| │> pkg-b                     Review Pending  Review        ?                          No               Not Run                         │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -3127,15 +3106,15 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-|                                                 ╭──────────────────────────────────────────╮
-|                                                 │                                          │
-|                                                 │  Background task running (fetch): pkg-x  │
-|                                                 │   [Y]   [n]                              │
-|                                                 │                                          │
-|                                                 ╰──────────────────────────────────────────╯
+|                                                    ╭────────────────────────────────────╮
+|                                                    │                                    │
+|                                                    │  Operation running (fetch): pkg-x  │
+|                                                    │   [Y]   [n]                        │
+|                                                    │                                    │
+|                                                    ╰────────────────────────────────────╯
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |
 |
@@ -3179,8 +3158,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │  pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │> pkg-b                     Review Pending  Review        ?                          No               No review                       │
+| │  pkg-a                     Review Pending  Review        ?                          No               Not Run                         │
+| │> pkg-b                     Review Pending  Review        ?                          No               Not Run                         │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -3191,15 +3170,15 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-|                                                 ╭──────────────────────────────────────────╮
-|                                                 │                                          │
-|                                                 │  Background task running (fetch): pkg-x  │
-|                                                 │   [Y]   [n]                              │
-|                                                 │                                          │
-|                                                 ╰──────────────────────────────────────────╯
+|                                                    ╭────────────────────────────────────╮
+|                                                    │                                    │
+|                                                    │  Operation running (fetch): pkg-x  │
+|                                                    │   [Y]   [n]                        │
+|                                                    │                                    │
+|                                                    ╰────────────────────────────────────╯
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |
 |
@@ -3243,8 +3222,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │  pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │> pkg-b                     Review Pending  Review        ?                          No               No review                       │
+| │  pkg-a                     Review Pending  Review        ?                          No               Not Run                         │
+| │> pkg-b                     Review Pending  Review        ?                          No               Not Run                         │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -3255,15 +3234,15 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-|                                                 ╭──────────────────────────────────────────╮
-|                                                 │                                          │
-|                                                 │  Background task running (fetch): pkg-x  │
-|                                                 │   [Y]   [n]                              │
-|                                                 │                                          │
-|                                                 ╰──────────────────────────────────────────╯
+|                                                    ╭────────────────────────────────────╮
+|                                                    │                                    │
+|                                                    │  Operation running (fetch): pkg-x  │
+|                                                    │   [Y]   [n]                        │
+|                                                    │                                    │
+|                                                    ╰────────────────────────────────────╯
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |
 |
@@ -3307,8 +3286,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │  pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │> pkg-b                     Review Pending  Review        ?                          No               No review                       │
+| │  pkg-a                     Review Pending  Review        ?                          No               Not Run                         │
+| │> pkg-b                     Review Pending  Review        ?                          No               Not Run                         │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -3319,15 +3298,15 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-|                                                 ╭──────────────────────────────────────────╮
-|                                                 │                                          │
-|                                                 │  Background task running (fetch): pkg-x  │
-|                                                 │   [Y]   [n]                              │
-|                                                 │                                          │
-|                                                 ╰──────────────────────────────────────────╯
+|                                                    ╭────────────────────────────────────╮
+|                                                    │                                    │
+|                                                    │  Operation running (fetch): pkg-x  │
+|                                                    │   [Y]   [n]                        │
+|                                                    │                                    │
+|                                                    ╰────────────────────────────────────╯
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |
 |
@@ -3370,8 +3349,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │  pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │> pkg-b                     Review Pending  Review        ?                          No               No review                       │
+| │  pkg-a                     Review Pending  Review        ?                          No               Not Run                         │
+| │> pkg-b                     Review Pending  Review        ?                          No               Not Run                         │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -3382,15 +3361,15 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-|                                                 ╭──────────────────────────────────────────╮
-|                                                 │                                          │
-|                                                 │  Background task running (fetch): pkg-x  │
-|                                                 │   [Y]   [n]                              │
-|                                                 │                                          │
-|                                                 ╰──────────────────────────────────────────╯
+|                                                    ╭────────────────────────────────────╮
+|                                                    │                                    │
+|                                                    │  Operation running (fetch): pkg-x  │
+|                                                    │   [Y]   [n]                        │
+|                                                    │                                    │
+|                                                    ╰────────────────────────────────────╯
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |
 |
@@ -3433,8 +3412,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │> pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │  pkg-b                     Review Pending  Review        ?                          No               No review                       │
+| │> pkg-a                     Review Pending  Review        ?                          No               Not Run                         │
+| │  pkg-b                     Review Pending  Review        ?                          No               Not Run                         │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -3445,16 +3424,16 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-|                                                 ╭──────────────────────────────────────────╮
-|                                                 │                                          │
-|                                                 │  Background task running (fetch): pkg-x  │
-|                                                 │   [Y]   [n]                              │
-|                                                 │                                          │
-|                                                 ╰──────────────────────────────────────────╯
+|                                                    ╭────────────────────────────────────╮
+|                                                    │                                    │
+|                                                    │  Operation running (fetch): pkg-x  │
+|                                                    │   [Y]   [n]                        │
+|                                                    │                                    │
+|                                                    ╰────────────────────────────────────╯
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |
 |
@@ -3496,8 +3475,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available                  Published        Risk        Local     Behind    │
-| │> pkg-a                     Review Pending  Review        ?                          No               No review                       │
-| │  pkg-b                     Review Pending  Review        ?                          No               No review                       │
+| │> pkg-a                     Review Pending  Review        ?                          No               Not Run                         │
+| │  pkg-b                     Review Pending  Review        ?                          No               Not Run                         │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -3508,16 +3487,16 @@ view:
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-|                                                 ╭──────────────────────────────────────────╮
-|                                                 │                                          │
-|                                                 │  Background task running (fetch): pkg-x  │
-|                                                 │   [Y]   [n]                              │
-|                                                 │                                          │
-|                                                 ╰──────────────────────────────────────────╯
+|                                                    ╭────────────────────────────────────╮
+|                                                    │                                    │
+|                                                    │  Operation running (fetch): pkg-x  │
+|                                                    │   [Y]   [n]                        │
+|                                                    │                                    │
+|                                                    ╰────────────────────────────────────╯
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  M Merge  F Fetch  R Refresh  B Build  C Confirm  P Publish  ? more                            │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |
 |

@@ -1,7 +1,6 @@
 package screens
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -11,9 +10,9 @@ import (
 	"github.com/pramod/aur-curator/internal/build"
 	"github.com/pramod/aur-curator/internal/deps"
 	"github.com/pramod/aur-curator/internal/domain"
-	"github.com/pramod/aur-curator/internal/policy"
-	"github.com/pramod/aur-curator/internal/review"
+	"github.com/pramod/aur-curator/internal/pkgstate"
 	"github.com/pramod/aur-curator/internal/theme"
+	"github.com/pramod/aur-curator/internal/ui/msgs"
 )
 
 // #507 — Build Log and Artifacts name their build, and say when an update
@@ -70,7 +69,11 @@ func noteCases507() []noteCase507 {
 }
 
 func (c noteCase507) apply(m PackageDetailModel) PackageDetailModel {
-	m.headCommit, m.review, m.mergeKnown, m.isMerged = c.head, c.review, c.mergeKnown, c.isMerged
+	m.snap.Head, m.snap.Review, m.snap.IsMerged = c.head, c.review, c.isMerged
+	if !c.mergeKnown {
+		m.snap.MergeErr = errors.New("merge check failed")
+	}
+	m.hasSnap = true
 	return m
 }
 
@@ -134,8 +137,8 @@ func TestBuildLogHeaderStatus507(t *testing.T) {
 	t.Parallel()
 	st := &logStore{build: build507(domain.BuildRunning), log: "==> Starting build()...\n"}
 	m := detailWithLog(st)
-	m.headCommit = built507
-	m.build = &domain.Build{ID: "old", Status: domain.BuildFailed, ReviewedCommit: "ffffffff", StartTime: start507.Add(-time.Hour)}
+	m.snap.Head = built507
+	m.snap.Latest = &domain.Build{ID: "old", Status: domain.BuildFailed, ReviewedCommit: "ffffffff", StartTime: start507.Add(-time.Hour)}
 
 	m = loadLog507(m)
 	checkHeader507(t, m.contentPane.Content(), header507("running"), "")
@@ -162,7 +165,7 @@ func TestBuildLogNoticesHaveNoHeader507(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			m := detailWithLog(tt.st)
-			m.headCommit = head507
+			m.snap.Head = head507
 			m = loadLog507(m)
 			if got := m.contentPane.Content(); got != tt.want {
 				t.Errorf("content = %q, want %q", got, tt.want)
@@ -171,20 +174,20 @@ func TestBuildLogNoticesHaveNoHeader507(t *testing.T) {
 	}
 }
 
-// TestBuildLogNoteFollowsDetailReload507: a detail reload (e.g. after a
+// TestBuildLogNoteFollowsDetailReload507: a snapshot reload (e.g. after a
 // Fetch) updates the note without reloading the log.
 func TestBuildLogNoteFollowsDetailReload507(t *testing.T) {
 	t.Parallel()
 	m := detailWithLog(&logStore{build: build507(domain.BuildSuccess), log: "log\n"})
-	m.headCommit = built507
+	m.snap.Head = built507
 	m = loadLog507(m)
 	checkHeader507(t, m.contentPane.Content(), header507("success"), "")
 
-	m, _ = m.Update(detailLoadedMsg{
-		review:     &domain.Review{Status: domain.ReviewPending, UpstreamCommit: upstream507},
-		mergeKnown: true,
-		headCommit: built507,
-	})
+	m, _ = m.Update(msgs.SnapshotLoadedMsg{Pkg: m.pkgName, Snapshot: pkgstate.Snapshot{
+		Pkg:    m.pkgName,
+		Review: &domain.Review{Status: domain.ReviewPending, UpstreamCommit: upstream507},
+		Head:   built507,
+	}})
 	checkHeader507(t, m.contentPane.Content(), header507("success"), fetchedNote507)
 }
 
@@ -255,7 +258,7 @@ func TestArtifactsFromAnotherBuild507(t *testing.T) {
 				bs = lastSuccess507(tt.ls)
 			}
 			m := detailWithArtifacts507(tt.arts, bs)
-			m.headCommit = head507
+			m.snap.Head = head507
 			m = loadArtifacts507(m)
 			content := m.contentPane.Content()
 			if !strings.Contains(content, tt.want) || !strings.Contains(content, "please file a bug report") {
@@ -293,7 +296,7 @@ func TestArtifactsLastSuccessUnreadable507(t *testing.T) {
 func TestArtifactsNoneUnchanged507(t *testing.T) {
 	t.Parallel()
 	m := detailWithArtifacts507(nil, lastSuccess507(build507(domain.BuildSuccess)))
-	m.headCommit = head507
+	m.snap.Head = head507
 	m = loadArtifacts507(m)
 	if got, want := m.contentPane.Content(), "No artifacts recorded for this package"; got != want {
 		t.Errorf("content = %q, want %q", got, want)
@@ -304,51 +307,6 @@ func TestUpdateNoteEmptyBuildCommit507(t *testing.T) {
 	t.Parallel()
 	if got := updateNote("", head507, nil, false, false); got != "" {
 		t.Errorf("updateNote with no build commit = %q, want \"\"", got)
-	}
-}
-
-// mergeGit507 is a fakeGitProvider whose IsMerged answers merged, err.
-type mergeGit507 struct {
-	fakeGitProvider
-	merged bool
-	err    error
-}
-
-func (g mergeGit507) IsMerged(context.Context, domain.PackageName, string) (bool, error) {
-	return g.merged, g.err
-}
-
-// TestDetailLoadMergeKnown507: the detail load says whether the merge
-// state was read, so a failed IsMerged never reads as "not merged".
-func TestDetailLoadMergeKnown507(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name                 string
-		g                    mergeGit507
-		review               *domain.Review
-		wantKnown, wantMerge bool
-	}{
-		{"merged", mergeGit507{merged: true}, &domain.Review{ID: "r", UpstreamCommit: upstream507}, true, true},
-		{"not merged", mergeGit507{}, &domain.Review{ID: "r", UpstreamCommit: upstream507}, true, false},
-		{"IsMerged fails", mergeGit507{err: errors.New("git: broken")}, &domain.Review{ID: "r", UpstreamCommit: upstream507}, false, false},
-		{"no upstream commit", mergeGit507{merged: true}, &domain.Review{ID: "r"}, false, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			m := NewPackageDetailModel(deps.Dependencies{
-				Git:     tt.g,
-				Reviews: review.NewEngine(tt.g, &fakeReviewStore{review: tt.review}, fakeAnalyzerManager{}, policy.NewEngine(domain.PolicyConfig{})),
-			})
-			m.pkgName = "yay"
-			msg, ok := m.loadDetailCmd()().(detailLoadedMsg)
-			if !ok || msg.err != nil {
-				t.Fatalf("loadDetailCmd = %#v", msg)
-			}
-			if msg.mergeKnown != tt.wantKnown || msg.isMerged != tt.wantMerge {
-				t.Errorf("mergeKnown, isMerged = %v, %v; want %v, %v", msg.mergeKnown, msg.isMerged, tt.wantKnown, tt.wantMerge)
-			}
-		})
 	}
 }
 

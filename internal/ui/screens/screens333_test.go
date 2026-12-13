@@ -21,7 +21,7 @@ func TestRepoStatusActionBarAndHelp(t *testing.T) {
 	m, _ = m.Update(RepoStatusLoadedMsg{Initialized: true})
 	closedPane := m.pkgList.Height
 	view := m.View()
-	if !strings.Contains(view, "R Refresh") || !strings.Contains(view, "? more") || strings.Contains(view, "Esc Back") {
+	if !strings.Contains(view, "r Refresh") || !strings.Contains(view, "? more") || strings.Contains(view, "Esc Back") {
 		t.Fatalf("bar missing from the screen:\n%s", view)
 	}
 	viewH := lipgloss.Height(view)

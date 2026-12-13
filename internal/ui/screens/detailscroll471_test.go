@@ -46,9 +46,9 @@ func TestDetailLineScroll471(t *testing.T) {
 // scroll, nor may the viewport's other keys.
 func TestDetailOtherKeysDoNotScroll471(t *testing.T) {
 	m := detailWithLongContent()
-	m.isMerged = false
-	m.review = &domain.Review{Status: domain.ReviewPending}
-	if m.isBuildEnabled() {
+	m.snap.IsMerged = false
+	m.snap.Review = &domain.Review{Status: domain.ReviewPending}
+	if m.availability().Build.Enabled {
 		t.Fatal("setup: Build is enabled")
 	}
 	m = pressDetail(m, jKeyMsg, jKeyMsg, jKeyMsg, jKeyMsg, jKeyMsg)

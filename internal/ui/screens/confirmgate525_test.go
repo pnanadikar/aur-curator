@@ -12,6 +12,7 @@ import (
 	"github.com/pramod/aur-curator/internal/deps"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/inspect"
+	"github.com/pramod/aur-curator/internal/pkgstate"
 	"github.com/pramod/aur-curator/internal/store"
 	jsonstore "github.com/pramod/aur-curator/internal/store/json"
 	"github.com/pramod/aur-curator/internal/ui/msgs"
@@ -228,7 +229,11 @@ func TestDetailShowArtifacts(t *testing.T) {
 	if m.tab != TabSummary {
 		t.Fatalf("tab %v before the load", m.tab)
 	}
-	m, cmd := m.Update(detailLoadedMsg{})
+	m, _ = m.Update(detailLoadedMsg{pkg: "yay"})
+	if m.tab != TabSummary || !m.loading {
+		t.Fatalf("tab %v loading %v with the snapshot still to come", m.tab, m.loading)
+	}
+	m, cmd := m.Update(msgs.SnapshotLoadedMsg{Pkg: "yay", Snapshot: pkgstate.Snapshot{Pkg: "yay"}})
 	if m.tab != TabArtifactHistory || !m.artifactsLoading || cmd == nil {
 		t.Fatalf("after load: tab %v loading %v cmd %v", m.tab, m.artifactsLoading, cmd != nil)
 	}

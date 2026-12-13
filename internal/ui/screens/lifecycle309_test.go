@@ -8,6 +8,7 @@ import (
 	"github.com/pramod/aur-curator/internal/deps"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/lifecycle"
+	"github.com/pramod/aur-curator/internal/pkgstate"
 )
 
 // Tests for #309: lifecycle derives from the last success, never from the
@@ -15,14 +16,19 @@ import (
 // next actions follow from it (workflow.md § State Transitions and Action
 // Availability).
 
-// headGit is a git provider whose local HEAD is fixed.
+// headGit is a git provider whose local HEAD and merge check are fixed.
 type headGit struct {
 	mockGitProvider
-	head string
+	head   string
+	merged bool
 }
 
 func (g *headGit) LocalHeadCommit(context.Context, domain.PackageName) (string, error) {
 	return g.head, nil
+}
+
+func (g *headGit) IsMerged(context.Context, domain.PackageName, string) (bool, error) {
+	return g.merged, nil
 }
 
 // publishedAtA is a last success at commit A that is confirmed and published.
@@ -30,25 +36,29 @@ func publishedAtA() *domain.Build {
 	return &domain.Build{ID: "b1", Status: domain.BuildSuccess, Confirmed: true, Published: true, ReviewedCommit: "A"}
 }
 
-// deriveViaDashboard delivers a ReviewDataMsg for an approved, merged
-// package and returns the resulting lifecycle state.
+// deriveViaDashboard loads an approved, merged package's snapshot from
+// store, as the App does, delivers it to the Dashboard and returns the
+// row's state.
 func deriveViaDashboard(t *testing.T, store *mockBuildStore, head string) lifecycle.State {
 	t.Helper()
-	engine := build.NewEngine(&mockBuilder{}, store, &mockArtStore{}, &mockGitProvider{}, nil)
-	m := DashboardModel{
-		lifecycle:    make(map[domain.PackageName]lifecycle.State),
-		reviewInputs: make(map[domain.PackageName]reviewInputs),
-		reviewsByPkg: make(map[domain.PackageName]*domain.Review),
-		updates:      make(map[domain.PackageName]int),
-		deps:         deps.Dependencies{Policy: testPolicyEngine(t), BuildEngine: engine},
+	review := &domain.Review{Status: domain.ReviewApproved, FindingsStatus: domain.FindingsRun, UpstreamCommit: "u"}
+	src := pkgstate.Sources{
+		Reviews:  &fixedReviewStore{review: review},
+		Builds:   store,
+		Git:      &headGit{head: head, merged: true},
+		RootPath: t.TempDir(),
 	}
-	review := &domain.Review{Status: domain.ReviewApproved, FindingsStatus: domain.FindingsRun}
-	m, _ = m.Update(ReviewDataMsg{
-		Pkg: "test-pkg", Status: review.Status, Has: true, IsMerged: true,
-		Review: review, HeadCommit: head,
-	})
-	return m.lifecycle["test-pkg"]
+	m := dashboard404(t, pkgstate.Load(t.Context(), src, "test-pkg"))
+	return m.cardRow("test-pkg").State
 }
+
+// fixedReviewStore is a ReviewStore holding one review.
+type fixedReviewStore struct {
+	domain.ReviewStore
+	review *domain.Review
+}
+
+func (s *fixedReviewStore) Get(domain.PackageName) (*domain.Review, error) { return s.review, nil }
 
 // TestRebuildDoesNotDemotePublished is the #309 core case: a same-commit
 // rebuild that failed, or is still running, leaves the package Published.
@@ -102,12 +112,14 @@ func TestFailedCardCountsFailedRebuildOfPublished(t *testing.T) {
 			"healthy": {ID: "b3", Status: domain.BuildSuccess, Confirmed: true, Published: true, ReviewedCommit: "A"},
 		},
 	}
-	engine := build.NewEngine(&mockBuilder{}, store, &mockArtStore{}, &mockGitProvider{}, nil)
-	m := NewDashboardModel(deps.Dependencies{BuildEngine: engine})
-	m.packages = []domain.PackageName{"rebuilt", "healthy"}
-	m.lifecycle = map[domain.PackageName]lifecycle.State{"rebuilt": lifecycle.Published, "healthy": lifecycle.Published}
+	var snaps []pkgstate.Snapshot
+	for _, pkg := range []domain.PackageName{"rebuilt", "healthy"} {
+		s := snapInState(pkg, lifecycle.Published)
+		s.LastSuccess, s.Latest = store.lastSuccess[pkg], store.records[pkg]
+		snaps = append(snaps, s)
+	}
+	m := dashboard404(t, snaps...)
 
-	m.summary = m.buildSummary()
 	if m.summary[CardFailed].Count != 1 {
 		t.Errorf("CardFailed count = %d, want 1 (only the failed rebuild)", m.summary[CardFailed].Count)
 	}
@@ -161,14 +173,14 @@ func TestAvailabilityByState(t *testing.T) {
 		{lifecycle.Published, false, false, "—"},
 	}
 	for _, tt := range tests {
-		m := DashboardModel{lifecycle: map[domain.PackageName]lifecycle.State{"p": tt.state}}
-		if got := m.isConfirmEnabled("p"); got != tt.confirm {
+		m := dashboard404(t, snapInState("p", tt.state))
+		if got := m.rowAvailability("p").Confirm.Enabled; got != tt.confirm {
 			t.Errorf("%s: Confirm enabled = %v, want %v", tt.state, got, tt.confirm)
 		}
-		if got := m.isPublishEnabled("p"); got != tt.publish {
+		if got := m.rowAvailability("p").Publish.Enabled; got != tt.publish {
 			t.Errorf("%s: Publish enabled = %v, want %v", tt.state, got, tt.publish)
 		}
-		if got := nextActionFor(tt.state); got != tt.nextAction {
+		if got := m.entry("p").NextAction; got != tt.nextAction {
 			t.Errorf("%s: next action = %q, want %q", tt.state, got, tt.nextAction)
 		}
 	}

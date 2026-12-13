@@ -142,22 +142,39 @@ func (failingCatalog513) Packages(context.Context) ([]domain.PackageName, []cata
 
 func (failingCatalog513) RepositoryPath(domain.PackageName) (string, error) { return "", nil }
 
-// TestLoadPackagesSkipReasons513: a package git fails on, or one with a
-// missing remote, is skipped with its real reason; the rest load.
+// gitExit returns git's error for a command that exited with code, as the
+// runner wraps it: "git [args]: exit status <code>: <stderr>".
+func gitExit(t *testing.T, args string, code int, stderr string) error {
+	t.Helper()
+	err := exec.Command("sh", "-c", fmt.Sprintf("exit %d", code)).Run()
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) {
+		t.Fatalf("setup: %v", err)
+	}
+	return fmt.Errorf("git [%s]: %w: %s", args, exitErr, stderr)
+}
+
+// TestLoadPackagesSkipReasons513: a package with a missing remote is
+// skipped with its real reason; one whose clone git cannot read is listed,
+// its remote check logged (#404); the rest load.
 func TestLoadPackagesSkipReasons513(t *testing.T) {
 	t.Parallel()
-	noRemote := errors.New("git [remote get-url upstream]: exit status 2: error: No such remote 'upstream'")
+	noRemote := gitExit(t, "remote get-url upstream", 2, "error: No such remote 'upstream'")
+	unreadable := gitExit(t, "branch --show-current", 128, "fatal: not a git repository")
 	g := metadataGit513{
-		errs:  map[domain.PackageName]error{"broken": noRemote},
+		errs:  map[domain.PackageName]error{"broken": noRemote, "unreadable": unreadable},
 		metas: map[domain.PackageName]*git.RepositoryMetadata{"emptyurl": {OriginURL: "o"}, "nilmeta": nil},
 	}
-	msg, logged := load513(t, context.Background(), g, "good", "broken", "emptyurl", "nilmeta")
+	msg, logged := load513(t, context.Background(), g, "good", "broken", "emptyurl", "nilmeta", "unreadable")
 
 	if msg.Err != nil {
 		t.Fatalf("Err = %v, want nil", msg.Err)
 	}
-	if fmt.Sprint(msg.Packages) != "[good]" {
-		t.Errorf("Packages = %v, want [good]", msg.Packages)
+	if fmt.Sprint(msg.Packages) != "[good unreadable]" {
+		t.Errorf("Packages = %v, want [good unreadable]", msg.Packages)
+	}
+	if want := `remotes of "unreadable" not checked: ` + unreadable.Error(); !strings.Contains(logged, want) {
+		t.Errorf("error log lacks %q:\n%s", want, logged)
 	}
 	if fmt.Sprint(msg.Skipped) != "[broken emptyurl nilmeta]" {
 		t.Errorf("Skipped = %v, want [broken emptyurl nilmeta]", msg.Skipped)

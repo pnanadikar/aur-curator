@@ -170,6 +170,15 @@ Convention): compact bar, `?` for full help.
 `Review.Status == Pending` (`workflow.md` § Action Availability);
 otherwise they render dimmed, and the full help gives the prerequisite.
 
+From `a` until that Analyze ends, whether it completes, fails or is
+cancelled (`^T`), the three also wait. They render dimmed with "analyzers
+running", and `⠋ Running analyzers…` precedes the bar. Everything else
+still works: `Esc` leaves, and the tab, scroll, help, `d` and `v` keys
+act. A cancelled Analyze saves nothing (#410); the screen reloads the
+stored review (#551). While the review is first loading, only `Esc` and
+`?` act. After Approve or Reject is confirmed, no key acts until the
+decision has been saved (#545).
+
 `d Diff tool` requires a tab that shows a diff (not Findings); `v View`
 requires content in the pane. Both are described in § Your Own Tools
 (#488).

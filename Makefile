@@ -15,7 +15,7 @@ FISH_COMPLETION_DIR := $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/fish/completions
 VERSION := $(shell git describe --tags --match 'v[0-9]*' --dirty --always)
 VERSION_LDFLAG := -X 'github.com/pramod/aur-curator/internal/version.Version=$(VERSION)'
 
-.PHONY: help build debug-build install uninstall test-build test-ui test test-race test-sandbox lint tracecheck vuln vet vet-all run fmt clean release
+.PHONY: help build debug-build install uninstall test-build test-ui test test-race test-sandbox lint tracecheck doccheck vuln vet vet-all run fmt clean release
 
 help:
 	@printf '%s\n' \
@@ -29,8 +29,9 @@ help:
 		'  test         Run go test ./...' \
 		'  test-race    Run go test -race ./... (needs cgo: gcc from base-devel)' \
 		'  test-sandbox Build hostile fixture PKGBUILDs in the real sandbox (bwrap, makepkg; not as root)' \
-		'  lint         Run tracecheck, then golangci-lint run ./... (gosec included)' \
+		'  lint         Run tracecheck and doccheck, then golangci-lint run ./... (gosec included)' \
 		'  tracecheck   Report trace.Log, activitylog.Log and procgroup.Run calls with unpaired key/value args' \
+		'  doccheck     Report exported identifiers without a doc comment' \
 		'  vuln         Run govulncheck (pinned) over ./...; needs the network' \
 		'  vet          Run go vet ./...' \
 		'  vet-all      Run vet, build and test' \
@@ -81,11 +82,14 @@ test-race:
 test-sandbox:
 	go test -count=1 -tags sandboxfixtures -run 'TestSandboxFixture' -v ./internal/build/
 
-lint: tracecheck
+lint: tracecheck doccheck
 	golangci-lint run ./...
 
 tracecheck:
 	go run ./tools/tracecheck .
+
+doccheck:
+	go run ./tools/doccheck .
 
 # vuln reports known vulnerabilities in code aur-curator calls
 # (DEVELOPMENT.md § Releases, #493). Pinned so the result does not change

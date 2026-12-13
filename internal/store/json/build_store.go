@@ -99,7 +99,7 @@ func (s *BuildStore) SaveLastSuccess(pkgName domain.PackageName, build *domain.B
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(file, data, 0o600); err != nil {
+	if err := writeFileAtomic(file, data); err != nil {
 		return fmt.Errorf("write last-success build for %s: %w", pkgName, err)
 	}
 	return nil
@@ -129,7 +129,7 @@ func (s *BuildStore) Save(pkgName domain.PackageName, build *domain.Build) error
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(file, data, 0o600); err != nil {
+	if err := writeFileAtomic(file, data); err != nil {
 		return fmt.Errorf("write build for %s: %w", pkgName, err)
 	}
 	return nil

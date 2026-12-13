@@ -149,6 +149,7 @@ func TestPublish_CopiesArtifactsIntoRepoLocation(t *testing.T) {
 
 	repoDir := filepath.Join(tmp, "repo")
 
+	recordChecksums(t, buildDir, artifacts)
 	p := NewPublisher(
 		&fakeBuildStoreForPublish{build: build},
 		&fakeArtifactStoreForPublish{artifacts: artifacts},
@@ -219,6 +220,7 @@ func TestPublish_CopyFailureReportsWhichArtifactFailed(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	recordChecksums(t, buildDir, artifacts)
 	p := NewPublisher(
 		&fakeBuildStoreForPublish{build: build},
 		&fakeArtifactStoreForPublish{artifacts: artifacts},
@@ -286,7 +288,7 @@ func TestPublish_UnconfirmedBuild(t *testing.T) {
 	}
 }
 
-func TestCopyFile(t *testing.T) {
+func TestCopyInto(t *testing.T) {
 	t.Parallel()
 
 	tmp := t.TempDir()
@@ -297,9 +299,16 @@ func TestCopyFile(t *testing.T) {
 	if err := os.WriteFile(src, srcContent, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	f, err := os.Create(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	if err := copyFile(src, dst); err != nil {
-		t.Fatalf("copyFile returned unexpected error: %v", err)
+	if err := copyInto(f, src); err != nil {
+		t.Fatalf("copyInto returned unexpected error: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
 	}
 
 	data, err := os.ReadFile(dst)
@@ -311,11 +320,16 @@ func TestCopyFile(t *testing.T) {
 	}
 }
 
-func TestCopyFile_SourceMissing(t *testing.T) {
+func TestCopyInto_SourceMissing(t *testing.T) {
 	t.Parallel()
 
-	if err := copyFile("/nonexistent/path/file.txt", "/tmp/out.txt"); err == nil {
-		t.Fatal("expected copyFile to fail when source does not exist")
+	f, err := os.Create(filepath.Join(t.TempDir(), "out.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	if err := copyInto(f, "/nonexistent/path/file.txt"); err == nil {
+		t.Fatal("expected copyInto to fail when source does not exist")
 	}
 }
 
@@ -384,6 +398,7 @@ func TestArtifactScoping(t *testing.T) {
 
 	repoDir := filepath.Join(tmp, "repo")
 
+	recordChecksums(t, buildDir, artifacts)
 	p := NewPublisher(
 		&fakeBuildStoreForPublish{build: build},
 		&fakeArtifactStoreForPublish{artifacts: artifacts},

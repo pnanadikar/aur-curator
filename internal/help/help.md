@@ -13,6 +13,8 @@ the TUI.
 
 ## Keys on every screen
 
+Letter keys work in either case: `r` and `R` both refresh.
+
 - `^T`: cancel the running operation (shown as `^T Cancel` while one
   runs). If none can be cancelled, the queued operations are dropped.
 - `^C` or `^Q`: quit. With an operation running you are asked first:
@@ -40,11 +42,11 @@ One row per curated package, under a header row naming the columns:
 | Column | Shows |
 | --- | --- |
 | Package | The package name; `>` marks the selected row |
-| State | The lifecycle state, then its versions (below) |
+| State | The lifecycle state, then its versions (below); `⚠` first when a read failed |
 | Next Action | What the state calls for next, or `—` |
 | Available | The AUR's version, when it differs (below) |
-| Published | `Yes`, `Older` (an older version is) or `No` |
-| Risk | Highest finding severity, `NONE`, or `Not Run` |
+| Published | `Yes`, `Older` (an older version is), `No`, or `?` (could not read) |
+| Risk | Highest finding severity, `NONE`, `Not Run`, or `?` (could not read the review) |
 | Local | Commits on your `master` not on the AUR (`?`: unknown) |
 | Behind | `↑N`: AUR commits fetched, not merged yet |
 
@@ -61,6 +63,17 @@ State's versions:
 
 A version that cannot be read is left out.
 
+When something about a package could not be read (its clone, its
+review, a build record), State starts with `⚠`, and the status bar
+names the package: `⚠ Could not read: …`. Open the package to see each
+failure; the error log has the errors.
+
+- `⚠ unknown`: a read the state depends on failed, so the state is not
+  known. Merge, Build, Confirm and Publish are unavailable until a
+  reload reads it; Fetch and `r` still work.
+- `⚠ Review Pending` (or another state): the state is known, but
+  another read failed.
+
 Available:
 
 | Value | Meaning |
@@ -75,6 +88,9 @@ Keys:
 
 - `↑`/`↓` or `k`/`j`: move, and page through the list
 - `Enter`: open the package
+- `r`: reload every package. aur-curator updates a row after its own
+  operations and decisions; a change made outside it (a commit in a
+  package's clone, say) shows after `r`.
 - `?`: list every key
 
 ## Review findings
@@ -167,7 +183,9 @@ before the config file is read.
 **`import <package-name>`**
 Import a package from upstream (AUR). Clones the repository into the
 workspace, creates a Review record, and — if `AutoAnalyzeAfterImport` is
-enabled — runs analyzers to produce findings. Exits after import.
+enabled — runs analyzers to produce findings. Exits after import. If
+creating the review fails, the TUI creates it the next time it starts,
+or Fetch does.
 
 **`update`**
 Check each package's reviewed commit against the AUR and offer a fetch

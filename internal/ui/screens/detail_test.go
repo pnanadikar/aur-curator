@@ -19,7 +19,7 @@ func TestDetailContentFollowsTab(t *testing.T) {
 
 	m := newTestDetailModel()
 	m.width = 200
-	m.review = &domain.Review{Status: domain.ReviewPending}
+	m.snap.Review = &domain.Review{Status: domain.ReviewPending}
 	m.diff = git.GitDiff{Commits: []git.Commit{{Hash: "abc123", Subject: "s"}}}
 	m.syncLayout()
 	m.refreshContent()
@@ -287,7 +287,7 @@ func TestDetailSummaryTabNoReview(t *testing.T) {
 	t.Parallel()
 
 	m := newTestDetailModel()
-	m.review = nil
+	m.snap.Review = nil
 	m.tab = TabSummary
 	m.syncLayout()
 	m.refreshContent()

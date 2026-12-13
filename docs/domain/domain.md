@@ -198,7 +198,10 @@ Consequences:
 
 `Unknown` and `Fetched` are not states: Import creates a `Review` record
 synchronously (`workflow.md` § Import, #156), so a package's first
-observable state is `Review Pending`. There is no `Build Pending` state
+observable state is `Review Pending`. When a read that the derivation
+needs fails, the screens show the state as *unknown* (`workflow.md`
+§ Dashboard / Package Details, #404). That is a display of a failed read,
+not a lifecycle state, and nothing is stored. There is no `Build Pending` state
 either — a build holds `BuildPending` only briefly as an internal
 initialization marker before becoming `BuildRunning`.
 
@@ -376,8 +379,15 @@ stored, and everything that shows or inspects the review uses them — the
 Review screen's commits, file diffs and comparison summary, and the
 analyzers. None of them read the live `master...upstream/master`.
 
-`baseCommit` is set once, when the review is created (Import, Fetch, or
-the first opening of a package that has no review), and never changes:
+`baseCommit` is set once, when the review is created, and never changes.
+A review is created by Import, by Fetch, and at TUI startup for a
+package that has none (import's review step failed, or the record was
+deleted; #401, #547). Startup creates it before the program starts,
+while nothing else can be writing. During a session nothing else creates
+a review: loading a package only reads, and a package without a review
+shows Not Reviewed until Fetch.
+
+Its value, whichever creates the review:
 
 - **Normal case:** the merge base of local `master` and `upstream/master`
   at that moment — the last upstream commit already in `master`. If
@@ -710,6 +720,12 @@ passed, never their values. aur-curator's other lines all start with
   keys, or the reason they could not be used;
 - `aur-curator: sources downloaded; building without network`, between
   steps 4 and 5, unless the package is in `buildNetwork`;
+- `aur-curator: if the build needs the network: add <name> to
+  buildNetwork in the config (check why first: prepare(), build(),
+  check(); cargo, go, npm)`, right after it. It names the way out
+  before the build runs, so it is in the log while a tool retries, even
+  if the build is then cancelled and the hint below never comes. The
+  action comes first because the log pane cuts long lines (#557);
 - `aur-curator: this build had no network (#522); if the package needs
   it, check why in the PKGBUILD, then add <name> to buildNetwork in the
   config`, after makepkg's output, when step 2 or step 5 fails without
@@ -846,11 +862,13 @@ recovery makes it the last failure. If the build fails before its pending
 record is saved (the clone, or that save itself), no record names it, so
 its directory is removed at once; if the process is killed in that window,
 the unnamed directory is removed by `check`'s orphaned-build-directory
-sweep. Any failure after makepkg succeeds — copying an artifact, computing
-its checksum, recording it, or saving the build record — records the build
-as failed. An artifact is never recorded with an empty checksum:
-`checksum` is what `check` matches against the package repository
-(`workflow.md` § Published: Stored Flag, Its Limits, and Drift Detection).
+sweep. Any failure after makepkg succeeds — copying an artifact, syncing
+it or the build directory (#558), computing its checksum, recording it, or
+saving the build record — records the build as failed. An artifact is
+never recorded with an empty checksum: `checksum` is what `check` matches
+against the package repository (`workflow.md` § Published: Stored Flag,
+Its Limits, and Drift Detection), and what Publish checks the file
+against before publishing it (`workflow.md` note 14, #561).
 
 Not covered: an interrupted build's makepkg process group may keep running
 after a hard kill. Its workspace is kept with the interrupted build
@@ -937,7 +955,7 @@ Code: `artifact.go`.
 | filename | Package filename | Stored |
 | version | Built version | Stored |
 | architecture | Target architecture | Stored |
-| checksum | Integrity verification; never empty (§ Build → Interruption) | Stored |
+| checksum | SHA-256 of the package file, taken when the build copies it into its build directory; never empty (§ Build → Interruption). Publish refuses a file that no longer matches it (#561) | Stored |
 | size | Package size | Stored |
 | published | Publication status | Not a field on Artifact. Stored once per build as `Build.published` on the last-success record — a deliberate trade-off over deriving it from the package repository (#317, deferred). Drift between the flag and the repository is detected by `check`, not prevented; see `workflow.md` § Published: Stored Flag, Its Limits, and Drift Detection |
 
@@ -1263,6 +1281,43 @@ published package `0644`, because pacman and any web server read them
 Modes are set when a file or directory is created. A file written by an
 earlier version keeps its mode; `chmod -R go-rwx <rootPath>/.aur-curator`
 tightens it (#493).
+
+### Writes
+
+A review, build, last-success or artifact record is replaced as a
+whole, never edited in place (#546):
+
+1. It is written to a temporary file `.<name>.tmp-*` in the record's
+   own directory (for example `.review.json.tmp-123456`).
+2. The temporary file is synced to disk, then renamed over the record.
+3. The directory is synced.
+
+A reader, or a crash or power loss at any point, therefore sees either
+the old record or the new one, never part of one. If any step fails,
+the temporary file is removed and the old record stays. A save whose
+last step, the directory sync, fails returns an error even though the
+new record is already in place.
+
+A temporary file left behind by a kill is never read: nothing lists the
+files inside a record's directory, only the directories. It can simply
+be deleted. Removing a package (`remove`) deletes its whole store
+directory, and deleting an artifact record deletes any leftover
+temporary files in its directory along with it.
+
+Publish writes package files into the package repository the same way:
+each through a synced temporary file renamed into place, then one
+directory sync for all of them before `repo-add`. Since `repo-add`
+syncs nothing it writes, Publish then syncs the whole filesystem the
+repository is on (`workflow.md` note 14, #552).
+
+A successful build writes its package files into its build directory,
+`.aur-curator/builds/<build-id>/`, before any record names them: each
+file is synced as it is copied there from the workspace, then the build
+directory and `.aur-curator/builds/` are synced, and only then are the
+artifact, build and last-success records saved (#558). No temporary file:
+a build interrupted before its records are saved is marked failed on the
+next start (§ Build › Interruption), so no successful build names a
+partial file.
 
 ### Relationships
 

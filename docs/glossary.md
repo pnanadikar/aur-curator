@@ -99,3 +99,93 @@ A component that examines repository changes and produces Findings.
 ## Policy Engine
 
 A component that evaluates Findings and produces a RiskAssessment.
+
+---
+
+## Lifecycle State
+
+Where a Package stands in the workflow: Not Reviewed, Review Pending,
+Approved, Rejected, Merged, Built, Confirmed or Published. It is derived
+from the Review, Git and the last successful Build, and never stored.
+
+See: `domain.md` § Package → Lifecycle
+
+---
+
+## Operation
+
+One unit of background work for one Package: Fetch, Analyze, Merge,
+Build, Confirm or Publish. Operations run one at a time, in order,
+through the operations queue; a Package has at most one queued.
+
+See: `developer-guide.md` § Operations Queue
+
+---
+
+## Operations Panel
+
+The panel at the bottom of the TUI. Its four lanes (Fetch, Analyze,
+Build, Publish) each show the last Operation of their kinds, its status
+and its last log line; Merge reports in the Fetch lane, Confirm in the
+Publish lane. The Status Bar below it shows the active Operation and
+how many are pending.
+
+See: `tui-dashboard-wireframe.md`
+
+---
+
+## Writer
+
+Anything that changes a Package's stored state: an Operation, or a
+review decision (Approve or Reject). At most one writer changes a
+Package at a time. A Writer is in progress from the moment the App starts
+it (the Operation becomes the active one, or the decision's save begins)
+until the App handles its result; a queued Operation is not yet a
+Writer.
+
+See: `workflow.md` note 16
+
+---
+
+## Snapshot
+
+Everything the screens need about one Package, read in one load: the
+Review, the merge check, local HEAD, the last successful and latest
+Builds, and the versions and commit counts the screens show. Each read
+keeps its error beside its value. A screen shows a Package, and enables
+its actions, from the same Snapshot.
+
+See: `developer-guide.md` § Package Snapshots and Action Availability
+
+---
+
+## Action Availability
+
+Whether an action (Merge, Build, Confirm, Publish, Open Review, Analyze,
+Approve, Reject) can be taken now: available, or unavailable with a
+reason. It is derived from a Snapshot by one mapping that every screen
+uses. An unavailable action stays visible, dimmed.
+
+See: `workflow.md` § State Transitions and Action Availability
+
+---
+
+## Generation
+
+A per-Package counter of writes, bumped when a Writer starts. No load
+starts while a Writer is in progress, and a load whose Generation is out
+of date when its result arrives is dropped before any screen sees it, so
+no screen shows a Snapshot taken while a Writer was changing the
+Package.
+
+See: `developer-guide.md` § Package Snapshots and Action Availability
+
+---
+
+## Command
+
+In these documents, a CLI command: `import`, `update`, `check`,
+`remove`, `outdated`. Bubble Tea's commands are written `tea.Cmd`, and
+processes that aur-curator runs are "git commands" or "shell commands".
+
+See: `README.md`, `developer-guide.md`

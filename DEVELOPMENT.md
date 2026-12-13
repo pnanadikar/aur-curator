@@ -9,6 +9,7 @@ documentation. For installing and using aur-curator, see the
 - Go 1.26.10 or newer (`go.mod` requires it: earlier 1.26 releases
   have known vulnerabilities in code aur-curator calls, #493).
 - [`golangci-lint`](https://golangci-lint.run/), for `make lint`.
+- Python 3, for `scripts/movecheck.py` (below).
 - To run the app against real packages: Arch Linux with `base-devel`,
   `git` and `pacman`, plus a Gitea instance and organization you can
   create and delete test repositories in. The [README](README.md#configure)
@@ -27,14 +28,17 @@ documentation. For installing and using aur-curator, see the
 | `make test` | `go test ./...` |
 | `make test-race` | `go test -race ./...` (needs cgo; slower). |
 | `make test-sandbox` | Hostile fixture PKGBUILDs built in the real build sandbox: each attack must fail (#496). Needs bwrap and makepkg; run as a normal user. |
-| `make lint` | `tools/tracecheck`, then `golangci-lint run ./...` (gosec included) |
+| `make lint` | `tools/tracecheck` and `tools/doccheck`, then `golangci-lint run ./...` (gosec included) |
 | `make vuln` | `govulncheck` (pinned version) over `./...`; needs the network. |
 | `make vet` | `go vet ./...` |
 | `make fmt` | `gofmt -w` across `cmd/`, `internal/` and `tools/`. |
 
 `make lint` first runs `tools/tracecheck`, which fails on trace.Log calls 
  whose key/value arguments don’t pair up. The compiler can't catch
-those, and they silently drop log fields.
+those, and they silently drop log fields. It then runs `tools/doccheck`,
+which fails on exported identifiers without a doc comment (AGENTS.md
+§ Code Quality, #537); its package comment says what it does and does
+not check.
 
 ### The App golden file
 
@@ -57,6 +61,39 @@ The diff is the change in behaviour, step by step: commit it with the
 change, and review it like code. A refactor must leave the file
 unchanged. A new message kind or App branch gets a step in
 `characterizeScript`.
+
+### Reviewing a refactor
+
+List what a refactor changed rather than moved:
+
+```
+scripts/movecheck.py main            your branch (and working tree) against main
+scripts/movecheck.py HEAD~1 HEAD     one commit
+```
+
+It prints the number of lines moved and every line removed or added
+that is not a move (indentation ignored); for a pure move that is only
+signatures, calls, returns and comments. Read it beside `git diff
+--color-moved=dimmed-zebra --color-moved-ws=allow-indentation-change`;
+`scripts/movecheck.py -h` says what it does not catch (#529, #540).
+
+### Mutation checks
+
+A mutation check changes one piece of code on purpose and names the
+tests that must then fail; if they pass, the tests do not pin that code.
+List the checks in a file and run them all:
+
+```
+scripts/mutate.sh <checks-file>          every check
+scripts/mutate.sh <checks-file> S1 A3    only these
+```
+
+Each line is `<id> | <file> | <sed expression> | <expected failing
+tests>`; the expression matches text, never a line number. The checks
+run against `HEAD` in a temporary worktree, so the working tree is never
+touched. Each is reported as killed, or as SURVIVED, WRONG TESTS, NO
+CHANGE or NO BUILD, and the script exits non-zero unless every one is
+killed. The header of `scripts/mutate.sh` has the details.
 
 ### Before a change is merged
 
@@ -281,6 +318,8 @@ internal/instancelock/  one running aur-curator per workspace
 internal/procgroup/     runs subprocesses in their own process group
 internal/sandbox/       the build sandbox: the only package that knows bwrap
 internal/sanitize/      cleans raw command output for display and logs
+internal/checksum/      SHA-256 of a package file (artifact records, check, Publish)
+internal/durable/       directory sync for writes that must survive a power loss
 internal/activitylog/   always-on activity log
 internal/errorlog/      always-on error log
 internal/trace/         opt-in structured trace log
@@ -288,6 +327,7 @@ internal/debug/         debug log (--debug-log)
 internal/version/       version string, set at build time
 
 tools/tracecheck/       key/value argument checker for logging calls
+tools/doccheck/         doc-comment checker for exported identifiers
 contrib/completions/    fish completion, generated from cli.go (#511)
 docs/                   design documentation
 ```

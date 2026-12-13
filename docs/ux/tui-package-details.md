@@ -37,7 +37,7 @@ Last Refresh: 19:07
 │Duration: 23s                                                                               │
 │                                                                                            │
 │                                                                                            │
-│ENTER Open Review  ^PgDn/^PgUp Tabs  F Fetch  M Merge  B Build  C Confirm  P Publish  ...   │
+│ENTER Open Review  ^PgDn/^PgUp Tabs  f Fetch  m Merge  b Build  c Confirm  p Publish  ...   │
 └────────────────────────────────────────────────────────────────────────────────────────────┘
 ┌────────────────────────────────────────────────────────────────────────────────────────────┐
 │ Operations                                                                                 │  ← App level
@@ -86,8 +86,12 @@ the package next succeeds, or when the screen is re-entered.
 ‹ Dashboard  <package>  Lifecycle: <state>
 ```
 
-The state is derived the same way as on the Dashboard
-(`lifecycle.DeriveState`, `domain.md` § Package → Lifecycle).
+The state is derived the same way as on the Dashboard, from the same
+snapshot (`lifecycle.DeriveState`, `domain.md` § Package → Lifecycle;
+`developer-guide.md` § Package Snapshots and Action Availability). When a
+read the state depends on failed, the header says `Lifecycle: unknown`,
+the failed read is a warning row (§ 5), and Merge, Build, Confirm and
+Publish are unavailable, with that read as the reason (#404).
 
 ### 4. Stats Row
 
@@ -109,7 +113,11 @@ A field whose check failed shows `—`, never a guessed value.
 One row per warning, under the stats row, each starting with `⚠`:
 
 - a check that failed, e.g. `⚠ Could not check commits behind: <error>`
-  (the field it feeds shows `—`)
+  (the field it feeds shows `—`). The build records are checks too: a
+  failed read of the last success or the latest attempt is a row
+  (`⚠ Could not check the last build: <error>`), never shown as "no
+  build" (#404); Summary's Latest Build then says `Could not read the
+  latest build`
 - local commits not on upstream: `⚠ N local commit(s) not on upstream`
   (`workflow.md` § Local Commits Not on Upstream)
 
@@ -304,11 +312,11 @@ Follows § Action Bar Convention below. Actions, in bar order:
 | --- | --- | --- |
 | `Enter` | Open Review | The package has a review |
 | `^PgDn` / `^PgUp` | Tabs | Always |
-| `F` | Fetch | Always |
-| `M` | Merge | Review Approved and commits behind > 0 |
-| `B` | Build | Review Approved and its commit merged (Merged or later) |
-| `C` | Confirm | State is Built |
-| `P` | Publish | State is Confirmed |
+| `f` | Fetch | Always |
+| `m` | Merge | Review Approved and commits behind > 0 |
+| `b` | Build | Review Approved and its commit merged (Merged or later) |
+| `c` | Confirm | State is Built |
+| `p` | Publish | State is Confirmed |
 | `v` | View: the active tab's content in `$PAGER` (`tui-review.md` § Your Own Tools, #488) | The tab has content |
 | `Esc` | Back | Always |
 
@@ -340,10 +348,12 @@ the compact bar leaves out: it is not cut to the screen width.
 | Situation | Shown |
 | --- | --- |
 | Loading | `Loading <package>…` |
-| The review or diff could not be loaded | The error, and `Esc Back` |
+| The diff could not be loaded | The error, and `Esc Back` |
 
-Any other failed check does not fail the screen: it shows as `—` in its
-field plus a warning row (§ 5).
+Any other failed read does not fail the screen: it shows as `—` in its
+field plus a warning row (§ 5). A failed review read makes the state
+unknown (§ 3); Summary says `Could not read the review`, and Open Review
+is unavailable (#404).
 
 ---
 
@@ -380,7 +390,8 @@ fit on one line, and the Dashboard already omitted them.
 **Compact bar (default).** One line at the bottom of the screen:
 
 - Every action relevant to the screen is listed, regardless of state, as
-  key + short label (`B Build`), in a fixed order per screen. The bar's
+  key + short label (`b Build`), in a fixed order per screen. A letter
+  key is shown lowercase and works in either case (#536). The bar's
   layout therefore does not shift as the state changes — on the
   Dashboard, as the cursor moves between rows.
 - Available actions render normally; unavailable actions render dimmed,

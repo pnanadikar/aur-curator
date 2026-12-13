@@ -75,7 +75,7 @@ func (m HelpModel) Update(msg tea.Msg) (HelpModel, tea.Cmd) {
 			return m, nil
 		case "4":
 			return m, nil
-		case "q":
+		case "q", "Q":
 			return m, func() tea.Msg { return msgs.QuitRequestedMsg{} }
 		case "home":
 			m.pane.GotoTop()

@@ -12,9 +12,12 @@ import (
 	"os/exec"
 	"path/filepath"
 
+	"github.com/pramod/aur-curator/internal/checksum"
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/durable"
 	"github.com/pramod/aur-curator/internal/errorlog"
 	"github.com/pramod/aur-curator/internal/trace"
+	"golang.org/x/sys/unix"
 )
 
 // Publisher publishes a built package to the local pacman repository.
@@ -33,6 +36,15 @@ type impl struct {
 	workspaceDir string
 	repoDBName   string
 	repoAdd      string // command run to update the repo db; "repo-add" except in tests
+
+	// syncFile, syncDir and syncFS make what Publish writes durable (#552):
+	// a package's temporary file before its rename, the repository
+	// directory before repo-add, and the repository's filesystem after it.
+	// (*os.File).Sync, durable.SyncDir and syncFS except in tests, which replace
+	// them to see the order of the calls and to make one fail.
+	syncFile func(*os.File) error
+	syncDir  func(dir string) error
+	syncFS   func(dir string) error
 }
 
 // NewPublisher constructs a Publisher from the shared dependencies.
@@ -53,6 +65,9 @@ func NewPublisher(
 		workspaceDir:  workspaceDir,
 		repoDBName:    repoDBName,
 		repoAdd:       "repo-add",
+		syncFile:      (*os.File).Sync,
+		syncDir:       durable.SyncDir,
+		syncFS:        syncFS,
 	}
 }
 
@@ -77,7 +92,13 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 		return fmt.Errorf("publish: last-success build %s not confirmed (status: %s)", string(build.ID), string(build.Status))
 	}
 
-	// Resolve artifact binaries scoped to this build.
+	// Resolve artifact binaries scoped to this build, and check each is
+	// still the file that was built: its SHA-256 must be the one its
+	// artifact record took when the build copied it (#561). This runs
+	// before the repository is touched, so a mismatch needs no undo.
+	// Anything that can rewrite a package file can also rewrite its
+	// record: the check catches damage and mistakes, not an attacker on
+	// this machine.
 	var artifactPaths []string
 	for _, aid := range build.ArtifactIDs {
 		a, err := p.artifactStore.Get(aid)
@@ -88,12 +109,21 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 		if _, err := os.Stat(path); err != nil {
 			return fmt.Errorf("publish: artifact file missing %s: %w", a.Filename, err)
 		}
+		sum, err := checksum.File(path)
+		if err != nil {
+			return fmt.Errorf("publish: %w", err)
+		}
+		// A record with no checksum never matches: sum is never empty.
+		if sum != a.Checksum {
+			trace.Log(ctx, "publish", "phase", "verify", "pkg", pkgName, "file", a.Filename, "status", "mismatch", "file_sha256", sum, "record_sha256", a.Checksum)
+			return fmt.Errorf("publish: %s is not the file that was built: its SHA-256 differs from its artifact record; remedy: rebuild, Confirm, Publish", a.Filename)
+		}
 		artifactPaths = append(artifactPaths, path)
 	}
 	if len(artifactPaths) == 0 {
 		return fmt.Errorf("publish: no confirmed build artifacts found for %s", pkgName)
 	}
-	trace.Log(ctx, "publish", "artifacts", "found", "count", len(artifactPaths))
+	trace.Log(ctx, "publish", "artifacts", "found", "count", len(artifactPaths), "verified", true)
 
 	// Ensure repo.Location exists.
 	repoPath := p.repo.Location
@@ -111,7 +141,7 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 	// Every change to the repository directory is undone if any copy or
 	// repo-add fails, so a failed publish never leaves a file that differs
 	// from the db entry for it (#379).
-	var files repoFiles
+	files := repoFiles{syncFile: p.syncFile}
 	var dstPaths []string
 	for _, srcPath := range artifactPaths {
 		filename := filepath.Base(srcPath)
@@ -127,6 +157,15 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 	}
 	trace.Log(ctx, "publish", "artifacts", "placed", "count", len(dstPaths), "changed", len(files.placed))
 
+	// Every new file was synced before its rename; syncing the directory
+	// makes the renames durable too. Only then may repo-add write a db that
+	// names them, so a crash never leaves a db naming a file whose content
+	// is lost (#552).
+	if err := p.syncDir(repoPath); err != nil {
+		return p.undo(ctx, pkgName, &files, fmt.Errorf("publish: sync repository directory %s: %w", repoPath, err))
+	}
+	trace.Log(ctx, "publish", "phase", "synced", "what", "directory", "path", repoPath)
+
 	// Resolve the repo database path (after ensuring dir exists).
 	repoDB := filepath.Join(repoPath, p.repoDBName)
 	trace.Log(ctx, "publish", "repo", "db", "path", repoDB)
@@ -138,10 +177,26 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 		return p.undo(ctx, pkgName, &files, fmt.Errorf("publish: repo-add failed (%s): %s", cmd.String(), string(output)))
 	}
 
+	// repo-add syncs nothing it writes (the db, the files db, their .old
+	// copies and links). syncfs flushes the whole filesystem the repository
+	// is on, so no name repo-add uses can be missed (#552). If it fails, the
+	// db already names the new files: nothing is undone, and the error makes
+	// the App leave the build unmarked, which `check` reports.
+	var syncErr error
+	if err := p.syncFS(repoPath); err != nil {
+		trace.Log(ctx, "publish", "phase", "synced", "what", "filesystem", "path", repoPath, "status", "failed", "error", err.Error())
+		syncErr = fmt.Errorf("publish: %s is in the repository database, but syncing the repository to disk failed: %w", pkgName, err)
+	} else {
+		trace.Log(ctx, "publish", "phase", "synced", "what", "filesystem", "path", repoPath)
+	}
+
 	// The db now names the new files: the backups are no longer needed.
 	for _, err := range files.commit() {
 		trace.Log(ctx, "publish", "phase", "cleanup", "pkg", pkgName, "status", "failed", "error", err.Error())
 		_ = errorlog.Log(ctx, p.workspaceDir, "publish", fmt.Sprintf("%s: %v", pkgName, err))
+	}
+	if syncErr != nil {
+		return syncErr
 	}
 	trace.Log(ctx, "publish", "phase", "done", "pkg", pkgName, "artifactCount", len(artifactPaths))
 	return nil
@@ -177,6 +232,7 @@ type placement struct {
 // repoFiles records the changes a publish makes in the repository
 // directory, so they can all be undone if any later step fails.
 type repoFiles struct {
+	syncFile     func(*os.File) error // syncs a temporary file before its rename (#552)
 	placed       []placement
 	staleBackups []string // backups left by an earlier unfinished publish, removed by place
 }
@@ -184,8 +240,8 @@ type repoFiles struct {
 // place puts src into the repository at dst. A file already at dst with the
 // same content is left as is: nothing changes, nothing to undo. A different
 // file at dst is first renamed to dst+backupSuffix. The new content is
-// copied to a temporary file in the same directory and renamed into place,
-// so dst never holds a partial copy.
+// copied to a temporary file in the same directory, synced, and renamed into
+// place, so dst never holds a partial copy, not even after a crash (#552).
 //
 // Every package file in the repository ends up repoFileMode, including
 // one left in place because its content is unchanged, so publishing again
@@ -204,19 +260,9 @@ func (r *repoFiles) place(src, dst string) error {
 		return fmt.Errorf("create temporary file: %w", err)
 	}
 	tmpPath := tmp.Name()
-	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmpPath)
-		return fmt.Errorf("close %s: %w", tmpPath, err)
-	}
-	if err := copyFile(src, tmpPath); err != nil {
+	if err := r.writeTemp(tmp, src); err != nil {
 		_ = os.Remove(tmpPath)
 		return err
-	}
-	// os.CreateTemp creates the file 0600, and copyFile's write keeps an
-	// existing file's mode; the rename below keeps it too (#480).
-	if err := os.Chmod(tmpPath, repoFileMode); err != nil {
-		_ = os.Remove(tmpPath)
-		return fmt.Errorf("chmod %s: %w", tmpPath, err)
 	}
 
 	pl := placement{dst: dst}
@@ -252,6 +298,25 @@ func (r *repoFiles) place(src, dst string) error {
 	if err := os.Rename(tmpPath, dst); err != nil {
 		_ = os.Remove(tmpPath)
 		return fmt.Errorf("move into place %s: %w", dst, err)
+	}
+	return nil
+}
+
+// writeTemp copies src into tmp, sets its mode, syncs it and closes it.
+// tmp is closed on every path. os.CreateTemp creates the file 0600; the
+// rename into place keeps the mode set here (#480).
+func (r *repoFiles) writeTemp(tmp *os.File, src string) error {
+	if err := copyInto(tmp, src); err != nil {
+		return errors.Join(err, tmp.Close())
+	}
+	if err := tmp.Chmod(repoFileMode); err != nil { //nolint:gosec // pacman and any web server read the repository (#480)
+		return errors.Join(fmt.Errorf("chmod %s: %w", tmp.Name(), err), tmp.Close())
+	}
+	if err := r.syncFile(tmp); err != nil {
+		return errors.Join(fmt.Errorf("sync %s: %w", tmp.Name(), err), tmp.Close())
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close %s: %w", tmp.Name(), err)
 	}
 	return nil
 }
@@ -359,23 +424,36 @@ func ensureMode(path string) error {
 	if info.Mode().Perm() == repoFileMode {
 		return nil
 	}
-	if err := os.Chmod(path, repoFileMode); err != nil {
+	if err := os.Chmod(path, repoFileMode); err != nil { //nolint:gosec // pacman and any web server read the repository (#480)
 		return fmt.Errorf("chmod %s: %w", path, err)
 	}
 	return nil
 }
 
-// copyFile copies the file at src to dst. Both paths must be in the same
-// filesystem (no cross-device link handling — callers ensure this).
-// A dst that exists keeps its mode; a new one is created 0600. The caller
-// sets the published mode (repoFileMode, #480).
-func copyFile(src, dst string) error {
-	data, err := os.ReadFile(src)
+// copyInto copies the file at src into dst, which is open for writing,
+// without holding the whole package in memory. It neither syncs nor
+// closes dst.
+func copyInto(dst *os.File, src string) error {
+	in, err := os.Open(src)
 	if err != nil {
-		return fmt.Errorf("read %s: %w", src, err)
+		return fmt.Errorf("open %s: %w", src, err)
 	}
-	if err := os.WriteFile(dst, data, 0o600); err != nil {
-		return fmt.Errorf("write %s: %w", dst, err)
+	defer func() { _ = in.Close() }()
+	if _, err := io.Copy(dst, in); err != nil {
+		return fmt.Errorf("copy %s to %s: %w", src, dst.Name(), err)
 	}
 	return nil
+}
+
+// syncFS writes everything cached for the filesystem holding dir to disk
+// (syncfs(2)): repo-add's own writes, whatever their names (#552).
+func syncFS(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	if err := unix.Syncfs(int(d.Fd())); err != nil {
+		return errors.Join(fmt.Errorf("syncfs %s: %w", dir, err), d.Close())
+	}
+	return d.Close()
 }

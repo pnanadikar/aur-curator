@@ -2,7 +2,6 @@ package screens
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -19,6 +18,7 @@ import (
 	"github.com/pramod/aur-curator/internal/git"
 	"github.com/pramod/aur-curator/internal/lifecycle"
 	"github.com/pramod/aur-curator/internal/overlay"
+	"github.com/pramod/aur-curator/internal/pkgstate"
 	"github.com/pramod/aur-curator/internal/theme"
 	"github.com/pramod/aur-curator/internal/trace"
 	"github.com/pramod/aur-curator/internal/ui/msgs"
@@ -29,11 +29,11 @@ import (
 // the curated package set discovered by a live filesystem scan.
 //
 // Skipped contains packages that were discovered but excluded from display
-// because their remotes could not be read: git failed on the clone, or an
-// origin or upstream remote is missing (i.e., they were not added through
-// the Import flow); or because the directory's name is not a valid
-// package name (#504). Each skipped package has already had its reason
-// written to the persistent error log.
+// because an origin or upstream remote is missing (i.e., they were not
+// added through the Import flow), or because the directory's name is not
+// a valid package name (#504). A clone git cannot read is not skipped: it
+// is listed, with its failed reads shown (#404). Each skipped package has
+// already had its reason written to the persistent error log.
 //
 // Err ends the load: the catalog could not be read, git could not be
 // started, or the load was cancelled or timed out (#513). Packages and
@@ -42,26 +42,6 @@ type PackagesLoadedMsg struct {
 	Packages []domain.PackageName
 	Skipped  []domain.PackageName
 	Err      error
-	TraceCtx context.Context
-}
-
-// ReviewDataMsg carries the review status and upstream commit count for a
-// single package. Loaded in parallel with other packages after the
-// initial catalog load.
-type ReviewDataMsg struct {
-	Pkg        domain.PackageName
-	Status     domain.ReviewStatus
-	Has        bool
-	Updates    int
-	IsMerged   bool
-	Review     *domain.Review
-	HeadCommit string
-	// LocalCommits is LocalOnlyCommits' result; LocalCommitsErr non-nil
-	// means the check failed and LocalCommits is meaningless.
-	LocalCommits    int
-	LocalCommitsErr error
-	// Versions are the versions the State column shows (#428).
-	Versions widgets.StateVersions
 	TraceCtx context.Context
 }
 
@@ -107,41 +87,32 @@ var dashboardCards = []cardDef{
 }
 
 // CardFilter is a predicate that determines whether a package matches
-// the filter semantics of a given summary card. It receives the
-// package name, lifecycle state, and the package's LATEST BUILD ATTEMPT
-// (or nil) — the record that says how the most recent build went. The
-// last success is not passed: lifecycle already reflects it (#309).
-type CardFilter func(pkg domain.PackageName, lc lifecycle.State, build *domain.Build) bool
+// the filter semantics of a given summary card.
+type CardFilter func(r cardRow) bool
 
-// reviewInputs holds the raw arguments needed to call
-// lifecycle.DeriveState for a package. Cached so that
-// OperationCompletedMsg can re-derive without a disk read.
-type reviewInputs struct {
-	Status     domain.ReviewStatus
-	HasReview  bool
-	IsMerged   bool
-	HeadCommit string
-}
-
-// DashboardModel represents the main overview screen listing all
-// packages with their lifecycle status and next actions.
-// localCommitsResult is one package's last LocalOnlyCommits result. It is
-// for display only: the Build key re-checks live (BuildGate).
-type localCommitsResult struct {
-	n   int
-	err error
+// cardRow is what a card predicate sees of one package, all from its
+// snapshot and the AUR check. A predicate is a pure function of it: it
+// never reads the model, so copies of the model cannot disagree.
+type cardRow struct {
+	Pkg   domain.PackageName
+	State lifecycle.State // "" when unknown
+	// Latest is the latest build attempt (or nil) — the record that says
+	// how the most recent build went. The last success is not here: the
+	// state already reflects it (#309).
+	Latest        *domain.Build
+	CommitsBehind int
+	AURStale      bool
 }
 
 // DashboardModel is the Dashboard screen: one row per curated package,
 // the summary cards, and the package actions.
 type DashboardModel struct {
-	deps          deps.Dependencies
-	packages      []domain.PackageName
-	lifecycle     map[domain.PackageName]lifecycle.State
-	reviewInputs  map[domain.PackageName]reviewInputs
-	reviewsByPkg  map[domain.PackageName]*domain.Review
-	updates       map[domain.PackageName]int // pkg -> commitsBehind
-	localCommits  map[domain.PackageName]localCommitsResult
+	deps     deps.Dependencies
+	packages []domain.PackageName
+	// snaps holds each package's last snapshot, from the App (#404). The
+	// rows, the cards and the actions all read it, and nothing else about
+	// the package.
+	snaps         map[domain.PackageName]pkgstate.Snapshot
 	aurUpdates    []aurinfo.VersionPair // bulk AUR update check results
 	aurStaleByPkg map[domain.PackageName]bool
 	aurChecked    bool  // an AUR check result has arrived (#331)
@@ -178,9 +149,6 @@ type DashboardModel struct {
 	toolbar widgets.DashboardToolbar
 	pkgList widgets.LifecycleList
 	keys    dashboardKeys
-
-	// stateVersions are the State column's versions per package (#428).
-	stateVersions map[domain.PackageName]widgets.StateVersions
 }
 
 type dashboardKeys struct {
@@ -207,27 +175,27 @@ func newDashboardKeys() dashboardKeys {
 			key.WithHelp("^pgup", "Prev Card"),
 		),
 		fetchKey: key.NewBinding(
-			key.WithKeys("f"),
+			key.WithKeys("f", "F"),
 			key.WithHelp("f", "Fetch"),
 		),
 		mergeKey: key.NewBinding(
-			key.WithKeys("m"),
+			key.WithKeys("m", "M"),
 			key.WithHelp("m", "Merge"),
 		),
 		buildKey: key.NewBinding(
-			key.WithKeys("b"),
+			key.WithKeys("b", "B"),
 			key.WithHelp("b", "Build"),
 		),
 		confirmKey: key.NewBinding(
-			key.WithKeys("c"),
+			key.WithKeys("c", "C"),
 			key.WithHelp("c", "Confirm"),
 		),
 		publishKey: key.NewBinding(
-			key.WithKeys("p"),
+			key.WithKeys("p", "P"),
 			key.WithHelp("p", "Publish"),
 		),
 		refreshKey: key.NewBinding(
-			key.WithKeys("r"),
+			key.WithKeys("r", "R"),
 			key.WithHelp("r", "Refresh"),
 		),
 		sortKey: key.NewBinding(
@@ -244,47 +212,29 @@ func newDashboardKeys() dashboardKeys {
 // NewDashboardModel constructs a new DashboardModel.
 func NewDashboardModel(d deps.Dependencies) (m DashboardModel) {
 	m = DashboardModel{
-		deps:         d,
-		loading:      true,
-		cardSel:      0,
-		cardID:       CardPackages,
-		keys:         newDashboardKeys(),
-		gate:         NewBuildGate(d),
-		confirmGate:  NewConfirmGate(d),
-		updates:      make(map[domain.PackageName]int),
-		reviewInputs: make(map[domain.PackageName]reviewInputs),
-		reviewsByPkg: make(map[domain.PackageName]*domain.Review),
+		deps:        d,
+		loading:     true,
+		cardSel:     0,
+		cardID:      CardPackages,
+		keys:        newDashboardKeys(),
+		gate:        NewBuildGate(d),
+		confirmGate: NewConfirmGate(d),
+		snaps:       make(map[domain.PackageName]pkgstate.Snapshot),
+		// The predicates see only their cardRow. They used to close over
+		// the constructor's model, so the AUR card read a map that
+		// AURUpdateMsg had since replaced on a copy, and always counted 0
+		// (found in #404).
 		cardFilterMap: map[CardID]CardFilter{
-			CardPackages: func(pkg domain.PackageName, lc lifecycle.State, _ *domain.Build) bool {
-				return true
-			},
-			CardAUR: func(pkg domain.PackageName, lc lifecycle.State, _ *domain.Build) bool {
-				if m.aurStaleByPkg == nil {
-					return false
-				}
-				return m.aurStaleByPkg[pkg]
-			},
-			CardFetched: func(pkg domain.PackageName, lc lifecycle.State, _ *domain.Build) bool {
-				up, ok := m.updates[pkg]
-				return ok && up > 0
-			},
-			CardToReview: func(pkg domain.PackageName, lc lifecycle.State, _ *domain.Build) bool {
-				return lc == lifecycle.ReviewPending
-			},
-			CardApproved: func(pkg domain.PackageName, lc lifecycle.State, _ *domain.Build) bool {
-				return lc == lifecycle.Approved
-			},
-			CardMerged: func(pkg domain.PackageName, lc lifecycle.State, _ *domain.Build) bool {
-				return lc == lifecycle.Merged
-			},
-			CardBuilt: func(pkg domain.PackageName, lc lifecycle.State, _ *domain.Build) bool {
-				return lc == lifecycle.Built
-			},
-			CardConfirmed: func(pkg domain.PackageName, lc lifecycle.State, _ *domain.Build) bool {
-				return lc == lifecycle.Confirmed
-			},
-			CardFailed: func(pkg domain.PackageName, lc lifecycle.State, build *domain.Build) bool {
-				return inBuildFlow(lc) && build != nil && build.Status == domain.BuildFailed
+			CardPackages:  func(cardRow) bool { return true },
+			CardAUR:       func(r cardRow) bool { return r.AURStale },
+			CardFetched:   func(r cardRow) bool { return r.CommitsBehind > 0 },
+			CardToReview:  func(r cardRow) bool { return r.State == lifecycle.ReviewPending },
+			CardApproved:  func(r cardRow) bool { return r.State == lifecycle.Approved },
+			CardMerged:    func(r cardRow) bool { return r.State == lifecycle.Merged },
+			CardBuilt:     func(r cardRow) bool { return r.State == lifecycle.Built },
+			CardConfirmed: func(r cardRow) bool { return r.State == lifecycle.Confirmed },
+			CardFailed: func(r cardRow) bool {
+				return inBuildFlow(r.State) && r.Latest != nil && r.Latest.Status == domain.BuildFailed
 			},
 		},
 		aurStaleByPkg: make(map[domain.PackageName]bool),
@@ -374,44 +324,30 @@ func (m DashboardModel) loadPackagesCmd(ctx context.Context) tea.Cmd {
 			if metaErr != nil && (git.CannotStart(metaErr) || ctx.Err() != nil) {
 				return failed(metaErr)
 			}
+			if metaErr != nil && !git.NoSuchRemote(metaErr) {
+				// The clone could not be read, so whether its remotes are
+				// right is unknown, and a failed read is never a fact: the
+				// package is listed, and its own snapshot shows its failed
+				// reads (#404, Decision 15).
+				trace.Log(ctx, "loadPackagesCmd", "pkg", pkg, "validated", "unknown", "error", metaErr.Error())
+				_ = errorlog.Logf(ctx, m.deps.Config.RootPath, "catalog", "remotes of %q not checked: %v", pkg, metaErr)
+				valid = append(valid, pkg)
+				continue
+			}
 			if metaErr != nil || meta == nil || !git.HasExpectedRemotes(*meta) {
+				// A remote is missing: the clone is not a curated one.
 				skipped = append(skipped, pkg)
 				trace.Log(ctx, "loadPackagesCmd", "pkg", pkg, "validated", "no")
 				reason := "no origin/upstream remotes found"
 				if metaErr != nil {
 					reason = metaErr.Error()
 				}
-				_ = errorlog.Logf(
-					ctx,
-					m.deps.Config.RootPath,
-					"catalog",
-					"skipped %q: %s",
-					pkg,
-					reason,
-				)
+				_ = errorlog.Logf(ctx, m.deps.Config.RootPath, "catalog", "skipped %q: %s", pkg, reason)
 				continue
 			}
+			// Loading only reads: a missing review is created at
+			// startup, before the program starts, or by Fetch (#547).
 			trace.Log(ctx, "loadPackagesCmd", "pkg", pkg, "validated", "yes")
-			review, reviewErr := m.deps.Reviews.EnsureReview(ctx, pkg)
-			if reviewErr != nil {
-				trace.Log(ctx, "loadPackagesCmd", "pkg", pkg, "backfilled", "no", "error", reviewErr.Error())
-				// EnsureReview failure is non-fatal — package still
-				// has valid remotes, it just won't have a backfilled
-				// review record. Continue including it in the valid
-				// list; review loading will surface hasReview==false.
-				_ = errorlog.Logf(
-					ctx,
-					m.deps.Config.RootPath,
-					"catalog",
-					"backfill failed for %q: %v",
-					pkg,
-					reviewErr,
-				)
-			} else {
-				hasExisting := review != nil
-				trace.Log(ctx, "loadPackagesCmd", "pkg", pkg, "backfilled", "yes", "hasExistingReview", hasExisting)
-				_ = review // backfilled; review is now Pending
-			}
 			valid = append(valid, pkg)
 		}
 		return PackagesLoadedMsg{Packages: valid, Skipped: skipped, TraceCtx: ctx}
@@ -462,106 +398,38 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 		}
 		m.lastRefresh = time.Now()
 
-		// Prune derived state for packages no longer on disk
+		// Forget packages no longer on disk.
 		pkgSet := make(map[domain.PackageName]struct{}, len(msg.Packages))
 		for _, pkg := range msg.Packages {
 			pkgSet[pkg] = struct{}{}
 		}
 		for _, oldPkg := range oldPackages {
 			if _, found := pkgSet[oldPkg]; !found {
-				delete(m.lifecycle, oldPkg)
-				delete(m.reviewInputs, oldPkg)
-				delete(m.updates, oldPkg)
-				delete(m.reviewsByPkg, oldPkg)
+				delete(m.snaps, oldPkg)
 			}
 		}
+		m.allData = m.hasAllSnapshots()
 
-		// Load review/git data for each package
+		// Ask the App for every package's snapshot (#404).
 		traceCtx := msg.TraceCtx
-		cmds := make([]tea.Cmd, len(msg.Packages)+1)
-		for i, pkg := range msg.Packages {
-			pkg := pkg
-			trace.Log(traceCtx, "loadPackagesCmd", "pkg", pkg, "reviewLoaded", "yes")
-			cmds[i] = m.LoadReviewCmd(traceCtx, pkg)
+		cmds := make([]tea.Cmd, 0, len(msg.Packages)+1)
+		for _, pkg := range msg.Packages {
+			cmds = append(cmds, wantSnapshotCmd(traceCtx, pkg))
 		}
-		cmds[len(msg.Packages)] = m.loadAURUpdatesCmd(traceCtx, msg.Packages)
+		cmds = append(cmds, m.loadAURUpdatesCmd(traceCtx, msg.Packages))
 		return m, tea.Batch(cmds...)
 
-	case ReviewDataMsg:
-		trace.Log(msg.TraceCtx, "msg", "type", "ReviewDataMsg", "pkg", msg.Pkg)
-		if m.lifecycle == nil {
-			m.lifecycle = make(map[domain.PackageName]lifecycle.State)
+	case msgs.SnapshotLoadedMsg:
+		// Only accepted snapshots reach a screen (#404).
+		if !m.hasPackage(msg.Pkg) {
+			return m, nil
 		}
-		if m.reviewInputs == nil {
-			m.reviewInputs = make(map[domain.PackageName]reviewInputs)
+		if m.snaps == nil {
+			m.snaps = make(map[domain.PackageName]pkgstate.Snapshot)
 		}
-		if m.reviewsByPkg == nil {
-			m.reviewsByPkg = make(map[domain.PackageName]*domain.Review)
-		}
-		status := domain.ReviewPending
-		if msg.Status != "" {
-			status = msg.Status
-		}
-		build, buildErr := m.getLastSuccessBuild(msg.Pkg)
-		m.logReadFailure(msg.TraceCtx, msg.Pkg, "last successful build", buildErr)
-		newState := lifecycle.DeriveState(lifecycle.Inputs{
-			ReviewStatus: status,
-			HasReview:    msg.Has,
-			IsMerged:     msg.IsMerged,
-			HeadCommit:   msg.HeadCommit,
-			LastSuccess:  build,
-		})
-		trace.Log(msg.TraceCtx, "dashboard", "msg", "ReviewDataMsg", "pkg", msg.Pkg, "status", status, "hasReview", msg.Has, "isMerged", msg.IsMerged, "buildStatus", buildRecordStatus(build), "newLifecycleState", newState)
-		if msg.Has {
-			if m.localCommits == nil {
-				m.localCommits = make(map[domain.PackageName]localCommitsResult)
-			}
-			m.localCommits[msg.Pkg] = localCommitsResult{n: msg.LocalCommits, err: msg.LocalCommitsErr}
-			if m.stateVersions == nil {
-				m.stateVersions = make(map[domain.PackageName]widgets.StateVersions)
-			}
-			m.stateVersions[msg.Pkg] = msg.Versions
-		} else {
-			// The count was not checked; show nothing rather than a stale value.
-			delete(m.localCommits, msg.Pkg)
-			delete(m.stateVersions, msg.Pkg)
-		}
-		m.lifecycle[msg.Pkg] = newState
-		m.reviewInputs[msg.Pkg] = reviewInputs{
-			Status:     status,
-			HasReview:  msg.Has,
-			IsMerged:   msg.IsMerged,
-			HeadCommit: msg.HeadCommit,
-		}
-		if msg.Review != nil {
-			m.reviewsByPkg[msg.Pkg] = msg.Review
-		} else {
-			delete(m.reviewsByPkg, msg.Pkg)
-		}
-		m.updates[msg.Pkg] = msg.Updates
-		if len(m.lifecycle) == len(m.packages) {
-			m.allData = true
-		}
-		m.summary = m.buildSummary()
-		m.buildCards()
-		if m.allData {
-			cursor := m.pkgList.Cursor()
-			var selectedPkg domain.PackageName
-			visible := m.pkgList.VisibleEntries()
-			if cursor >= 0 && cursor < len(visible) {
-				selectedPkg = visible[cursor].Name
-			}
-			m.buildEntries(msg.TraceCtx, "ReviewDataMsg")
-			if selectedPkg != "" {
-				entries := m.pkgList.VisibleEntries()
-				for i, e := range entries {
-					if e.Name == selectedPkg {
-						m.pkgList.SetCursor(i)
-						break
-					}
-				}
-			}
-		}
+		m.snaps[msg.Pkg] = msg.Snapshot
+		m.allData = m.allData || m.hasAllSnapshots()
+		m.rebuild(context.Background(), "SnapshotLoadedMsg")
 		return m, nil
 
 	case msgs.AURUpdateMsg:
@@ -575,84 +443,19 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 		for _, pair := range msg.Pairs {
 			m.aurStaleByPkg[pair.Pkg] = pair.AURStale
 		}
-		m.summary = m.buildSummary()
-		m.buildCards()
-		if m.allData {
-			cursor := m.pkgList.Cursor()
-			var selectedPkg domain.PackageName
-			visible := m.pkgList.VisibleEntries()
-			if cursor >= 0 && cursor < len(visible) {
-				selectedPkg = visible[cursor].Name
-			}
-			m.buildEntries(msg.TraceCtx, "AURUpdateMsg")
-			if selectedPkg != "" {
-				entries := m.pkgList.VisibleEntries()
-				for i, e := range entries {
-					if e.Name == selectedPkg {
-						m.pkgList.SetCursor(i)
-						break
-					}
-				}
-			}
-		}
+		m.rebuild(msg.TraceCtx, "AURUpdateMsg")
 		return m, nil
 
+	// Any result for a package, and a decision on it, reloads its
+	// snapshot (#404).
 	case msgs.OperationCompletedMsg:
-		trace.Log(msg.TraceCtx, "handoff", "to", "dashboard", "from", "app", "via", "OperationCompletedMsg")
-		if m.lifecycle == nil {
-			return m, nil
-		}
-		pkgName, ok := m.findPkgByOpID(msg.OpID)
-		if !ok {
-			return m, nil
-		}
-		if msg.Review != nil {
-			trace.Log(msg.TraceCtx, "handoff", "to", "memory", "from", "OperationCompletedMsg", "pkg", pkgName)
-			var cmd tea.Cmd
-			m, cmd = m.UpdateFromReview(msg.TraceCtx, pkgName, msg.Review)
-			return m, cmd
-		}
-		if msg.Build != nil {
-			// Re-derive from LastSuccess per R1 (DeriveState uses last-success, not latest attempt).
-			lastSuccess, buildErr := m.getLastSuccessBuild(pkgName)
-			m.logReadFailure(msg.TraceCtx, pkgName, "last successful build", buildErr)
-			if inputs, cached := m.reviewInputs[pkgName]; cached {
-				trace.Log(msg.TraceCtx, "OperationCompletedMsg", "build", "cache-hit", "pkg", pkgName)
-				newState := lifecycle.DeriveState(lifecycle.Inputs{
-					ReviewStatus: inputs.Status,
-					HasReview:    inputs.HasReview,
-					IsMerged:     inputs.IsMerged,
-					HeadCommit:   inputs.HeadCommit,
-					LastSuccess:  lastSuccess,
-				})
-				m.lifecycle[pkgName] = newState
-				cursor := m.pkgList.Cursor()
-				var selectedPkg domain.PackageName
-				visible := m.pkgList.VisibleEntries()
-				if cursor >= 0 && cursor < len(visible) {
-					selectedPkg = visible[cursor].Name
-				}
-				m.summary = m.buildSummary()
-				m.buildCards()
-				m.buildEntries(msg.TraceCtx, "OperationCompletedMsg")
-				if selectedPkg != "" {
-					entries := m.pkgList.VisibleEntries()
-					for i, e := range entries {
-						if e.Name == selectedPkg {
-							m.pkgList.SetCursor(i)
-							break
-						}
-					}
-				}
-				return m, nil
-			}
-			trace.Log(msg.TraceCtx, "OperationCompletedMsg", "build", "cache-miss", "pkg", pkgName)
-		}
-		trace.Log(msg.TraceCtx, "handoff", "to", "disk", "from", "memory", "via", "LoadReviewCmd", "pkg", pkgName)
-		return m, m.LoadReviewCmd(msg.TraceCtx, pkgName)
-
+		return m, m.reloadForOp(msg.TraceCtx, msg.OpID)
 	case msgs.OperationFailedMsg:
-		return m, nil
+		return m, m.reloadForOp(msg.TraceCtx, msg.OpID)
+	case msgs.OperationCancelledMsg:
+		return m, m.reloadForOp(msg.TraceCtx, msg.OpID)
+	case msgs.DecisionSavedMsg:
+		return m, m.WantSnapshotCmd(msg.Pkg)
 	}
 	if keyMsg, ok := msg.(tea.KeyMsg); ok {
 		if key.Matches(keyMsg, m.keys.helpKey) || (m.helpOpen && keyMsg.String() == "esc") {
@@ -704,7 +507,7 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 			entries := m.pkgList.VisibleEntries()
 			if len(entries) > 0 && m.pkgList.Cursor() < len(entries) {
 				entry := entries[m.pkgList.Cursor()]
-				if isBuildAvailable(entry.Lifecycle) {
+				if m.rowAvailability(entry.Name).Build.Enabled {
 					var cmd tea.Cmd
 					m.gate, cmd = m.gate.Start(entry.Name)
 					return m, cmd
@@ -715,7 +518,7 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 			entries := m.pkgList.VisibleEntries()
 			if len(entries) > 0 && m.pkgList.Cursor() < len(entries) {
 				pkg := entries[m.pkgList.Cursor()].Name
-				if m.isConfirmEnabled(pkg) {
+				if m.rowAvailability(pkg).Confirm.Enabled {
 					var cmd tea.Cmd
 					m.confirmGate, cmd = m.confirmGate.Start(pkg, false)
 					return m, cmd
@@ -726,7 +529,7 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 			entries := m.pkgList.VisibleEntries()
 			if len(entries) > 0 && m.pkgList.Cursor() < len(entries) {
 				pkg := entries[m.pkgList.Cursor()].Name
-				if m.isPublishEnabled(pkg) {
+				if m.rowAvailability(pkg).Publish.Enabled {
 					ctx := trace.Start(context.Background(), "publish")
 					trace.Log(ctx, "key", "action", "fired", "op", "publish", "pkg", pkg)
 					return m, func() tea.Msg {
@@ -739,7 +542,7 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 			entries := m.pkgList.VisibleEntries()
 			if len(entries) > 0 && m.pkgList.Cursor() < len(entries) {
 				pkg := entries[m.pkgList.Cursor()].Name
-				if m.isMergeEnabled(pkg) {
+				if m.rowAvailability(pkg).Merge.Enabled {
 					ctx := trace.Start(context.Background(), "merge")
 					trace.Log(ctx, "key", "action", "fired", "op", "merge", "pkg", pkg)
 					return m, func() tea.Msg {
@@ -784,7 +587,7 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 			return m, func() tea.Msg {
 				return msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true}
 			}
-		case "q":
+		case "q", "Q":
 			ctx := trace.Start(context.Background(), "nav_quit")
 			trace.Log(ctx, "key", "action", "nav", "target", "quit")
 			return m, func() tea.Msg { return msgs.QuitRequestedMsg{} }
@@ -920,8 +723,8 @@ func (m DashboardModel) View() string {
 				b.WriteString("  ")
 			}
 			b.WriteString(string(pkg))
-			if lc, ok := m.lifecycle[pkg]; ok {
-				b.WriteString("  (" + string(lc) + ")")
+			if snap, ok := m.snaps[pkg]; ok {
+				b.WriteString("  (" + stateText(pkgstate.Actions(snap)) + ")")
 			} else {
 				b.WriteString("  (loading...)")
 			}
@@ -950,31 +753,13 @@ func (m *DashboardModel) renderSummaryCards() string {
 }
 
 func (m *DashboardModel) buildSummary() map[CardID]widgets.Card {
-	// Load all builds once for card-counting predicates that need them.
-	builds := make(map[domain.PackageName]*domain.Build)
-	if m.deps.BuildEngine != nil {
-		bs := m.deps.BuildEngine.BuildStore()
-		if bs != nil {
-			for _, pkg := range m.packages {
-				// Not logged: this runs on every summary rebuild, so a
-				// lasting failure would be written again and again. #404
-				// moves this read into the package load, which can log it
-				// once (#462).
-				b, err := bs.Get(pkg)
-				if err == nil && b != nil {
-					builds[pkg] = b
-				}
-			}
-		}
-	}
-
-	// Count each card by applying its predicate over all packages.
+	// Count each card by applying its predicate over all packages. A
+	// package with no snapshot yet reads as Not Reviewed, which counts in
+	// no card but Packages.
 	countCards := func(id CardID) int {
 		count := 0
 		for _, pkg := range m.packages {
-			lc := m.lifecycle[pkg]
-			build := builds[pkg]
-			if m.cardFilterMap[id](pkg, lc, build) {
+			if m.cardFilterMap[id](m.cardRow(pkg)) {
 				count++
 			}
 		}
@@ -992,6 +777,19 @@ func (m *DashboardModel) buildSummary() map[CardID]widgets.Card {
 	return s
 }
 
+// cardRow is what the card predicates see of pkg.
+func (m *DashboardModel) cardRow(pkg domain.PackageName) cardRow {
+	snap := m.snaps[pkg]
+	r := cardRow{Pkg: pkg, State: pkgstate.Actions(snap).State, AURStale: m.aurStaleByPkg[pkg]}
+	if snap.LatestErr == nil {
+		r.Latest = snap.Latest
+	}
+	if snap.CommitsBehindErr == nil {
+		r.CommitsBehind = snap.CommitsBehind
+	}
+	return r
+}
+
 func (m *DashboardModel) buildCards() {
 	var cards []widgets.SummaryCard
 	for _, id := range cardIDs() {
@@ -1004,24 +802,7 @@ func (m *DashboardModel) buildEntries(ctx context.Context, caller string) {
 	trace.Log(ctx, "buildEntries", "from", caller)
 	entries := make([]widgets.LifecycleEntry, len(m.packages))
 	for i, pkg := range m.packages {
-		// Not logged here: this runs on every redraw of the list and would
-		// repeat the failure that the state derivation already logged
-		// (logReadFailure, #462).
-		lastSuccess, _ := m.getLastSuccessBuild(pkg)
-		review, _ := m.reviewsByPkg[pkg]
-		lc := m.localCommits[pkg]
-		entries[i] = widgets.LifecycleEntry{
-			Name:                pkg,
-			Lifecycle:           m.lifecycle[pkg],
-			Updates:             m.updates[pkg],
-			NextAction:          nextActionFor(m.lifecycle[pkg]),
-			Available:           m.availableFor(pkg),
-			ConfirmedPublished:  m.formatConfirmedPublished(lastSuccess, m.reviewInputs[pkg].HeadCommit),
-			Risk:                m.riskFor(review, m.lifecycle[pkg]),
-			LocalCommits:        lc.n,
-			LocalCommitsUnknown: lc.err != nil,
-			Versions:            m.stateVersions[pkg],
-		}
+		entries[i] = m.entry(pkg)
 	}
 	m.pkgList = widgets.NewLifecycleList(entries)
 	m.pkgList.SetSort(m.toolbar.Sort())
@@ -1031,8 +812,7 @@ func (m *DashboardModel) buildEntries(ctx context.Context, caller string) {
 		visibleEntries := m.pkgList.VisibleEntries()
 		filtered := make([]widgets.LifecycleEntry, 0, len(visibleEntries))
 		for _, e := range visibleEntries {
-			latest, _ := m.buildRecord(e.Name)
-			if m.cardFilter(e.Name, e.Lifecycle, latest) {
+			if m.cardFilter(m.cardRow(e.Name)) {
 				filtered = append(filtered, e)
 			}
 		}
@@ -1047,29 +827,46 @@ func (m *DashboardModel) buildEntries(ctx context.Context, caller string) {
 	m.pkgList.SetPageSize(m.listPageSize(m.lastHeight))
 }
 
-// nextActionFor returns the human-readable next action label for a
-// lifecycle state, following the mapping table from the dashboard wireframe.
-func nextActionFor(state lifecycle.State) string {
-	switch state {
-	case lifecycle.NotReviewed:
-		return "Fetch"
-	case lifecycle.ReviewPending:
-		return "Review"
-	case lifecycle.Approved:
-		return "Merge"
-	case lifecycle.Merged:
-		return "Build"
-	case lifecycle.Built:
-		return "Confirm"
-	case lifecycle.Confirmed:
-		return "Publish"
-	case lifecycle.Published:
-		// Final state: installing is done with pacman (#351).
-		return "—"
-	default:
-		return "—"
+// entry is pkg's row, from its snapshot alone (#404). A failed read is
+// never shown as a value: the row is marked (Warning), and a count that
+// could not be read shows as unknown or not at all.
+func (m *DashboardModel) entry(pkg domain.PackageName) widgets.LifecycleEntry {
+	snap := m.snaps[pkg]
+	av := pkgstate.Actions(snap)
+	e := widgets.LifecycleEntry{
+		Name:                pkg,
+		Lifecycle:           av.State,
+		Unknown:             av.Unknown.IsUnknown(),
+		Warning:             len(snap.Failures()) > 0,
+		NextAction:          nextText(av.Next),
+		Available:           m.availableFor(pkg),
+		ConfirmedPublished:  m.formatConfirmedPublished(snap.LastSuccess, snap.Head),
+		Risk:                m.riskFor(snap.Review, av.State),
+		LocalCommits:        snap.LocalCommits,
+		LocalCommitsUnknown: snap.LocalCommitsErr != nil,
+		Versions: widgets.StateVersions{
+			Base:        snap.Versions.Base,
+			Reviewed:    snap.Versions.Reviewed,
+			Head:        snap.Versions.Head,
+			FirstReview: snap.Versions.FirstReview,
+		},
 	}
+	if snap.CommitsBehindErr == nil {
+		e.Updates = snap.CommitsBehind
+	}
+	if snap.ReviewErr != nil {
+		e.Risk = unknownCell
+	}
+	// Published compares the last success with HEAD: either read failing
+	// leaves it unknown, never "No" or "Older".
+	if snap.LastSuccessErr != nil || (snap.HeadErr != nil && snap.LastSuccess != nil && snap.LastSuccess.Published) {
+		e.ConfirmedPublished = unknownCell
+	}
+	return e
 }
+
+// unknownCell is a cell whose read failed (#404).
+const unknownCell = "?"
 
 // lookupAUR returns the VersionPair for a package from the dashboard's
 // cached AUR update results, or an empty pair if not found.
@@ -1177,41 +974,6 @@ func (m *DashboardModel) highestSeverityForFindings(findings []domain.Finding) s
 	return "LOW"
 }
 
-// buildRecordStatus returns the build status string for a build record,
-// or "nil" if the record is empty.
-func buildRecordStatus(b *domain.Build) string {
-	if b == nil {
-		return "nil"
-	}
-	return string(b.Status)
-}
-
-// buildRecord returns the package's latest build attempt (any status), or
-// nil if none exists. Used only for build-status display and the Failed
-// card — never for lifecycle (#309).
-func (m *DashboardModel) buildRecord(pkg domain.PackageName) (*domain.Build, error) {
-	if m.deps.BuildEngine == nil {
-		return nil, nil
-	}
-	bs := m.deps.BuildEngine.BuildStore()
-	if bs == nil {
-		return nil, nil
-	}
-	return bs.Get(pkg)
-}
-
-// getLastSuccessBuild returns the last-success build record for a package, or nil if none exists.
-func (m *DashboardModel) getLastSuccessBuild(pkg domain.PackageName) (*domain.Build, error) {
-	if m.deps.BuildEngine == nil {
-		return nil, nil
-	}
-	bs := m.deps.BuildEngine.BuildStore()
-	if bs == nil {
-		return nil, nil
-	}
-	return bs.GetLastSuccess(pkg)
-}
-
 func (m *DashboardModel) applyCardFilter() {
 	m.cardID = cardIDFromIndex(m.cardSel)
 	filter := m.cardFilterMap[m.cardID]
@@ -1231,214 +993,102 @@ func (m *DashboardModel) applyCardFilter() {
 }
 
 func (m *DashboardModel) findPkgByOpID(opID string) (domain.PackageName, bool) {
-	if m.lifecycle == nil {
-		return "", false
-	}
-	if _, ok := m.lifecycle[domain.PackageName(opID)]; ok {
-		return domain.PackageName(opID), true
-	}
-	return "", false
+	pkg := domain.PackageName(opID)
+	return pkg, m.hasPackage(pkg)
 }
 
-// UpdateFromReview applies an in-memory review to the dashboard state
-// without re-fetching from disk. It checks whether the review's
-// UpstreamCommit has been merged into master and updates the lifecycle
-// entry accordingly, then rebuilds the summary and entry list.
-// Returns a Cmd that may fire a toast if the previously selected
-// package is no longer present after the update.
-func (m *DashboardModel) UpdateFromReview(ctx context.Context, pkg domain.PackageName, review *domain.Review) (DashboardModel, tea.Cmd) {
-	if m.lifecycle == nil {
-		return *m, nil
-	}
-	isMerged := false
-	if review.UpstreamCommit != "" && m.deps.Git != nil {
-		var err error
-		isMerged, err = m.deps.Git.IsMerged(ctx, pkg, review.UpstreamCommit)
-		m.logReadFailure(ctx, pkg, "merge state", err)
-	} else {
-		trace.Log(ctx, "skipped", "check", "IsMerged", "reason", "no-upstream-commit-or-no-git")
-	}
-	trace.Log(ctx, "UpdateFromReview", "pkg", pkg, "isMerged", isMerged, "upstreamCommit", review.UpstreamCommit)
-	build, buildErr := m.getLastSuccessBuild(pkg)
-	m.logReadFailure(ctx, pkg, "last successful build", buildErr)
-	var headCommit string
-	if m.deps.Git != nil {
-		hc, err := m.deps.Git.LocalHeadCommit(ctx, pkg)
-		if err != nil {
-			trace.Log(ctx, "UpdateFromReview", "check", "LocalHeadCommit", "pkg", pkg, "error", err.Error())
-			m.logReadFailure(ctx, pkg, "master HEAD", err)
-		} else {
-			headCommit = hc
+// hasPackage reports whether pkg is in the package list.
+func (m *DashboardModel) hasPackage(pkg domain.PackageName) bool {
+	for _, p := range m.packages {
+		if p == pkg {
+			return true
 		}
 	}
-	m.lifecycle[pkg] = lifecycle.DeriveState(lifecycle.Inputs{
-		ReviewStatus: review.Status,
-		HasReview:    true,
-		IsMerged:     isMerged,
-		HeadCommit:   headCommit,
-		LastSuccess:  build,
-	})
-	m.reviewInputs[pkg] = reviewInputs{
-		Status:     review.Status,
-		HasReview:  true,
-		IsMerged:   isMerged,
-		HeadCommit: headCommit,
+	return false
+}
+
+// hasAllSnapshots reports whether every listed package has a snapshot.
+func (m *DashboardModel) hasAllSnapshots() bool {
+	for _, p := range m.packages {
+		if _, ok := m.snaps[p]; !ok {
+			return false
+		}
 	}
-	m.reviewsByPkg[pkg] = review
-	if m.stateVersions == nil {
-		m.stateVersions = make(map[domain.PackageName]widgets.StateVersions)
+	return len(m.packages) > 0
+}
+
+// wantSnapshotCmd asks the App for pkg's snapshot.
+func wantSnapshotCmd(ctx context.Context, pkg domain.PackageName) tea.Cmd {
+	return func() tea.Msg { return msgs.SnapshotWantedMsg{Pkg: pkg, TraceCtx: ctx} }
+}
+
+// WantSnapshotCmd asks the App for pkg's snapshot, if pkg is listed: after
+// a result for it, a decision on it, or a change made on another screen.
+func (m DashboardModel) WantSnapshotCmd(pkg domain.PackageName) tea.Cmd {
+	if !m.hasPackage(pkg) {
+		return nil
 	}
-	m.stateVersions[pkg] = m.readStateVersions(ctx, pkg, review, isMerged, headCommit)
-	cursor := m.pkgList.Cursor()
-	var selectedPkg domain.PackageName
-	visible := m.pkgList.VisibleEntries()
-	if cursor >= 0 && cursor < len(visible) {
-		selectedPkg = visible[cursor].Name
+	return wantSnapshotCmd(context.Background(), pkg)
+}
+
+// reloadForOp asks for the snapshot of the package an operation result is
+// for.
+func (m DashboardModel) reloadForOp(ctx context.Context, opID string) tea.Cmd {
+	pkg, ok := m.findPkgByOpID(opID)
+	if !ok {
+		return nil
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	trace.Log(ctx, "dashboard", "reload", "snapshot", "pkg", pkg)
+	return wantSnapshotCmd(ctx, pkg)
+}
+
+// rebuild redraws the cards and, once every package has a snapshot, the
+// rows, keeping the selected package selected.
+func (m *DashboardModel) rebuild(ctx context.Context, caller string) {
 	m.summary = m.buildSummary()
 	m.buildCards()
-	m.buildEntries(ctx, "UpdateFromReview")
+	if !m.allData {
+		return
+	}
+	var selectedPkg domain.PackageName
+	if e, ok := m.selectedEntry(); ok {
+		selectedPkg = e.Name
+	}
+	m.buildEntries(ctx, caller)
 	if selectedPkg != "" {
-		entries := m.pkgList.VisibleEntries()
-		found := false
-		for i, e := range entries {
+		for i, e := range m.pkgList.VisibleEntries() {
 			if e.Name == selectedPkg {
 				m.pkgList.SetCursor(i)
-				found = true
 				break
 			}
 		}
-		if !found {
-			m.pkgList.SetCursor(0)
-			return *m, tea.Sequence(
-				func() tea.Msg {
-					return msgs.ToastMsg{Text: fmt.Sprintf("%s was removed from the workspace — selection reset", selectedPkg)}
-				},
-			)
-		}
-	}
-	return *m, nil
-}
-
-// LoadReviewCmd loads review data for a single package.
-func (m *DashboardModel) LoadReviewCmd(ctx context.Context, pkg domain.PackageName) tea.Cmd {
-	return func() tea.Msg {
-		if m.deps.Reviews == nil || m.deps.Git == nil {
-			return ReviewDataMsg{Pkg: pkg, Has: false, TraceCtx: ctx}
-		}
-		review, err := m.deps.Reviews.GetReview(ctx, pkg)
-		if err != nil {
-			m.logReadFailure(ctx, pkg, "review", err)
-			return ReviewDataMsg{Pkg: pkg, Has: false, TraceCtx: ctx}
-		}
-		status := review.Status
-		has := true
-
-		updates, commitsErr := m.deps.Git.CommitsBehind(ctx, pkg)
-		if commitsErr != nil {
-			trace.Log(ctx, "ReviewDataMsg", "check", "CommitsBehind", "pkg", pkg, "error", commitsErr.Error())
-		}
-
-		isMerged, isMergedErr := false, (error)(nil)
-		if review.UpstreamCommit != "" {
-			isMerged, isMergedErr = m.deps.Git.IsMerged(ctx, pkg, review.UpstreamCommit)
-			if isMergedErr != nil {
-				trace.Log(ctx, "ReviewDataMsg", "check", "IsMerged", "pkg", pkg, "commit", review.UpstreamCommit, "error", isMergedErr.Error())
-				m.logReadFailure(ctx, pkg, "merge state", isMergedErr)
-			}
-		}
-
-		var headCommit string
-		if m.deps.Git != nil {
-			hc, err := m.deps.Git.LocalHeadCommit(ctx, pkg)
-			if err != nil {
-				trace.Log(ctx, "ReviewDataMsg", "check", "LocalHeadCommit", "pkg", pkg, "error", err.Error())
-				m.logReadFailure(ctx, pkg, "master HEAD", err)
-			} else {
-				headCommit = hc
-			}
-		}
-
-		localCommits, localCommitsErr := m.deps.Git.LocalOnlyCommits(ctx, pkg)
-		if localCommitsErr != nil {
-			trace.Log(ctx, "ReviewDataMsg", "check", "LocalOnlyCommits", "pkg", pkg, "error", localCommitsErr.Error())
-		}
-
-		versions := m.readStateVersions(ctx, pkg, review, isMerged, headCommit)
-
-		return ReviewDataMsg{
-			Pkg:             pkg,
-			Status:          status,
-			Has:             has,
-			Updates:         updates,
-			IsMerged:        isMerged,
-			Review:          review,
-			HeadCommit:      headCommit,
-			LocalCommits:    localCommits,
-			LocalCommitsErr: localCommitsErr,
-			Versions:        versions,
-			TraceCtx:        ctx,
-		}
 	}
 }
 
-// logReadFailure writes a failed read that a package's lifecycle state is
-// derived from to the error log (#462). The state is still derived as if
-// the read had found nothing — fail-closed, as the operations re-check
-// live — but the failure is never silent. A nil error and
-// domain.ErrNotFound (no review, no build yet) are not failures.
-func (m DashboardModel) logReadFailure(ctx context.Context, pkg domain.PackageName, what string, err error) {
-	if err == nil || errors.Is(err, domain.ErrNotFound) {
-		return
+// FailedReads lists the packages whose last snapshot has a failed read,
+// in list order, for the status bar (#404, Decision 14).
+func (m DashboardModel) FailedReads() []domain.PackageName {
+	var out []domain.PackageName
+	for _, p := range m.packages {
+		if snap, ok := m.snaps[p]; ok && len(snap.Failures()) > 0 {
+			out = append(out, p)
+		}
 	}
-	_ = errorlog.Logf(ctx, m.deps.Config.RootPath, "state", "read %s of %q: %v", what, pkg, err)
+	return out
 }
 
-// readStateVersions reads the versions the State column shows for a
-// package (tui-dashboard-wireframe.md § State, #428): before the merge,
-// the review's reviewed version and, unless it is a first review, its base
-// version; after the merge, the version at master HEAD. isMerged and
-// headCommit are the caller's results, the ones the lifecycle state is
-// derived from. Each read runs under its own git timeout (VersionAt).
-//
-// A failed git read is written to the error log and leaves that version
-// "", as does a version the PKGBUILD computes or lacks, which is a
-// property of the package and is not logged. The base is read only when
-// the reviewed version was, since State never shows half a pair.
-func (m DashboardModel) readStateVersions(ctx context.Context, pkg domain.PackageName, review *domain.Review, isMerged bool, headCommit string) widgets.StateVersions {
-	var v widgets.StateVersions
-	if review == nil || m.deps.Git == nil {
-		return v
+// rowAvailability is pkg's actions from its snapshot (#404). Before its
+// first snapshot arrives, every lifecycle action is unavailable.
+func (m DashboardModel) rowAvailability(pkg domain.PackageName) pkgstate.Availability {
+	snap, ok := m.snaps[pkg]
+	if !ok {
+		u := pkgstate.Avail{Reason: pkgstate.ReasonUnknown}
+		return pkgstate.Availability{Merge: u, Build: u, Confirm: u, Publish: u, OpenReview: u}
 	}
-	read := func(what, commit string) string {
-		if commit == "" {
-			return ""
-		}
-		ver, err := aurinfo.VersionAt(ctx, m.deps.Git, pkg, commit)
-		if err != nil && !errors.Is(err, aurinfo.ErrVersionNotReadable) {
-			trace.Log(ctx, "readStateVersions", "pkg", pkg, "version", what, "error", err.Error())
-			_ = errorlog.Logf(ctx, m.deps.Config.RootPath, "version", "read %s version of %q: %v", what, pkg, err)
-		}
-		return ver
-	}
-	switch review.Status {
-	case domain.ReviewApproved:
-		if isMerged {
-			v.Head = read("master HEAD", headCommit)
-			return v
-		}
-		fallthrough
-	case domain.ReviewPending:
-		v.Reviewed = read("reviewed", review.UpstreamCommit)
-		if review.BaseCommit == "" {
-			v.FirstReview = true
-		} else if v.Reviewed != "" {
-			v.Base = read("base", review.BaseCommit)
-		}
-	case domain.ReviewRejected:
-		v.Reviewed = read("reviewed", review.UpstreamCommit)
-	}
-	return v
+	return pkgstate.Actions(snap)
 }
 
 // loadAURUpdatesCmd performs a bulk AUR update check for all currently
@@ -1488,21 +1138,25 @@ func (m DashboardModel) actions() []widgets.Action {
 		return prereq
 	}
 
-	mergeWhy := reasonNoPackage
-	if ok {
-		mergeWhy = mergeReason(m.lifecycle[entry.Name])
+	// The four lifecycle entries come from the same helper and mapping
+	// as Package Details' (#404); with no row, each says so.
+	lc := newLifecycleActions(m.rowAvailability(entry.Name))
+	if !ok {
+		for _, a := range []*widgets.Action{&lc.Merge, &lc.Build, &lc.Confirm, &lc.Publish} {
+			a.Enabled, a.Reason = false, rowReason("")
+		}
 	}
 
 	return []widgets.Action{
 		{Key: "^PgDn/^PgUp", Label: "Cards", Enabled: true},
 		{Key: "^O", Label: "Sort", Enabled: m.cardID == CardPackages, Reason: reasonPackagesCard},
 		{Key: "ENTER", Label: "Open", Enabled: ok, Reason: reasonNoPackage},
-		{Key: "M", Label: "Merge", Enabled: ok && m.isMergeEnabled(entry.Name), Reason: mergeWhy},
-		{Key: "F", Label: "Fetch", Enabled: ok, Reason: reasonNoPackage},
-		{Key: "R", Label: "Refresh", Enabled: true},
-		{Key: "B", Label: "Build", Enabled: ok && isBuildAvailable(entry.Lifecycle), Reason: rowReason(prereqMergedOrLater)},
-		{Key: "C", Label: "Confirm", Enabled: ok && m.isConfirmEnabled(entry.Name), Reason: rowReason(prereqBuilt)},
-		{Key: "P", Label: "Publish", Enabled: ok && m.isPublishEnabled(entry.Name), Reason: rowReason(prereqConfirmed)},
+		lc.Merge,
+		{Key: "f", Label: "Fetch", Enabled: ok, Reason: reasonNoPackage},
+		{Key: "r", Label: "Refresh", Enabled: true},
+		lc.Build,
+		lc.Confirm,
+		lc.Publish,
 	}
 }
 
@@ -1513,21 +1167,6 @@ func (m DashboardModel) renderActionBar() string {
 		return "\n" + widgets.RenderActionHelp(m.actions(), max(m.width-4, 40))
 	}
 	return "\n" + widgets.RenderActionBar(m.actions())
-}
-
-func (m DashboardModel) isMergeEnabled(pkg domain.PackageName) bool {
-	lc, ok := m.lifecycle[pkg]
-	return ok && isMergeAvailable(lc)
-}
-
-func (m DashboardModel) isPublishEnabled(pkg domain.PackageName) bool {
-	_, ok := m.lifecycle[pkg]
-	return ok && m.lifecycle[pkg] == lifecycle.Confirmed
-}
-
-func (m DashboardModel) isConfirmEnabled(pkg domain.PackageName) bool {
-	_, ok := m.lifecycle[pkg]
-	return ok && m.lifecycle[pkg] == lifecycle.Built
 }
 
 func (m DashboardModel) renderNavMenu() string {

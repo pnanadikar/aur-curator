@@ -7,6 +7,7 @@ import (
 
 	"github.com/pramod/aur-curator/internal/deps"
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/pkgstate"
 	"github.com/pramod/aur-curator/internal/ui/msgs"
 )
 
@@ -21,10 +22,8 @@ func detailAt(ls *domain.Build, head string) PackageDetailModel {
 	m := NewPackageDetailModel(deps.Dependencies{})
 	m.pkgName = "yay"
 	m.width, m.height = 200, 40
-	m.review = &domain.Review{Status: domain.ReviewApproved}
-	m.isMerged = true
-	m.headCommit = head
-	m.lastSuccessBuild = ls
+	m.snap = pkgstate.Snapshot{Pkg: "yay", Review: &domain.Review{Status: domain.ReviewApproved}, IsMerged: true, Head: head, LastSuccess: ls}
+	m.hasSnap = true
 	return m
 }
 
@@ -47,16 +46,16 @@ func TestDetailConfirmPublishAvailability(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			m := detailAt(tc.ls, tc.head)
-			if got := m.isConfirmEnabled(); got != tc.confirm {
+			if got := m.availability().Confirm.Enabled; got != tc.confirm {
 				t.Errorf("Confirm enabled = %v, want %v", got, tc.confirm)
 			}
-			if got := m.isPublishEnabled(); got != tc.publish {
+			if got := m.availability().Publish.Enabled; got != tc.publish {
 				t.Errorf("Publish enabled = %v, want %v", got, tc.publish)
 			}
-			if got := actionByKey(t, m.actions(), "C").Enabled; got != tc.confirm {
+			if got := actionByKey(t, m.actions(), "c").Enabled; got != tc.confirm {
 				t.Errorf("action bar Confirm enabled = %v, want %v", got, tc.confirm)
 			}
-			if got := actionByKey(t, m.actions(), "P").Enabled; got != tc.publish {
+			if got := actionByKey(t, m.actions(), "p").Enabled; got != tc.publish {
 				t.Errorf("action bar Publish enabled = %v, want %v", got, tc.publish)
 			}
 		})

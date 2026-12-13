@@ -2,15 +2,13 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 
 	aurlog "github.com/pramod/aur-curator/internal/activitylog"
+	"github.com/pramod/aur-curator/internal/checksum"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/repodb"
 )
@@ -80,7 +78,7 @@ func checkRepoFile(ctx context.Context, activityLogPath, repoDir string, e repod
 		return
 	}
 	path := filepath.Join(repoDir, e.Filename)
-	sum, err := fileSHA256(path)
+	sum, err := checksum.File(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		r.fileProblems++
@@ -141,19 +139,4 @@ func checkPublished(ctx context.Context, activityLogPath string, bs lastSuccessG
 		r.findings = append(r.findings, fmt.Sprintf("package %q: %d of %d artifact(s) are in the repository database, but the build is not marked Published; remedy: Confirm (if Built), then Publish",
 			pkg, registered, total))
 	}
-}
-
-// fileSHA256 returns the lowercase hex SHA-256 of the file at path,
-// reading it in a stream (repository files can be large).
-func fileSHA256(path string) (string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = f.Close() }()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return "", fmt.Errorf("read %s: %w", path, err)
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
 }

@@ -114,16 +114,16 @@ func stateLayout(entries []LifecycleEntry) (cells []string, width int) {
 				prefixes[i] = "→ "
 			}
 			targets[i] = target
-			nameW = max(nameW, len(e.Lifecycle))
+			nameW = max(nameW, lipgloss.Width(e.stateLabel()))
 			prefixW = max(prefixW, lipgloss.Width(prefixes[i]))
 		}
 		out := make([]string, len(entries))
 		w := len(stateHeader)
 		for i, e := range entries {
 			if targets[i] == "" {
-				out[i] = string(e.Lifecycle)
+				out[i] = e.stateLabel()
 			} else {
-				out[i] = padRight(string(e.Lifecycle), nameW) + " " +
+				out[i] = padRight(e.stateLabel(), nameW) + " " +
 					strings.Repeat(" ", prefixW-lipgloss.Width(prefixes[i])) + prefixes[i] + targets[i]
 			}
 			w = max(w, lipgloss.Width(out[i]))
@@ -179,7 +179,36 @@ type LifecycleEntry struct {
 	// Versions are shown after the state in the State column (#428).
 	// Lifecycle stays the bare state: sorting and filtering use it.
 	Versions StateVersions
+
+	// Unknown: a read the state depends on failed, so there is no state
+	// (Lifecycle is "", which shows no versions); State shows "unknown"
+	// (#404).
+	Unknown bool
+	// Warning: the row's last load had a failed read, whether or not the
+	// state depends on it; State starts with "⚠ " (#404).
+	Warning bool
 }
+
+// stateLabel is the start of the State cell: the state, or "unknown",
+// after "⚠ " when the row has a failed read
+// (tui-dashboard-wireframe.md § State).
+func (e LifecycleEntry) stateLabel() string {
+	label := string(e.Lifecycle)
+	if e.Unknown {
+		label = stateUnknownLabel
+	}
+	if e.Warning {
+		label = stateWarningMark + label
+	}
+	return label
+}
+
+// stateUnknownLabel and stateWarningMark are how State shows an unknown
+// state and a row with a failed read (#404).
+const (
+	stateUnknownLabel = "unknown"
+	stateWarningMark  = "⚠ "
+)
 
 // LifecycleList renders a scrollable package list with lifecycle status,
 // cursor navigation, search filtering, lifecycle state filtering, and
@@ -426,9 +455,18 @@ func (l LifecycleList) Render() string {
 		nameCol := prefix + theme.HeaderStyle().Render(name) + strings.Repeat(" ", max(nameColWidth-lipgloss.Width(name), 0))
 
 		lifecycleStyle := lifecycleStyle(e.Lifecycle)
-		// The state in its colour, then its versions unstyled (#428).
+		// The warning mark in the error colour, the state in its colour,
+		// then its versions unstyled (#428, #404).
 		st := stateCells[i]
-		lifecycleCol := lifecycleStyle.Render(string(e.Lifecycle)) + st[len(e.Lifecycle):]
+		label := e.stateLabel()
+		var lifecycleCol string
+		if e.Warning {
+			lifecycleCol = theme.ErrorStyle().Render(strings.TrimSpace(stateWarningMark)) + " " +
+				lifecycleStyle.Render(label[len(stateWarningMark):])
+		} else {
+			lifecycleCol = lifecycleStyle.Render(label)
+		}
+		lifecycleCol += st[len(label):]
 		lifecycleCol += strings.Repeat(" ", max(stateWidth-lipgloss.Width(st), 0))
 
 		// Cut by characters and pad by display width: "—" is 3 bytes but

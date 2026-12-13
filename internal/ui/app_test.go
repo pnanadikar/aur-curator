@@ -10,6 +10,7 @@ import (
 	"github.com/pramod/aur-curator/internal/aurinfo"
 	"github.com/pramod/aur-curator/internal/deps"
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/pkgstate"
 	"github.com/pramod/aur-curator/internal/ui/msgs"
 	"github.com/pramod/aur-curator/internal/ui/screens"
 	"github.com/pramod/aur-curator/internal/widgets"
@@ -928,12 +929,11 @@ func TestPackagesLoadedMsgReachesDashboardWhenInactive(t *testing.T) {
 	}
 }
 
-// TestReviewDataMsgReachesDashboardWhenInactive verifies that
-// ReviewDataMsg is routed to the dashboard even when a different screen
-// is active — before the #286 fix the per-package review data was
-// dropped whenever the user navigated away mid-batch, leaving the row
-// stuck on "(loading...)".
-func TestReviewDataMsgReachesDashboardWhenInactive(t *testing.T) {
+// TestSnapshotReachesDashboardWhenInactive verifies that a package's
+// snapshot reaches the dashboard even when a different screen is active —
+// before the #286 fix the per-package data was dropped whenever the user
+// navigated away mid-batch, leaving the row stuck on "(loading...)".
+func TestSnapshotReachesDashboardWhenInactive(t *testing.T) {
 	t.Parallel()
 
 	dashboard := screens.NewDashboardModel(deps.Dependencies{})
@@ -953,13 +953,11 @@ func TestReviewDataMsgReachesDashboardWhenInactive(t *testing.T) {
 	})
 	app = updated.(App)
 
-	updated, _ = app.Update(screens.ReviewDataMsg{
-		Pkg:      pkg,
-		Status:   domain.ReviewPending,
-		Has:      true,
-		Updates:  3,
-		TraceCtx: context.Background(),
-	})
+	updated, _ = app.Update(msgs.SnapshotLoadedMsg{Pkg: pkg, Snapshot: pkgstate.Snapshot{
+		Pkg:           pkg,
+		Review:        &domain.Review{Status: domain.ReviewPending},
+		CommitsBehind: 3,
+	}})
 	app = updated.(App)
 
 	view := app.dashboard.View()
@@ -996,12 +994,10 @@ func TestAURUpdateMsgReachesDashboardWhenInactive(t *testing.T) {
 	})
 	app = updated.(App)
 
-	updated, _ = app.Update(screens.ReviewDataMsg{
-		Pkg:      pkg,
-		Status:   domain.ReviewPending,
-		Has:      true,
-		TraceCtx: context.Background(),
-	})
+	updated, _ = app.Update(msgs.SnapshotLoadedMsg{Pkg: pkg, Snapshot: pkgstate.Snapshot{
+		Pkg:    pkg,
+		Review: &domain.Review{Status: domain.ReviewPending},
+	}})
 	app = updated.(App)
 
 	updated, _ = app.Update(msgs.AURUpdateMsg{
@@ -1019,9 +1015,8 @@ func TestAURUpdateMsgReachesDashboardWhenInactive(t *testing.T) {
 
 // TestHandleBackHop2DashboardRelay verifies that when PackageDetails
 // emits BackMsg{Changed: true} and the previous screen was Dashboard,
-// handleBack returns the Dashboard's LoadReviewCmd for the currently
-// selected package — completing the relay chain from Review → Details
-// → Dashboard.
+// handleBack asks for the package's snapshot — completing the relay
+// chain from Review → Details → Dashboard (#404).
 func TestHandleBackHop2DashboardRelay(t *testing.T) {
 	t.Parallel()
 
@@ -1032,6 +1027,7 @@ func TestHandleBackHop2DashboardRelay(t *testing.T) {
 	detail, _ = detail.Update(screens.PackageSelectedMsg{Pkg: pkg})
 
 	dashboard := screens.NewDashboardModel(deps.Dependencies{})
+	dashboard, _ = dashboard.Update(screens.PackagesLoadedMsg{Packages: []domain.PackageName{pkg}})
 
 	// history = [Dashboard] means popping gives prev = Dashboard,
 	// which triggers the hop-2 relay branch.
@@ -1055,11 +1051,10 @@ func TestHandleBackHop2DashboardRelay(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("expected a non-nil Cmd from handleBack when relaying to Dashboard")
 	}
-	// Execute the Cmd and verify it returns ReviewDataMsg.
+	// Execute the Cmd and verify it asks for the package's snapshot.
 	result := cmd()
-	_, ok := result.(screens.ReviewDataMsg)
-	if !ok {
-		t.Fatalf("Cmd returned %T, want screens.ReviewDataMsg", result)
+	if w, ok := result.(msgs.SnapshotWantedMsg); !ok || w.Pkg != pkg {
+		t.Fatalf("Cmd returned %#v, want a SnapshotWantedMsg for %s", result, pkg)
 	}
 }
 
@@ -1099,7 +1094,7 @@ func TestHandleBackHop1MarkChanged(t *testing.T) {
 }
 
 // TestHandleBackNoRelayWithoutChanged verifies that handleBack does
-// not call LoadReviewCmd or Init() when msg.Changed is false.
+// not reload or call Init() when msg.Changed is false.
 func TestHandleBackNoRelayWithoutChanged(t *testing.T) {
 	t.Parallel()
 
@@ -1216,7 +1211,7 @@ func TestUpdateQuitConfirmModal(t *testing.T) {
 			t.Fatal("expected quitConfirmActive to be true")
 		}
 		view := app.quitConfirmModal.View()
-		if !strings.Contains(view, "Background task running (build): bash") {
+		if !strings.Contains(view, "Operation running (build): bash") {
 			t.Fatalf("modal view = %q, expected to contain task message", view)
 		}
 	})
@@ -1234,7 +1229,7 @@ func TestUpdateQuitConfirmModal(t *testing.T) {
 			t.Fatal("expected quitConfirmActive to be true")
 		}
 		view := app.quitConfirmModal.View()
-		if !strings.Contains(view, "Background task running (build)") {
+		if !strings.Contains(view, "Operation running (build)") {
 			t.Fatalf("modal view = %q, expected to contain task message without pkg", view)
 		}
 	})
@@ -1247,7 +1242,7 @@ func TestUpdateQuitConfirmModal(t *testing.T) {
 			quitConfirmActive: true,
 			width:             80,
 		}
-		app.quitConfirmModal = widgets.NewChoiceModal("Background task running (build): bash")
+		app.quitConfirmModal = widgets.NewChoiceModal("Operation running (build): bash")
 		app.quitConfirmModal.SetWidth(80)
 		app.ops.active = &Operation{ID: "1", Kind: OpBuild, Pkg: "bash"}
 
@@ -1274,7 +1269,7 @@ func TestUpdateQuitConfirmModal(t *testing.T) {
 			quitConfirmActive: true,
 			width:             80,
 		}
-		app.quitConfirmModal = widgets.NewChoiceModal("Background task running (build): bash")
+		app.quitConfirmModal = widgets.NewChoiceModal("Operation running (build): bash")
 		app.quitConfirmModal.SetWidth(80)
 		app.ops.active = &Operation{ID: "1", Kind: OpBuild, Pkg: "bash"}
 
@@ -1301,7 +1296,7 @@ func TestUpdateQuitConfirmModal(t *testing.T) {
 			quitConfirmActive: true,
 			width:             80,
 		}
-		app.quitConfirmModal = widgets.NewChoiceModal("Background task running (build): bash")
+		app.quitConfirmModal = widgets.NewChoiceModal("Operation running (build): bash")
 		app.quitConfirmModal.SetWidth(80)
 		app.ops.active = &Operation{ID: "1", Kind: OpBuild, Pkg: "bash"}
 
@@ -1326,7 +1321,7 @@ func TestUpdateQuitConfirmModal(t *testing.T) {
 			quitConfirmActive: true,
 			width:             80,
 		}
-		app.quitConfirmModal = widgets.NewChoiceModal("Background task running (build): bash")
+		app.quitConfirmModal = widgets.NewChoiceModal("Operation running (build): bash")
 		app.quitConfirmModal.SetWidth(80)
 		app.ops.active = &Operation{ID: "1", Kind: OpBuild, Pkg: "bash"}
 
@@ -1351,7 +1346,7 @@ func TestUpdateQuitConfirmModal(t *testing.T) {
 			quitConfirmActive: true,
 			width:             80,
 		}
-		app.quitConfirmModal = widgets.NewChoiceModal("Background task running (build): bash")
+		app.quitConfirmModal = widgets.NewChoiceModal("Operation running (build): bash")
 		app.quitConfirmModal.SetWidth(80)
 		app.ops.active = &Operation{ID: "1", Kind: OpBuild, Pkg: "bash"}
 
@@ -1405,7 +1400,7 @@ func TestQuitRequestedMsgUsesQuitGuard(t *testing.T) {
 				t.Fatal("QuitRequestedMsg quit despite an active operation")
 			}
 		}
-		if view := app.quitConfirmModal.View(); !strings.Contains(view, "Background task running (build): bash") {
+		if view := app.quitConfirmModal.View(); !strings.Contains(view, "Operation running (build): bash") {
 			t.Fatalf("modal view = %q, expected to contain task message", view)
 		}
 	})

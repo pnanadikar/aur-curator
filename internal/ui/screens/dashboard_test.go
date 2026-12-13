@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/pramod/aur-curator/internal/build"
 	"github.com/pramod/aur-curator/internal/deps"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/lifecycle"
@@ -484,15 +483,7 @@ func TestDashboardUpdateRiskAfterReview(t *testing.T) {
 	t.Parallel()
 
 	p := testPolicyEngine(t)
-	m := DashboardModel{
-		lifecycle:    make(map[domain.PackageName]lifecycle.State),
-		reviewInputs: make(map[domain.PackageName]reviewInputs),
-		reviewsByPkg: make(map[domain.PackageName]*domain.Review),
-		updates:      make(map[domain.PackageName]int),
-		deps: deps.Dependencies{
-			Policy: p,
-		},
-	}
+	m := DashboardModel{deps: deps.Dependencies{Policy: p}}
 
 	// Simulate a terminal review arriving
 	review := &domain.Review{
@@ -504,27 +495,10 @@ func TestDashboardUpdateRiskAfterReview(t *testing.T) {
 		},
 	}
 
-	msg := ReviewDataMsg{
-		Pkg:      "test-pkg",
-		Status:   review.Status,
-		Has:      true,
-		Review:   review,
-		Updates:  0,
-		IsMerged: false,
-	}
-
-	m.lifecycle["test-pkg"] = lifecycle.Approved
-	m.reviewInputs["test-pkg"] = reviewInputs{
-		Status:    review.Status,
-		HasReview: true,
-	}
-	m.reviewsByPkg["test-pkg"] = review
-	m.updates["test-pkg"] = 0
-
-	got := m.riskFor(msg.Review, m.lifecycle[msg.Pkg])
+	got := m.riskFor(review, lifecycle.Approved)
 	want := "HIGH"
 	if got != want {
-		t.Errorf("riskFor after ReviewDataMsg = %q, want %q", got, want)
+		t.Errorf("riskFor = %q, want %q", got, want)
 	}
 }
 
@@ -581,137 +555,6 @@ func TestRiskForBuilt(t *testing.T) {
 
 	if got != want {
 		t.Errorf("riskFor(built, risk=MEDIUM) = %q, want %q", got, want)
-	}
-}
-
-func TestDashboardUpdateFromReviewStoresReview(t *testing.T) {
-	t.Parallel()
-
-	p := testPolicyEngine(t)
-	m := DashboardModel{
-		lifecycle:    make(map[domain.PackageName]lifecycle.State),
-		reviewInputs: make(map[domain.PackageName]reviewInputs),
-		reviewsByPkg: make(map[domain.PackageName]*domain.Review),
-		updates:      make(map[domain.PackageName]int),
-		deps: deps.Dependencies{
-			Policy: p,
-		},
-	}
-
-	review := &domain.Review{
-		Status:         domain.ReviewApproved,
-		FindingsStatus: domain.FindingsRun,
-		RiskAssessment: &domain.RiskAssessment{
-			HighestSeverity: domain.SeverityMedium,
-		},
-	}
-
-	m, _ = m.UpdateFromReview(context.TODO(), "test-pkg", review)
-
-	stored, ok := m.reviewsByPkg["test-pkg"]
-	if !ok {
-		t.Fatal("review not stored in reviewsByPkg")
-	}
-	if stored == nil {
-		t.Fatal("stored review is nil")
-	}
-	if stored.RiskAssessment == nil {
-		t.Fatal("stored RiskAssessment is nil")
-	}
-	if stored.RiskAssessment.HighestSeverity != domain.SeverityMedium {
-		t.Errorf("HighestSeverity = %s, want %s", stored.RiskAssessment.HighestSeverity, domain.SeverityMedium)
-	}
-}
-
-func TestDashboardReviewDataMsgStoresReview(t *testing.T) {
-	t.Parallel()
-
-	p := testPolicyEngine(t)
-	m := DashboardModel{
-		lifecycle:    make(map[domain.PackageName]lifecycle.State),
-		reviewInputs: make(map[domain.PackageName]reviewInputs),
-		reviewsByPkg: make(map[domain.PackageName]*domain.Review),
-		updates:      make(map[domain.PackageName]int),
-		deps: deps.Dependencies{
-			Policy: p,
-		},
-	}
-
-	review := &domain.Review{
-		Status:         domain.ReviewApproved,
-		FindingsStatus: domain.FindingsRun,
-		RiskAssessment: &domain.RiskAssessment{
-			HighestSeverity: domain.SeverityHigh,
-		},
-	}
-
-	msg := ReviewDataMsg{
-		Pkg:      "test-pkg",
-		Status:   review.Status,
-		Has:      true,
-		Review:   review,
-		Updates:  0,
-		IsMerged: false,
-	}
-
-	m, _ = m.Update(msg)
-
-	stored, ok := m.reviewsByPkg["test-pkg"]
-	if !ok {
-		t.Fatal("review not stored in reviewsByPkg")
-	}
-	if stored == nil {
-		t.Fatal("stored review is nil")
-	}
-}
-
-func TestDashboardReviewDataMsgClearsReviewOnNil(t *testing.T) {
-	t.Parallel()
-
-	p := testPolicyEngine(t)
-	m := DashboardModel{
-		lifecycle:    make(map[domain.PackageName]lifecycle.State),
-		reviewInputs: make(map[domain.PackageName]reviewInputs),
-		reviewsByPkg: make(map[domain.PackageName]*domain.Review),
-		updates:      make(map[domain.PackageName]int),
-		deps: deps.Dependencies{
-			Policy: p,
-		},
-	}
-
-	// First, store a review
-	review := &domain.Review{
-		Status:         domain.ReviewApproved,
-		FindingsStatus: domain.FindingsRun,
-		RiskAssessment: &domain.RiskAssessment{
-			HighestSeverity: domain.SeverityHigh,
-		},
-	}
-
-	msgWithReview := ReviewDataMsg{
-		Pkg:    "test-pkg",
-		Status: review.Status,
-		Has:    true,
-		Review: review,
-	}
-
-	m.Update(msgWithReview)
-
-	if _, ok := m.reviewsByPkg["test-pkg"]; !ok {
-		t.Fatal("review not stored initially")
-	}
-
-	// Now, simulate a nil review (error case)
-	msgNoReview := ReviewDataMsg{
-		Pkg:    "test-pkg",
-		Has:    false,
-		Review: nil,
-	}
-
-	m.Update(msgNoReview)
-
-	if _, ok := m.reviewsByPkg["test-pkg"]; ok {
-		t.Fatal("review should have been cleared from reviewsByPkg")
 	}
 }
 
@@ -895,51 +738,6 @@ func TestRiskForPendingRunMixedHighMediumLow(t *testing.T) {
 	}
 }
 
-func TestDashboardReviewDataMsgTerminalReviewStored(t *testing.T) {
-	t.Parallel()
-
-	p := testPolicyEngine(t)
-	m := DashboardModel{
-		lifecycle:    make(map[domain.PackageName]lifecycle.State),
-		reviewInputs: make(map[domain.PackageName]reviewInputs),
-		reviewsByPkg: make(map[domain.PackageName]*domain.Review),
-		updates:      make(map[domain.PackageName]int),
-		deps: deps.Dependencies{
-			Policy: p,
-		},
-	}
-
-	review := &domain.Review{
-		Status:         domain.ReviewRejected,
-		FindingsStatus: domain.FindingsRun,
-		RiskAssessment: &domain.RiskAssessment{
-			HighestSeverity: domain.SeverityLow,
-		},
-	}
-
-	msg := ReviewDataMsg{
-		Pkg:      "test-pkg",
-		Status:   review.Status,
-		Has:      true,
-		Review:   review,
-		Updates:  0,
-		IsMerged: false,
-	}
-
-	m, _ = m.Update(msg)
-
-	stored, ok := m.reviewsByPkg["test-pkg"]
-	if !ok {
-		t.Fatal("terminal review not stored in reviewsByPkg")
-	}
-	if stored.Status != domain.ReviewRejected {
-		t.Errorf("stored Status = %s, want %s", stored.Status, domain.ReviewRejected)
-	}
-	if stored.RiskAssessment.HighestSeverity != domain.SeverityLow {
-		t.Errorf("stored HighestSeverity = %s, want %s", stored.RiskAssessment.HighestSeverity, domain.SeverityLow)
-	}
-}
-
 func TestRiskForApprovedWithNilRiskAssessment(t *testing.T) {
 	t.Parallel()
 
@@ -1029,11 +827,10 @@ func pageSizeTestModel(n int, withCardFilter bool) DashboardModel {
 	m := NewDashboardModel(deps.Dependencies{})
 	m.loading = false
 	m.allData = true
-	m.lifecycle = make(map[domain.PackageName]lifecycle.State)
 	for i := 0; i < n; i++ {
 		pkg := domain.PackageName(fmt.Sprintf("pkg-%02d", i))
 		m.packages = append(m.packages, pkg)
-		m.lifecycle[pkg] = lifecycle.ReviewPending
+		m.snaps[pkg] = snapInState(pkg, lifecycle.ReviewPending)
 	}
 	if !withCardFilter {
 		m.cardFilter = nil
@@ -1124,63 +921,5 @@ func TestDashboardQuitKeyRequestsQuit(t *testing.T) {
 	msg := cmd()
 	if _, ok := msg.(msgs.QuitRequestedMsg); !ok {
 		t.Fatalf("expected msgs.QuitRequestedMsg, got %T", msg)
-	}
-}
-
-func TestDashboardReviewDataMsgHeadCommitMismatchCausesMerged(t *testing.T) {
-	t.Parallel()
-
-	p := testPolicyEngine(t)
-	store := &mockBuildStore{
-		lastSuccess: map[domain.PackageName]*domain.Build{
-			"test-pkg": {
-				ID:             "ls-1",
-				Status:         domain.BuildSuccess,
-				Confirmed:      true,
-				Published:      true,
-				ReviewedCommit: "A",
-			},
-		},
-	}
-	engine := build.NewEngine(&mockBuilder{}, store, &mockArtStore{}, &mockGitProvider{}, nil)
-
-	m := DashboardModel{
-		lifecycle:    make(map[domain.PackageName]lifecycle.State),
-		reviewInputs: make(map[domain.PackageName]reviewInputs),
-		reviewsByPkg: make(map[domain.PackageName]*domain.Review),
-		updates:      make(map[domain.PackageName]int),
-		deps: deps.Dependencies{
-			Policy:      p,
-			BuildEngine: engine,
-		},
-	}
-
-	review := &domain.Review{
-		Status:         domain.ReviewApproved,
-		FindingsStatus: domain.FindingsRun,
-		UpstreamCommit: "a",
-	}
-
-	// HeadCommit mismatch ("B" vs stored "A") → Merged
-	msg := ReviewDataMsg{
-		Pkg:        "test-pkg",
-		Status:     review.Status,
-		Has:        true,
-		IsMerged:   true,
-		Review:     review,
-		HeadCommit: "B",
-	}
-	m, _ = m.Update(msg)
-
-	if st := m.lifecycle["test-pkg"]; st != lifecycle.Merged {
-		t.Errorf("HeadCommit mismatch → state = %q, want %q", st, lifecycle.Merged)
-	}
-
-	// HeadCommit match ("A" vs stored "A") → Published
-	msg.HeadCommit = "A"
-	m, _ = m.Update(msg)
-
-	if st := m.lifecycle["test-pkg"]; st != lifecycle.Published {
-		t.Errorf("HeadCommit match → state = %q, want %q", st, lifecycle.Published)
 	}
 }

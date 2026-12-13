@@ -20,8 +20,8 @@ import (
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/errorlog"
 	"github.com/pramod/aur-curator/internal/git"
-	"github.com/pramod/aur-curator/internal/lifecycle"
 	"github.com/pramod/aur-curator/internal/overlay"
+	"github.com/pramod/aur-curator/internal/pkgstate"
 	"github.com/pramod/aur-curator/internal/sanitize"
 	"github.com/pramod/aur-curator/internal/theme"
 	"github.com/pramod/aur-curator/internal/trace"
@@ -29,27 +29,20 @@ import (
 	"github.com/pramod/aur-curator/internal/widgets"
 )
 
-// detailLoadedMsg carries the result of the initial data load performed
-// in Init. err is set only when the review or diff cannot be loaded; data
-// fields are then zero and must not be used. Every other check is
-// best-effort: a failure leaves its field at a "not known" value and adds
-// a row to warnings, which also carries the local-commits notice.
+// detailLoadedMsg carries this screen's own reads, beside the package's
+// snapshot, which the App loads (#404): the diff, the working tree
+// status and the repository metadata. They decide no state and no
+// action. err is set only when the diff cannot be loaded; the other
+// fields are then zero and must not be used. Status and metadata are
+// best-effort: a failure leaves the field at a "not known" value and adds
+// a row to warnings.
 type detailLoadedMsg struct {
-	review           *domain.Review
-	diff             git.GitDiff
-	commitsBehind    int
-	status           git.RepositoryStatus
-	metadata         git.RepositoryMetadata
-	build            *domain.Build
-	lastSuccessBuild *domain.Build
-	isMerged         bool
-	// mergeKnown is true when isMerged was read: the review has an
-	// upstream commit and IsMerged succeeded. The update note never
-	// reads isMerged otherwise (#507).
-	mergeKnown bool
-	headCommit string
-	warnings   []string
-	err        error
+	pkg      domain.PackageName
+	diff     git.GitDiff
+	status   git.RepositoryStatus
+	metadata git.RepositoryMetadata
+	warnings []string
+	err      error
 }
 
 // DetailTab identifies a tab within the Package Details screen.
@@ -110,27 +103,27 @@ func newDetailKeys() keyMap {
 			key.WithHelp("enter", "Open Review"),
 		),
 		fetchKey: key.NewBinding(
-			key.WithKeys("f"),
+			key.WithKeys("f", "F"),
 			key.WithHelp("f", "Fetch"),
 		),
 		mergeKey: key.NewBinding(
-			key.WithKeys("m"),
+			key.WithKeys("m", "M"),
 			key.WithHelp("m", "Merge"),
 		),
 		buildKey: key.NewBinding(
-			key.WithKeys("b"),
+			key.WithKeys("b", "B"),
 			key.WithHelp("b", "Build"),
 		),
 		confirmKey: key.NewBinding(
-			key.WithKeys("c"),
+			key.WithKeys("c", "C"),
 			key.WithHelp("c", "Confirm"),
 		),
 		publishKey: key.NewBinding(
-			key.WithKeys("p"),
+			key.WithKeys("p", "P"),
 			key.WithHelp("p", "Publish"),
 		),
 		viewKey: key.NewBinding(
-			key.WithKeys("v"),
+			key.WithKeys("v", "V"),
 			key.WithHelp("v", "View"),
 		),
 		scrollKey: key.NewBinding(
@@ -218,22 +211,26 @@ type PackageDetailModel struct {
 	// (tui-package-details.md § Action Bar Convention).
 	helpOpen bool
 
+	// loading is set on arrival until both the screen's own reads and
+	// the package's snapshot have arrived. A reload after a result keeps
+	// the screen as it is until the new data arrives.
 	loading         bool
+	extrasLoaded    bool // detailLoadedMsg arrived since the screen was entered
 	buildLogLoading bool // true only between a completed Build and buildLogLoadedMsg
 	err             error
 
 	opFailure *opFailure
 
-	review           *domain.Review
-	diff             git.GitDiff
-	commitsBehind    int
-	status           git.RepositoryStatus
-	metadata         git.RepositoryMetadata
-	build            *domain.Build
-	lastSuccessBuild *domain.Build
-	isMerged         bool
-	mergeKnown       bool
-	headCommit       string
+	// snap is the package's snapshot, from the App (#404): the review,
+	// the merge check, HEAD, the build records, the counts. The state,
+	// the header and the actions all come from it. hasSnap is false
+	// until the first one arrives.
+	snap    pkgstate.Snapshot
+	hasSnap bool
+
+	diff     git.GitDiff
+	status   git.RepositoryStatus
+	metadata git.RepositoryMetadata
 
 	buildLogContent string
 	buildLogNotice  string
@@ -273,9 +270,9 @@ type PackageDetailModel struct {
 	// (PackageSelectedMsg.ShowArtifacts, #525).
 	showArtifacts bool
 
-	// warnings are the rows rendered under the stats row — see
-	// detailLoadedMsg.
-	warnings []string
+	// extraWarnings are the rows from this screen's own reads — see
+	// detailLoadedMsg. warnings() adds the snapshot's.
+	extraWarnings []string
 }
 
 // NewPackageDetailModel constructs a new PackageDetailModel.
@@ -291,110 +288,66 @@ func NewPackageDetailModel(deps deps.Dependencies) PackageDetailModel {
 	}
 }
 
-// Init returns the initialization command for the detail screen.
+// Init loads the package: this screen's own reads, and its snapshot,
+// which it asks the App for (#404). Every reload goes through here.
 func (m PackageDetailModel) Init() tea.Cmd {
-	return m.loadDetailCmd()
+	return tea.Batch(m.loadDetailCmd(), m.wantSnapshotCmd())
 }
 
-// loadDetailCmd loads all data needed for Package Details.
+// wantSnapshotCmd asks the App for this package's snapshot.
+func (m PackageDetailModel) wantSnapshotCmd() tea.Cmd {
+	pkg := m.pkgName
+	if pkg == "" {
+		return nil
+	}
+	return func() tea.Msg { return msgs.SnapshotWantedMsg{Pkg: pkg} }
+}
+
+// loadDetailCmd loads this screen's own reads: the diff, status and
+// metadata. The rest comes in the snapshot.
 func (m PackageDetailModel) loadDetailCmd() tea.Cmd {
 	ctx := context.Background()
+	pkg := m.pkgName
+	g := m.deps.Git
 	return func() tea.Msg {
-		review, err := m.deps.Reviews.GetReview(ctx, m.pkgName)
-		if err != nil && !errors.Is(err, domain.ErrNotFound) {
-			return detailLoadedMsg{err: err}
+		if g == nil {
+			return detailLoadedMsg{pkg: pkg, err: errors.New("git not configured")}
 		}
-
-		diff, err := m.deps.Git.Diff(ctx, m.pkgName)
+		diff, err := g.Diff(ctx, pkg)
 		if err != nil {
-			return detailLoadedMsg{err: err}
+			return detailLoadedMsg{pkg: pkg, err: err}
 		}
 
-		// Everything below is best-effort. A failed check leaves its field
-		// at a "not known" value and adds a warning row: it never fails the
-		// whole screen, and a failure is never shown as a real value.
+		// Status and metadata are best-effort. A failed check leaves its
+		// field at a "not known" value and adds a warning row: it never
+		// fails the whole screen, and a failure is never shown as a real
+		// value.
 		var warnings []string
 		warn := func(check, what string, err error) {
-			trace.Log(ctx, "loadDetailCmd", "check", check, "pkg", m.pkgName, "error", err.Error())
+			trace.Log(ctx, "loadDetailCmd", "check", check, "pkg", pkg, "error", err.Error())
 			warnings = append(warnings, "Could not check "+what+": "+strings.ReplaceAll(err.Error(), "\n", " "))
 		}
 
-		commitsBehind, err := m.deps.Git.CommitsBehind(ctx, m.pkgName)
-		if err != nil {
-			commitsBehind = -1 // renders as "—"
-			warn("CommitsBehind", "commits behind", err)
-		}
-
 		var status git.RepositoryStatus
-		if s, err := m.deps.Git.Status(ctx, m.pkgName); err != nil {
+		if s, err := g.Status(ctx, pkg); err != nil {
 			warn("Status", "working tree status", err)
 		} else if s != nil {
 			status = *s
 		}
 
 		var metadata git.RepositoryMetadata
-		if md, err := m.deps.Git.Metadata(ctx, m.pkgName); err != nil {
+		if md, err := g.Metadata(ctx, pkg); err != nil {
 			warn("Metadata", "repository metadata", err)
 		} else if md != nil {
 			metadata = *md
 		}
 
-		var build *domain.Build
-		if m.deps.BuildEngine != nil {
-			bs := m.deps.BuildEngine.BuildStore()
-			if bs != nil {
-				b, err := bs.Get(m.pkgName)
-				if err == nil && b != nil {
-					build = b
-				}
-			}
-		}
-
-		var lastSuccessBuild *domain.Build
-		if m.deps.BuildEngine != nil {
-			bs := m.deps.BuildEngine.BuildStore()
-			if bs != nil {
-				ls, err := bs.GetLastSuccess(m.pkgName)
-				if err == nil && ls != nil {
-					lastSuccessBuild = ls
-				}
-			}
-		}
-
-		var isMerged, mergeKnown bool
-		if review != nil && review.UpstreamCommit != "" {
-			merged, err := m.deps.Git.IsMerged(ctx, m.pkgName, review.UpstreamCommit)
-			if err != nil {
-				warn("IsMerged", "merge state", err)
-			} else {
-				isMerged, mergeKnown = merged, true
-			}
-		}
-
-		headCommit, err := m.deps.Git.LocalHeadCommit(ctx, m.pkgName)
-		if err != nil {
-			headCommit = ""
-			warn("LocalHeadCommit", "local HEAD", err)
-		}
-
-		if n, err := m.deps.Git.LocalOnlyCommits(ctx, m.pkgName); err != nil {
-			warn("LocalOnlyCommits", "for local commits not on upstream", err)
-		} else if n > 0 {
-			warnings = append(warnings, fmt.Sprintf("%d local commit(s) not on upstream", n))
-		}
-
 		return detailLoadedMsg{
-			review:           review,
-			diff:             *diff,
-			commitsBehind:    commitsBehind,
-			status:           status,
-			metadata:         metadata,
-			build:            build,
-			lastSuccessBuild: lastSuccessBuild,
-			isMerged:         isMerged,
-			mergeKnown:       mergeKnown,
-			headCommit:       headCommit,
-			warnings:         warnings,
+			pkg:      pkg,
+			diff:     *diff,
+			status:   status,
+			metadata: metadata,
+			warnings: warnings,
 		}
 	}
 }
@@ -506,30 +459,36 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		m.syncLayout()
 		return m, nil
 	case detailLoadedMsg:
-		m.loading = false
+		if msg.pkg != m.pkgName {
+			return m, nil // a load for a package this screen no longer shows
+		}
 		m.err = msg.err
 		if msg.err != nil {
+			m.loading = false
 			m.showArtifacts = false
 			return m, nil
 		}
-		m.review = msg.review
+		m.extrasLoaded = true
 		m.diff = msg.diff
-		m.commitsBehind = msg.commitsBehind
 		m.status = msg.status
 		m.metadata = msg.metadata
-		m.build = msg.build
-		m.lastSuccessBuild = msg.lastSuccessBuild
-		m.isMerged = msg.isMerged
-		m.mergeKnown = msg.mergeKnown
-		m.headCommit = msg.headCommit
-		m.warnings = msg.warnings
-		m.refreshContent()
-		m.syncLayout()
-		if m.showArtifacts {
-			m.showArtifacts = false
-			return m.showArtifactsTab()
+		m.extraWarnings = msg.warnings
+		return m.loaded()
+	case msgs.SnapshotLoadedMsg:
+		// Only accepted snapshots reach a screen (#404).
+		if msg.Pkg != m.pkgName {
+			return m, nil
 		}
-		return m, nil
+		m.snap = msg.Snapshot
+		m.hasSnap = true
+		return m.loaded()
+	case msgs.DecisionSavedMsg:
+		// A decision on this package changes its state: reload its
+		// snapshot (#404).
+		if m.pkgName == "" || msg.Pkg != m.pkgName {
+			return m, nil
+		}
+		return m, m.wantSnapshotCmd()
 	case msgs.OperationCompletedMsg:
 		if m.pkgName == "" {
 			return m, nil
@@ -549,16 +508,21 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		m.syncLayout()
 		return m, m.Init()
 	case msgs.OperationCancelledMsg:
+		if m.pkgName == "" || msg.OpID != string(m.pkgName) {
+			return m, nil
+		}
 		// A cancelled build is not recorded (#304): the previous record
 		// stays, so stop waiting for a build that will never start.
-		if m.pkgName != "" && msg.OpID == string(m.pkgName) && !m.buildRequestedAt.IsZero() {
+		if !m.buildRequestedAt.IsZero() {
 			m.buildRequestedAt = time.Time{}
 			m.buildLogContent = ""
 			m.buildLogErr = nil
 			m.buildLogNotice = "Build cancelled"
 			m.refreshContent()
 		}
-		return m, nil
+		// A cancelled operation may have written part of its work:
+		// reload (#404).
+		return m, m.Init()
 	case msgs.OperationFailedMsg:
 		if m.pkgName == "" {
 			return m, nil
@@ -574,7 +538,9 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		// leave the tab waiting for it forever.
 		m.buildRequestedAt = time.Time{}
 		m.syncLayout()
-		return m, nil
+		// A failed operation may have written part of its work (a failed
+		// build's record): reload, keeping the banner (#404).
+		return m, m.Init()
 	case PackageSelectedMsg:
 		m.gate = m.gate.Reset()
 		m.confirmGate = m.confirmGate.Reset()
@@ -582,9 +548,11 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		m.pkgName = msg.Pkg
 		m.tab = TabSummary
 		m.loading = true
+		m.extrasLoaded = false
 		m.err = nil
 		m.opFailure = nil
-		m.review = nil
+		m.snap = pkgstate.Snapshot{}
+		m.hasSnap = false
 		m.changed = false
 		m.buildLogContent = ""
 		m.buildLogNotice = ""
@@ -599,7 +567,7 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		m.artifactBuildErr = nil
 		m.artifactInspections = nil
 		m.refreshContent()
-		return m, m.loadDetailCmd()
+		return m, m.Init()
 	case buildLogLoadedMsg:
 		if msg.pkg != m.pkgName {
 			return m, nil // a load for a package this screen no longer shows
@@ -653,7 +621,13 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		return m, func() tea.Msg { return msgs.BackMsg{Changed: changed} }
 	}
 
+	// Open Review needs a review (workflow.md § Dashboard / Package
+	// Details); the Review screen never creates one (#547).
+	av := m.availability()
 	if key.Matches(keyMsg, m.keys.enterKey) {
+		if !av.OpenReview.Enabled {
+			return m, nil
+		}
 		return m, func() tea.Msg {
 			return msgs.NavigateMsg{To: msgs.ScreenReview, Package: m.pkgName}
 		}
@@ -667,7 +641,7 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		}
 	}
 
-	if key.Matches(keyMsg, m.keys.mergeKey) && m.isMergeEnabled() {
+	if key.Matches(keyMsg, m.keys.mergeKey) && av.Merge.Enabled {
 		return m, func() tea.Msg {
 			ctx := trace.Start(context.Background(), "merge")
 			trace.Log(ctx, "key", "action", "fired", "op", "merge", "pkg", m.pkgName)
@@ -675,13 +649,13 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		}
 	}
 
-	if key.Matches(keyMsg, m.keys.confirmKey) && m.isConfirmEnabled() {
+	if key.Matches(keyMsg, m.keys.confirmKey) && av.Confirm.Enabled {
 		var cmd tea.Cmd
 		m.confirmGate, cmd = m.confirmGate.Start(m.pkgName, m.tab == TabArtifactHistory)
 		return m, cmd
 	}
 
-	if key.Matches(keyMsg, m.keys.publishKey) && m.isPublishEnabled() {
+	if key.Matches(keyMsg, m.keys.publishKey) && av.Publish.Enabled {
 		pkg := m.pkgName
 		return m, func() tea.Msg {
 			ctx := trace.Start(context.Background(), "publish")
@@ -690,7 +664,7 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		}
 	}
 
-	if key.Matches(keyMsg, m.keys.buildKey) && m.isBuildEnabled() {
+	if key.Matches(keyMsg, m.keys.buildKey) && av.Build.Enabled {
 		var cmd tea.Cmd
 		m.gate, cmd = m.gate.Start(m.pkgName)
 		return m, cmd
@@ -722,7 +696,7 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		return m, func() tea.Msg {
 			return msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true}
 		}
-	case "q":
+	case "q", "Q":
 		return m, func() tea.Msg { return msgs.QuitRequestedMsg{} }
 	}
 
@@ -782,6 +756,28 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 	return m, nil
 }
 
+// loaded finishes the arrival once both the screen's own reads and the
+// snapshot are in, and refreshes the content either way.
+func (m PackageDetailModel) loaded() (PackageDetailModel, tea.Cmd) {
+	m.refreshContent()
+	if m.loading && m.extrasLoaded && m.hasSnap {
+		m.loading = false
+		m.syncLayout()
+		if m.showArtifacts {
+			m.showArtifacts = false
+			return m.showArtifactsTab()
+		}
+	}
+	m.syncLayout()
+	return m, nil
+}
+
+// Snapshot returns the package's snapshot this screen shows: the zero
+// value until one has arrived.
+func (m PackageDetailModel) Snapshot() pkgstate.Snapshot {
+	return m.snap
+}
+
 // Package returns the package this screen is currently showing.
 func (m PackageDetailModel) Package() domain.PackageName {
 	return m.pkgName
@@ -824,17 +820,37 @@ func (m PackageDetailModel) fixedPartsAboveContent() []string {
 	return parts
 }
 
-// renderWarnings returns one row per warning from the last load (failed
-// best-effort checks and the local-commits notice). Rows are single-line
-// and truncated to the pane width, so the measured layout matches what is
+// warnings are the warning rows (tui-package-details.md § 5): the
+// snapshot's failed reads, in read order, then this screen's own failed
+// checks, then the local-commits notice. The versions are not shown on
+// this screen, so a failed version read is only logged.
+func (m PackageDetailModel) warnings() []string {
+	var out []string
+	if m.hasSnap {
+		for _, f := range m.snap.Failures() {
+			if text := failedReadText(f.Read); text != "" {
+				out = append(out, text+": "+strings.ReplaceAll(f.Err.Error(), "\n", " "))
+			}
+		}
+	}
+	out = append(out, m.extraWarnings...)
+	if m.hasSnap && m.snap.LocalCommitsErr == nil && m.snap.LocalCommits > 0 {
+		out = append(out, fmt.Sprintf("%d local commit(s) not on upstream", m.snap.LocalCommits))
+	}
+	return out
+}
+
+// renderWarnings returns one row per warning. Rows are single-line and
+// truncated to the pane width, so the measured layout matches what is
 // drawn.
 func (m PackageDetailModel) renderWarnings() []string {
-	if len(m.warnings) == 0 {
+	warnings := m.warnings()
+	if len(warnings) == 0 {
 		return nil
 	}
 	style := theme.SubtleStyle().Foreground(lipgloss.Color("220")).MaxWidth(max(m.width-8, 20))
-	rows := make([]string, len(m.warnings))
-	for i, w := range m.warnings {
+	rows := make([]string, len(warnings))
+	for i, w := range warnings {
 		rows[i] = style.Render("⚠ " + w)
 	}
 	return rows
@@ -894,36 +910,15 @@ func (m PackageDetailModel) renderNavMenu() string {
 	return widgets.RenderNavMenu(widgets.DefaultNavItems())
 }
 
-// lifecycleState derives the package's lifecycle state from the loaded
-// data. It is the single place Package Details derives it: the header and
-// Confirm/Publish availability (#340) all read it.
-func (m PackageDetailModel) lifecycleState() lifecycle.State {
-	var reviewStatus domain.ReviewStatus
-	if m.review != nil {
-		reviewStatus = m.review.Status
-	}
-	return lifecycle.DeriveState(lifecycle.Inputs{
-		ReviewStatus: reviewStatus,
-		HasReview:    m.review != nil,
-		IsMerged:     m.isMerged,
-		HeadCommit:   m.headCommit,
-		LastSuccess:  m.lastSuccessBuild,
-	})
-}
-
-// isConfirmEnabled: Confirm (T11) is available in Built only
-// (workflow.md § Dashboard / Package Details).
-func (m PackageDetailModel) isConfirmEnabled() bool {
-	return m.lifecycleState() == lifecycle.Built
-}
-
-// isPublishEnabled: Publish (T12) is available in Confirmed only.
-func (m PackageDetailModel) isPublishEnabled() bool {
-	return m.lifecycleState() == lifecycle.Confirmed
+// availability is the package's state and actions, from its snapshot
+// (#404): the header, the action bar and the keys all read it, so they
+// cannot disagree, with each other or with the Dashboard.
+func (m PackageDetailModel) availability() pkgstate.Availability {
+	return pkgstate.Actions(m.snap)
 }
 
 func (m PackageDetailModel) renderHeader() string {
-	lifecycleState := m.lifecycleState()
+	lifecycleState := stateText(m.availability())
 	return lipgloss.JoinHorizontal(
 		lipgloss.Top,
 		theme.SubtleStyle().Render("‹ Dashboard"),
@@ -931,18 +926,14 @@ func (m PackageDetailModel) renderHeader() string {
 		theme.HeaderStyle().Render(string(m.pkgName)),
 		"  ",
 		theme.SubtleStyle().Render("Lifecycle: "),
-		theme.HeaderStyle().Render(string(lifecycleState)),
+		theme.HeaderStyle().Render(lifecycleState),
 	)
 }
 
 func (m PackageDetailModel) renderStatsRow() string {
 	commitsBehind := "—"
-	if m.commitsBehind >= 0 {
-		if m.commitsBehind == 0 {
-			commitsBehind = "0"
-		} else {
-			commitsBehind = fmt.Sprintf("%d", m.commitsBehind)
-		}
+	if m.hasSnap && m.snap.CommitsBehindErr == nil {
+		commitsBehind = fmt.Sprintf("%d", m.snap.CommitsBehind)
 	}
 
 	var statusStr string
@@ -996,32 +987,40 @@ func (m PackageDetailModel) renderSummaryTab() string {
 
 	// Review Summary
 	b.WriteString("\n" + theme.HeaderStyle().Render("Review Summary") + "\n")
-	if m.review == nil {
+	review := m.snap.Review
+	switch {
+	case m.snap.ReviewErr != nil:
+		b.WriteString(theme.SubtleStyle().Render("Could not read the review") + "\n")
+	case review == nil:
 		b.WriteString(theme.SubtleStyle().Render("No review") + "\n")
-	} else {
+	default:
 		b.WriteString(theme.SubtleStyle().Render(m.renderFindingsSummary()) + "\n")
-		statusStr := strings.ToUpper(string(m.review.Status)[:1]) + string(m.review.Status)[1:]
+		statusStr := strings.ToUpper(string(review.Status)[:1]) + string(review.Status)[1:]
 		b.WriteString(theme.SubtleStyle().Render(fmt.Sprintf("Status: %s", statusStr)) + "\n")
 		decisionStr := "—"
-		if !m.review.DecisionTime.IsZero() {
-			decisionStr = m.review.DecisionTime.Format("2006-01-02 15:04:05")
+		if !review.DecisionTime.IsZero() {
+			decisionStr = review.DecisionTime.Format("2006-01-02 15:04:05")
 		}
 		b.WriteString(theme.SubtleStyle().Render(fmt.Sprintf("Decided on: %s", decisionStr)) + "\n")
 	}
 
 	// Latest Build
 	b.WriteString("\n" + theme.HeaderStyle().Render("Latest Build") + "\n")
-	if m.build == nil {
+	latest := m.snap.Latest
+	switch {
+	case m.snap.LatestErr != nil:
+		b.WriteString(theme.SubtleStyle().Render("Could not read the latest build") + "\n")
+	case latest == nil:
 		b.WriteString(theme.SubtleStyle().Render("No builds recorded") + "\n")
-	} else {
-		statusStr := string(m.build.Status)
+	default:
+		statusStr := string(latest.Status)
 		startTime := "—"
-		if !m.build.StartTime.IsZero() {
-			startTime = m.build.StartTime.Format("2006-01-02 15:04:05")
+		if !latest.StartTime.IsZero() {
+			startTime = latest.StartTime.Format("2006-01-02 15:04:05")
 		}
 		b.WriteString(theme.SubtleStyle().Render(fmt.Sprintf("Status: %s  Start: %s", statusStr, startTime)) + "\n")
-		if m.build.EndTime != nil && !m.build.EndTime.IsZero() {
-			duration := m.build.EndTime.Sub(m.build.StartTime)
+		if latest.EndTime != nil && !latest.EndTime.IsZero() {
+			duration := latest.EndTime.Sub(latest.StartTime)
 			b.WriteString(theme.SubtleStyle().Render(fmt.Sprintf("Duration: %s", duration.Round(time.Second))) + "\n")
 		}
 		b.WriteString("\n")
@@ -1031,15 +1030,7 @@ func (m PackageDetailModel) renderSummaryTab() string {
 }
 
 func (m PackageDetailModel) renderFindingsSummary() string {
-	return findingsSummary(m.deps.Policy, m.review)
-}
-
-func (m PackageDetailModel) isMergeEnabled() bool {
-	return isMergeAvailable(m.lifecycleState())
-}
-
-func (m PackageDetailModel) isBuildEnabled() bool {
-	return isBuildAvailable(m.lifecycleState())
+	return findingsSummary(m.deps.Policy, m.snap.Review)
 }
 
 func (m PackageDetailModel) loadArtifactHistoryCmd() tea.Cmd {
@@ -1263,9 +1254,13 @@ func (m PackageDetailModel) artifactsHeader() string {
 	return renderBuildHeader(buildIdentity(b, false), m.updateNote(b))
 }
 
-// updateNote is updateNote for build b with this screen's commits.
+// updateNote is updateNote for build b with the snapshot's commits. A
+// failed read gives "" (HEAD) or an unknown merge state, so the note
+// never guesses (#507).
 func (m PackageDetailModel) updateNote(b *domain.Build) string {
-	return updateNote(b.ReviewedCommit, m.headCommit, m.review, m.mergeKnown, m.isMerged)
+	s := m.snap
+	mergeKnown := s.Review != nil && s.Review.UpstreamCommit != "" && s.MergeErr == nil
+	return updateNote(b.ReviewedCommit, s.Head, s.Review, mergeKnown, s.IsMerged)
 }
 
 // refreshContent sets the content pane from the current tab's data.
@@ -1390,19 +1385,17 @@ func (m PackageDetailModel) actions() []widgets.Action {
 		gitReason = reasonNoGit
 	}
 
-	mergeWhy := ""
-	if !m.isMergeEnabled() {
-		mergeWhy = mergeReason(m.lifecycleState())
-	}
+	av := m.availability()
+	lc := newLifecycleActions(av)
 
 	return []widgets.Action{
-		{Key: "ENTER", Label: "Open Review", Enabled: m.review != nil, Reason: reasonNoReview},
+		availabilityAction("ENTER", "Open Review", av.OpenReview),
 		{Key: "^PgDn/^PgUp", Label: "Tabs", Enabled: true},
-		{Key: "F", Label: "Fetch", Enabled: m.deps.Git != nil, Reason: gitReason},
-		{Key: "M", Label: "Merge", Enabled: m.isMergeEnabled(), Reason: mergeWhy},
-		{Key: "B", Label: "Build", Enabled: m.isBuildEnabled(), Reason: prereqMergedOrLater},
-		{Key: "C", Label: "Confirm", Enabled: m.isConfirmEnabled(), Reason: prereqBuilt},
-		{Key: "P", Label: "Publish", Enabled: m.isPublishEnabled(), Reason: prereqConfirmed},
+		{Key: "f", Label: "Fetch", Enabled: m.deps.Git != nil, Reason: gitReason},
+		lc.Merge,
+		lc.Build,
+		lc.Confirm,
+		lc.Publish,
 		{Key: "v", Label: "View", Enabled: m.contentPane.Content() != "", Reason: reasonNothingToView},
 		{Key: "Esc", Label: "Back", Enabled: true},
 	}

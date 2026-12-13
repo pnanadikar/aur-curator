@@ -26,27 +26,26 @@ func TestMergeAvailabilityByState406(t *testing.T) {
 		{lifecycle.Published, false, reasonNothingToMerge},
 	}
 	for _, tt := range tests {
-		if got := isMergeAvailable(tt.lc); got != tt.wantEnable {
-			t.Errorf("isMergeAvailable(%s) = %v, want %v", tt.lc, got, tt.wantEnable)
+		a := actionByKey(t, dashboardWith(tt.lc).actions(), "m")
+		if a.Enabled != tt.wantEnable {
+			t.Errorf("%s: Merge enabled = %v, want %v", tt.lc, a.Enabled, tt.wantEnable)
 		}
-		if !tt.wantEnable {
-			if got := mergeReason(tt.lc); got != tt.wantReason {
-				t.Errorf("mergeReason(%s) = %q, want %q", tt.lc, got, tt.wantReason)
-			}
+		if !tt.wantEnable && a.Reason != tt.wantReason {
+			t.Errorf("%s: Merge reason = %q, want %q", tt.lc, a.Reason, tt.wantReason)
 		}
 	}
 }
 
 func TestDashboardMergeIgnoresCommitsBehind406(t *testing.T) {
 	for _, behind := range []int{0, 3} {
-		m := dashboardWith(lifecycle.Approved)
-		m.updates["yay"] = behind
-		if !m.isMergeEnabled("yay") {
+		approved := snapInState("yay", lifecycle.Approved)
+		approved.CommitsBehind = behind
+		if !dashboard404(t, approved).rowAvailability("yay").Merge.Enabled {
 			t.Errorf("Approved, %d behind: Merge disabled, want enabled", behind)
 		}
-		m = dashboardWith(lifecycle.Merged)
-		m.updates["yay"] = behind
-		if m.isMergeEnabled("yay") {
+		merged := snapInState("yay", lifecycle.Merged)
+		merged.CommitsBehind = behind
+		if dashboard404(t, merged).rowAvailability("yay").Merge.Enabled {
 			t.Errorf("Merged, %d behind: Merge enabled, want disabled", behind)
 		}
 	}
@@ -69,10 +68,10 @@ func TestDetailMergeFollowsReviewedCommit406(t *testing.T) {
 	}
 	for _, tt := range tests {
 		m := detailAt(nil, "A")
-		m.review = &domain.Review{Status: tt.status}
-		m.isMerged = tt.isMerged
-		m.commitsBehind = tt.behind
-		a := actionByKey(t, m.actions(), "M")
+		m.snap.Review = &domain.Review{Status: tt.status}
+		m.snap.IsMerged = tt.isMerged
+		m.snap.CommitsBehind = tt.behind
+		a := actionByKey(t, m.actions(), "m")
 		if a.Enabled != tt.wantEnable || (!tt.wantEnable && a.Reason != tt.wantReason) {
 			t.Errorf("%s: Merge %+v, want enabled=%v reason %q", tt.name, a, tt.wantEnable, tt.wantReason)
 		}
@@ -98,12 +97,13 @@ func TestBuildAvailabilitySameOnBothScreens406(t *testing.T) {
 	}
 	for _, tt := range tests {
 		m := detailAt(tt.ls, "A")
-		m.review = &domain.Review{Status: tt.status}
-		m.isMerged = tt.isMerged
-		lc := m.lifecycleState()
-		if got := m.isBuildEnabled(); got != tt.want || got != isBuildAvailable(lc) {
-			t.Errorf("%s (%s): Package Details Build = %v, isBuildAvailable = %v, want %v",
-				tt.name, lc, got, isBuildAvailable(lc), tt.want)
+		m.snap.Review = &domain.Review{Status: tt.status}
+		m.snap.IsMerged = tt.isMerged
+		lc := m.availability().State
+		dash := dashboard404(t, m.snap).rowAvailability(m.snap.Pkg).Build.Enabled
+		if got := m.availability().Build.Enabled; got != tt.want || got != dash {
+			t.Errorf("%s (%s): Package Details Build = %v, Dashboard = %v, want %v",
+				tt.name, lc, got, dash, tt.want)
 		}
 	}
 }

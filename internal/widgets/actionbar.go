@@ -12,7 +12,7 @@ import (
 // § Action Bar Convention). Screens build the list and decide
 // availability; this package only renders it.
 type Action struct {
-	Key     string // as shown, e.g. "B", "ENTER", "^PgDn/^PgUp"
+	Key     string // as shown, e.g. "b", "ENTER", "^PgDn/^PgUp"; letters lowercase (#536)
 	Label   string // short label, e.g. "Build"
 	Enabled bool
 	Reason  string // why it is unavailable; shown only in the full help

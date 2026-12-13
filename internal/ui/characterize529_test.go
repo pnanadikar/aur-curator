@@ -25,6 +25,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/pkgstate"
 	"github.com/pramod/aur-curator/internal/ui/msgs"
 	"github.com/pramod/aur-curator/internal/ui/screens"
 )
@@ -46,6 +47,18 @@ type step struct {
 	msg   tea.Msg
 	msgFn func(App) tea.Msg
 	setup func(App) App
+}
+
+// snapshot529 delivers pkg's snapshot, with a Pending review not yet
+// analyzed and every read successful, at the package's current generation, so it is
+// accepted as a real load's result would be (#404).
+func snapshot529(pkg domain.PackageName) step {
+	return step{label: "snapshot " + string(pkg), msgFn: func(a App) tea.Msg {
+		return msgs.SnapshotLoadedMsg{Pkg: pkg, Gen: a.gens.Current(pkg), Snapshot: pkgstate.Snapshot{
+			Pkg:    pkg,
+			Review: &domain.Review{Status: domain.ReviewPending, FindingsStatus: domain.FindingsNotRun},
+		}}
+	}}
 }
 
 // keyMsg builds the tea.KeyMsg that pressing s sends: a named key
@@ -108,13 +121,13 @@ func characterizeScript() []step {
 		{label: "back changed", msg: msgs.BackMsg{Changed: true}},
 		{label: "back", msg: msgs.BackMsg{}},
 		nav(msgs.ScreenPackageDetail, "pkg-a", false),
-		{label: "review decision back", msg: msgs.ReviewDecisionBackMsg{Changed: true, Review: &domain.Review{PackageName: "pkg-a", Status: domain.ReviewApproved}, TraceCtx: bg}},
+		{label: "review decision back", msg: msgs.ReviewDecisionBackMsg{Changed: true}},
 		nav(msgs.ScreenReview, "pkg-a", false),
 		key("j"),
 		nav(msgs.ScreenDashboard, "", true),
 		// Dashboard rows, so a result can come back with a command.
 		{label: "packages loaded on the Dashboard", msg: screens.PackagesLoadedMsg{Packages: []domain.PackageName{"pkg-a", "pkg-b"}, TraceCtx: bg}},
-		{label: "review data pkg-a", msg: screens.ReviewDataMsg{Pkg: "pkg-a", Has: true, Status: domain.ReviewPending, TraceCtx: bg}},
+		snapshot529("pkg-a"),
 		// Stage 5: every request kind idle, 1 ahead, 2 ahead, already queued.
 	}
 	for _, r := range []struct {
@@ -171,7 +184,7 @@ func characterizeScript() []step {
 		// Stage 6: startup data reaches the Dashboard from another screen.
 		nav(msgs.ScreenSettings, "", true),
 		{label: "packages loaded", msg: screens.PackagesLoadedMsg{}},
-		{label: "review data", msg: screens.ReviewDataMsg{}},
+		{label: "snapshot loaded", msg: msgs.SnapshotLoadedMsg{}},
 		{label: "aur update", msg: msgs.AURUpdateMsg{}},
 		// Stage 1: ctrl+t with nothing to cancel drops pending ones and goes on.
 		{label: "setup: active without cancel, one pending", setup: noCancelQueue},
@@ -179,8 +192,8 @@ func characterizeScript() []step {
 		// Stage 1 and 2: quitting, over a Dashboard with rows.
 		nav(msgs.ScreenDashboard, "", true),
 		{label: "packages loaded again", msg: screens.PackagesLoadedMsg{Packages: []domain.PackageName{"pkg-a", "pkg-b"}, TraceCtx: bg}},
-		{label: "review data pkg-a again", msg: screens.ReviewDataMsg{Pkg: "pkg-a", Has: true, Status: domain.ReviewPending, TraceCtx: bg}},
-		{label: "review data pkg-b", msg: screens.ReviewDataMsg{Pkg: "pkg-b", Has: true, Status: domain.ReviewPending, TraceCtx: bg}},
+		snapshot529("pkg-a"),
+		snapshot529("pkg-b"),
 		key("j"),
 		key("ctrl+q"),
 		key("k"),

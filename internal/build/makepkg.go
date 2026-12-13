@@ -170,6 +170,7 @@ func (b MakepkgBuilder) build(ctx context.Context, workspaceDir, logPath string,
 	hint := ""
 	if !opts.Network {
 		writeLog(logFile, "aur-curator: sources downloaded; building without network")
+		writeLog(logFile, "aur-curator: "+offlineBuildLine(opts.Package))
 		hint = noNetworkHint(opts.Package)
 	}
 	if err := b.makepkg(ctx, policy, logFile, keys, "makepkg failed", hint, "--holdver", "--noconfirm", "--nocolor"); err != nil {
@@ -247,6 +248,16 @@ func NetworkFromLog(log string) (whole, ok bool) {
 		return true, true
 	}
 	return false, false
+}
+
+// offlineBuildLine is written before a build without the network starts,
+// after the line saying so. It names the way out before the build runs,
+// so whoever watches a build that hangs in its tool's retries sees it,
+// whether the build then fails, hangs or is cancelled: a cancel returns
+// before noNetworkHint (#557). The action comes first, since the log pane
+// cuts long lines.
+func offlineBuildLine(pkg domain.PackageName) string {
+	return fmt.Sprintf("if the build needs the network: add %s to buildNetwork in the config (check why first: prepare(), build(), check(); cargo, go, npm)", pkg)
 }
 
 // noNetworkHint is said when a build without the network fails, on

@@ -171,10 +171,10 @@ This section is the single source of truth for package lifecycle
 transitions and for which domain actions are enabled in each state, across
 the Dashboard, Package Details, and Review screens. Dashboard and Package
 Details must share identical conditions — any divergence between them is a
-bug, to be fixed against this section, not per-screen discretion. Today
-each screen implements these conditions itself (`developer-guide.md`
-§ Lifecycle and Action Availability); one shared implementation of this
-section is proposed for v2 (#404).
+bug, to be fixed against this section, not per-screen discretion. The
+section has one implementation, `internal/pkgstate`, which all three
+screens call (#404, `developer-guide.md` § Package Snapshots and Action
+Availability).
 
 What each state *means*, and how it is derived, is defined in `domain.md`
 § Package → Lifecycle. In short: before the reviewed upstream commit is
@@ -231,13 +231,15 @@ Notes:
 11. The previous last success is untouched until the rebuild succeeds, so a running or failed rebuild never demotes the package; its published artifact stays in the package repository until a new one is published. A successful rebuild always needs a fresh Confirm. See § Rebuild Confirmation.
 12. A cancelled build is not recorded (#304); every other cancelled operation leaves no state change.
 13. CLI only. aur-curator does not uninstall the package; it reports whether it is installed. The shared package repository is deliberately untouched (§ Remove Mechanics).
-14. Publish records every change it makes to the repository directory and undoes them all if any copy or `repo-add` fails (#379), so a failed publish never leaves a file that differs from the database entry naming it. Per artifact: a file already there with the same content is left alone, except that its mode is set to `0644`; a different file with the same name (a rebuild of the same commit) is renamed to `<file>.aur-curator-backup` first, and put back on failure or deleted on success; a new file is removed again on failure. New content goes in through a temporary file (`.aur-curator-publish-*`) renamed into place, so a file is never half-written. If restoring fails, the error says so and `check` reports the mismatch. A backup that already exists was left by a publish that was killed before it finished; Publish deletes it (error log entry) and goes ahead, since it is about to replace the file and the database entry anyway. If that publish fails too, the restored file may not be the one the database names: `check` reports it, and publishing again fixes it. A stray `.aur-curator-publish-*` temporary file left by a kill is never named by the database and can simply be deleted. Every package file Publish puts in the repository is mode `0644`, readable like the database files `repo-add` writes; publishing again repairs a file published `0600` by an earlier version (#480).
+14. Before it changes anything, Publish checks every package file in the build's directory against its artifact record: the file's SHA-256 must be the one the build recorded when it copied the file there. A file that differs, or a record with no checksum, refuses the publish with "`<file>` is not the file that was built …; remedy: rebuild, Confirm, Publish", and the repository is untouched (#561). Anything that can rewrite a package file can also rewrite its record, so this catches damage and mistakes, not an attacker on the machine. Publish records every change it makes to the repository directory and undoes them all if any copy or `repo-add` fails (#379), so a failed publish never leaves a file that differs from the database entry naming it. Per artifact: a file already there with the same content is left alone, except that its mode is set to `0644`; a different file with the same name (a rebuild of the same commit) is renamed to `<file>.aur-curator-backup` first, and put back on failure or deleted on success; a new file is removed again on failure. New content goes in through a temporary file (`.aur-curator-publish-*`) that is synced to disk and then renamed into place, so a file is never half-written, not even after a power loss. Once every file is in place, Publish syncs the repository directory, which makes the renames durable, and only then runs `repo-add`; a failure there undoes the changes like a failed copy. `repo-add` syncs nothing it writes, so after it succeeds Publish syncs the whole filesystem the repository is on (`syncfs`), and reports success only then. If that last sync fails, the database already names the new files: nothing is undone, Publish fails, the build is not marked Published, and `check` reports the package as in the database but not marked Published; publishing again fixes it (#552). Undoing changes and deleting backups do not sync: a power loss right after them can bring back a backup or a rolled-back file, which the next publish and `check` already handle. If restoring fails, the error says so and `check` reports the mismatch. A backup that already exists was left by a publish that was killed before it finished; Publish deletes it (error log entry) and goes ahead, since it is about to replace the file and the database entry anyway. If that publish fails too, the restored file may not be the one the database names: `check` reports it, and publishing again fixes it. A stray `.aur-curator-publish-*` temporary file left by a kill is never named by the database and can simply be deleted. Every package file Publish puts in the repository is mode `0644`, readable like the database files `repo-add` writes; publishing again repairs a file published `0600` by an earlier version (#480).
 15. Analyze, Approve and Reject act only on the review the Review screen shows: each passes that review's ID, and if the stored review has a different one — a Fetch replaced it after the screen loaded it — the action is refused, records nothing, and is logged (activity log and error log, like note 9's refusals). The guard is enforced in the Review Engine (`RunAnalyzers`, `RecordDecision`), not only in the UI. The Review screen stays open, reloads the stored review, and shows the refusal as its error banner (#399).
+16. One writer per package (#545). Approve and Reject are saved by the App, never alongside another write to the same package: a decision made while an operation for that package is running (in practice a Fetch started elsewhere; an Analyze started on the Review screen blocks its keys) is held and saved as soon as that operation ends, whether it completed, failed or was cancelled, and before the queue starts anything else. A toast says so. When it runs, note 15's check applies, so a Fetch that replaced the review refuses the held decision. No operation starts while a decision is being saved. Quitting while a decision is being saved waits for it; quitting while one is held asks first, and says the decision is not saved yet.
 
 ### Dashboard / Package Details
 
 Derived from the matrix. These two screens share the same domain-action set
-and conditions.
+and conditions. Letter keys are shown lowercase and work in either case
+(#536).
 
 | Action | Key | Enabled when | Matrix rows |
 | --- | --- | --- | --- |
@@ -267,6 +269,29 @@ Package Details has no Refresh: it reloads on every arrival and after each opera
 With `Confirmed` a distinct state, Confirm and Publish follow from the state
 alone; no build flags are consulted for availability.
 
+**A failed read is never a fact (#404).** The state is derived from what
+is read about the package: the review, whether the reviewed commit is
+merged, local HEAD and the last success (`domain.md` § Package →
+Lifecycle). If a read that the state depends on fails, the screens show
+the state as *unknown*. Merge, Build, Confirm and Publish are then
+unavailable, with the failed read as the reason. Fetch, Refresh and
+navigation stay available. A read the state does not depend on (HEAD,
+with a Pending review) does not make it unknown. Each failure is written
+to the error log, and every failed read is also shown where the package
+is: a `⚠` in its Dashboard row and a warning row on Package Details, and
+the status bar names the package. A package whose clone cannot be read is
+listed like any other, never left out (#404).
+
+**When a package is reread.** Everything the screens show about a package
+is reread in one load, never piecemeal:
+- after every operation result for it (completed, failed or cancelled);
+- after every review decision;
+- by the Dashboard for every package at startup and on Refresh;
+- by Package Details and the Review screen on arrival.
+
+A load never overlaps a write to the same package: one that would is
+discarded and done again once the write ends.
+
 ### Review
 
 | Action | Enabled when |
@@ -280,6 +305,11 @@ alone; no build flags are consulted for availability.
 
 Reject uses `^X`, not a plain letter, so a decision is never taken by a
 stray keypress.
+
+The Review screen also holds Run Analyzers, Approve and Reject while its
+own Analyze runs (#551) or its decision is being saved (#545); those are
+the screen's conditions, not the package's (`tui-review.md` § Action
+Bar).
 
 ### Build Confirmation
 
@@ -377,7 +407,9 @@ through actions outside the app.
   rebuild of the same commit produces the same filename) before
   `repo-add`, but undoes the replacement if `repo-add` fails (T12, note 14),
   so this needs Publish to be killed between the two, a failed restore
-  (reported in Publish's error), or external damage.
+  (reported in Publish's error), or external damage. A package file
+  damaged in the build's directory is refused before it gets there:
+  Publish checks it against its artifact record first (note 14, #561).
 
 **Detection:** `check` reports all three (§ Check (Consistency), check 3),
 by matching each artifact's `checksum` against the database's
@@ -657,7 +689,7 @@ moved?", which aur-curator does not ask.
 - **`outdated`**: § Outdated, a read-only list of the stale packages.
 - **Dashboard**: the Available column and the AUR card
   (`tui-dashboard-wireframe.md` § Available). The check runs when the
-  Dashboard starts and on Refresh (`R`). A failed request is written to
+  Dashboard starts and on Refresh (`r`). A failed request is written to
   the error log. The Dashboard's State column also shows versions, read
   from git at the review's commits or at local `master` HEAD
   (`tui-dashboard-wireframe.md` § State). They are for display only and

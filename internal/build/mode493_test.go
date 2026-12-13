@@ -43,7 +43,7 @@ func TestBuildFilesArePrivate(t *testing.T) {
 		if err := os.WriteFile(src, []byte("pkg"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		dst, err := copyArtifactTo(src, t.TempDir())
+		dst, err := copyArtifactTo(src, t.TempDir(), (*os.File).Sync)
 		if err != nil {
 			t.Fatal(err)
 		}

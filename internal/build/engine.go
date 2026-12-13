@@ -3,15 +3,17 @@ package build
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/pramod/aur-curator/internal/checksum"
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/durable"
 	"github.com/pramod/aur-curator/internal/errorlog"
 	"github.com/pramod/aur-curator/internal/git"
 	"github.com/pramod/aur-curator/internal/store"
@@ -30,6 +32,13 @@ type Engine struct {
 	paths    *store.StorePaths
 	// network holds the packages whose builds keep the network (#522).
 	network map[domain.PackageName]bool
+
+	// syncFile and syncDir make a successful build's package files durable
+	// before any record names them (#558). (*os.File).Sync and
+	// durable.SyncDir except in tests, which replace them to see the order
+	// of the calls and to make one fail.
+	syncFile func(*os.File) error
+	syncDir  func(dir string) error
 }
 
 // EngineOption configures an Engine.
@@ -62,6 +71,8 @@ func NewEngine(
 		git:      gitProvider,
 		paths:    paths,
 		network:  map[domain.PackageName]bool{},
+		syncFile: (*os.File).Sync,
+		syncDir:  durable.SyncDir,
 	}
 	for _, o := range opts {
 		o(e)
@@ -204,13 +215,27 @@ func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (*dom
 		return e.recordFailure(ctx, pkgName, build, logPath, "", oldFailureID, fmt.Errorf("create artifact persist dir %s: %w", artifactPersistDir, err))
 	}
 
-	var artifactIDs []domain.ArtifactID
+	// Every package file is copied and synced, then its directory and
+	// builds/ (whose entry for this build was made when it started), before
+	// any record names them: the workspace, with makepkg's own copy, is
+	// deleted once the records are saved (#558).
+	persistedPaths := make([]string, 0, len(result.ArtifactPaths))
 	for _, artifactPath := range result.ArtifactPaths {
-		persistedPath, err := copyArtifactTo(artifactPath, artifactPersistDir)
+		persistedPath, err := copyArtifactTo(artifactPath, artifactPersistDir, e.syncFile)
 		if err != nil {
-			e.purgePartialArtifacts(ctx, pkgName, build.ID, artifactIDs)
 			return e.recordFailure(ctx, pkgName, build, logPath, "", oldFailureID, fmt.Errorf("copy artifact %s: %w", artifactPath, err))
 		}
+		persistedPaths = append(persistedPaths, persistedPath)
+	}
+	for _, dir := range []string{artifactPersistDir, e.paths.BuildsDir()} {
+		if err := e.syncDir(dir); err != nil {
+			return e.recordFailure(ctx, pkgName, build, logPath, "", oldFailureID, fmt.Errorf("sync %s: %w", dir, err))
+		}
+	}
+	trace.Log(ctx, "build", "artifacts", "synced", "pkg", string(pkgName), "buildID", string(build.ID), "count", len(persistedPaths))
+
+	var artifactIDs []domain.ArtifactID
+	for _, persistedPath := range persistedPaths {
 		artifact, err := extractArtifact(persistedPath)
 		if err != nil {
 			e.purgePartialArtifacts(ctx, pkgName, build.ID, artifactIDs)
@@ -256,8 +281,10 @@ func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (*dom
 }
 
 // copyArtifactTo copies an artifact file from the disposable workspace
-// into the persistent builds directory and returns the new path.
-func copyArtifactTo(src, dstDir string) (string, error) {
+// into the persistent builds directory, syncs it with syncFile (#558) and
+// returns the new path. It streams the file rather than holding the
+// package in memory. The copy is created 0600 (#493).
+func copyArtifactTo(src, dstDir string, syncFile func(*os.File) error) (string, error) {
 	srcInfo, err := os.Stat(src)
 	if err != nil {
 		return "", fmt.Errorf("stat source: %w", err)
@@ -266,16 +293,26 @@ func copyArtifactTo(src, dstDir string) (string, error) {
 		return "", fmt.Errorf("source is a directory: %s", src)
 	}
 
-	data, err := os.ReadFile(src)
+	in, err := os.Open(src)
 	if err != nil {
 		return "", fmt.Errorf("read source %s: %w", src, err)
 	}
+	defer func() { _ = in.Close() }()
 
 	dst := filepath.Join(dstDir, srcInfo.Name())
-	if err := os.WriteFile(dst, data, 0o600); err != nil {
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
 		return "", fmt.Errorf("write to %s: %w", dst, err)
 	}
-
+	if _, err := io.Copy(out, in); err != nil {
+		return "", errors.Join(fmt.Errorf("write to %s: %w", dst, err), out.Close())
+	}
+	if err := syncFile(out); err != nil {
+		return "", errors.Join(fmt.Errorf("sync %s: %w", dst, err), out.Close())
+	}
+	if err := out.Close(); err != nil {
+		return "", fmt.Errorf("close %s: %w", dst, err)
+	}
 	return dst, nil
 }
 
@@ -337,7 +374,10 @@ func extractArtifact(path string) (*domain.Artifact, error) {
 		return nil, fmt.Errorf("parse filename %q: %w", filename, err)
 	}
 
-	checksum, err := sha256Hash(path)
+	// A read failure fails the build: an artifact is never recorded
+	// without a checksum, since check and Publish match files against it
+	// (#378, #561).
+	sum, err := checksum.File(path)
 	if err != nil {
 		return nil, fmt.Errorf("checksum: %w", err)
 	}
@@ -348,22 +388,9 @@ func extractArtifact(path string) (*domain.Artifact, error) {
 		Filename:     filename,
 		Version:      version,
 		Architecture: arch,
-		Checksum:     checksum,
+		Checksum:     sum,
 		Size:         info.Size(),
 	}, nil
-}
-
-// sha256Hash computes the lowercase hex SHA-256 digest of the file at path.
-// A read failure is returned as an error, never as an empty digest: an
-// artifact's checksum is what check matches against the package repository
-// (#378), so an artifact must never be recorded without one.
-func sha256Hash(path string) (string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "", fmt.Errorf("read %s: %w", path, err)
-	}
-	h := sha256.Sum256(data)
-	return fmt.Sprintf("%x", h), nil
 }
 
 // generateUUID returns a v4 UUID string.

@@ -22,7 +22,7 @@
 3. [Screens](#screens)
 4. [Messages](#messages)
 5. [Operations Queue](#operations-queue)
-6. [Lifecycle and Action Availability](#lifecycle-and-action-availability)
+6. [Package Snapshots and Action Availability](#package-snapshots-and-action-availability)
 7. [Persistence](#persistence)
 8. [Implementation Conventions & Gotchas](#implementation-conventions--gotchas)
 9. [Known Gaps](#known-gaps)
@@ -54,7 +54,7 @@ config.Load(path)                        WorkspaceConfig (plain function, no pro
   → git.NewGiteaForge(baseURL, org, token)
   → git.New(catalog, ExecRunner{}, forge, root)
   → command:
-       TUI       lock → NewDependencies → recover interrupted builds → ui.NewApp → tea.Program
+       TUI       lock → NewDependencies → recover interrupted builds → create missing reviews (#547) → ui.NewApp → tea.Program
        import    lock → provider.Import → NewDependencies → EnsureReview [→ RunAnalyzers]
        remove    lock → NewDependencies → confirm → forge + stores + files
        check     lock → NewDependencies → consistency checks (4: sandbox self-test)
@@ -125,23 +125,36 @@ and otherwise the message goes on with the `App` the handler returned
    gets every key. `Ctrl+C` / `Ctrl+Q` quit (through the same guard as
    below). `Ctrl+T` cancels the active operation and stops there; if none
    is running it drops the pending ones and, like every other key, goes
-   on to the active screen (step 6).
+   on to the active screen (step 7).
 2. **Navigation** (`handleNavigation`): `NavigateMsg`, `BackMsg`,
    `ReviewDecisionBackMsg`, `QuitRequestedMsg`.
 3. **Toast and error** (`handleToasts`): `ToastMsg`, `ToolDoneMsg`, the
    startup notice, toast expiry, `ErrorMsg`.
-4. **Operation results** (`handleOperationResult`;
+4. **Snapshot loads** (`handleSnapshots`): `SnapshotWantedMsg` and
+   `SnapshotLoadedMsg` (§ Who Loads, and When; § Where the Check
+   Happens).
+5. **Operation results** (`handleOperationResult`;
    `OperationCompleted/Failed/CancelledMsg`): finish
    the active operation, update its lane, start the next one, show a toast.
-   Not returned early: the message also continues to step 6.
-5. **Operation requests** (`handleRequest`; `*RequestedMsg`): enqueue
+   `DecisionSavedMsg` frees the decision slot (§ Review Decisions); a
+   `DecisionRefusedMsg` is not a result and leaves it alone (#554).
+   Not returned early: the message also continues to step 7.
+6. **Operation requests** (`handleRequest`; `*RequestedMsg`): enqueue
    and start if idle (see § Operations Queue), through one helper,
-   `enqueueRequest`, for every kind.
-6. **Delivery to screens** (`forward`):
+   `enqueueRequest`, for every kind. `DecisionRequestedMsg` goes to
+   `requestDecision` instead (§ Review Decisions).
+7. **Delivery to screens** (`forward`):
    - operation results go to **every** screen except Help, which has no
      derived state, so each can refresh whichever screen is active;
-   - `PackagesLoadedMsg`, `ReviewDataMsg` and `AURUpdateMsg` always go to
-     the Dashboard, even when another screen is active (#286);
+   - `PackagesLoadedMsg` and `AURUpdateMsg` always go to the Dashboard,
+     even when another screen is active (#286); an accepted
+     `SnapshotLoadedMsg` goes to the Dashboard, Package Details and the
+     Review screen from stage 4 (#404);
+   - `DecisionSavedMsg` always goes to the Review screen, which made the
+     decision (#545), and to the Dashboard and Package Details, which
+     reload the package after a decision on it (#404);
+   - `DecisionRefusedMsg` goes to the Review screen only: nothing was
+     written, so there is nothing to reload (#554);
    - everything else goes to the active screen only.
 
 ### Navigation
@@ -154,8 +167,8 @@ and otherwise the message goes on with the `App` the handler returned
   changed something: Package Details reloads, and the Dashboard reloads that
   package's row.
 - `ReviewDecisionBackMsg` is the Review screen's Back after Approve/Reject.
-  It carries the saved Review, so the Dashboard updates the row from memory
-  instead of re-reading it.
+  It is handled as a `BackMsg`; the Dashboard reloads the package's
+  snapshot, as after any decision (#404).
 - **Quit** always goes through `requestQuit`: it quits at once if no
   operation is running, otherwise it asks first (#179). Screens emit
   `QuitRequestedMsg` and never return `tea.Quit` themselves (#300).
@@ -211,15 +224,18 @@ message semantics get distinct types).
 | Operation requests | `FetchRequestedMsg`, `AnalyzeRequestedMsg`, `MergeRequestedMsg`, `BuildRequestedMsg`, `ConfirmRequestedMsg`, `PublishRequestedMsg` — each `{Pkg, TraceCtx}` | `internal/ui/msgs` |
 | Operation results | `OperationCompletedMsg` (`Result`, optional `Review` / `Build`), `OperationFailedMsg` (`Kind`, `Err`), `OperationCancelledMsg` | `internal/ui/msgs` |
 | App-level | `ToastMsg`, `AURUpdateMsg`; `ErrorMsg`, `clearToastMsg`, `startupNoticeMsg` | `msgs`; the last three in `internal/ui` |
-| Screen data | `PackagesLoadedMsg`, `ReviewDataMsg` (routed by App to the Dashboard); `detailLoadedMsg`, `buildLogLoadedMsg`, `artifactLoadedMsg`, `PackageSelectedMsg`, … | `internal/ui/screens`, beside the screen that uses them |
+| Decisions | `DecisionRequestedMsg` (`Pkg`, `ReviewID`, `Status`, …), `DecisionSavedMsg` (`Pkg`, `Review`, `Err`, `Event`), `DecisionRefusedMsg` (`Pkg`, `Err`) (#545, #554, § Review Decisions) | `internal/ui/msgs` |
+| Snapshots | `SnapshotWantedMsg` (`Pkg`, `TraceCtx`), `SnapshotLoadedMsg` (`Pkg`, `Gen`, `Snapshot`) (#404, § Package Snapshots and Action Availability) | `internal/ui/msgs` |
+| Screen data | `PackagesLoadedMsg` (routed by App to the Dashboard); `detailLoadedMsg`, `reviewLoadedMsg`, `buildLogLoadedMsg`, `artifactLoadedMsg`, `PackageSelectedMsg`, … | `internal/ui/screens`, beside the screen that uses them |
 
 Every request and result carries a `TraceCtx`, so one operation's trace
 lines share an ID from key press to completion.
 
-**Approve and Reject are not operations.** The Review screen calls
-`Reviews.RecordDecision` itself and returns with `ReviewDecisionBackMsg`;
-nothing is queued. With `autoMerge` on, Merge follows a successful Approve
-automatically.
+**Approve and Reject are not operations.** Nothing is queued: the Review
+screen sends `DecisionRequestedMsg`, and the App saves it (§ Review
+Decisions). When the result arrives, the screen goes back with
+`ReviewDecisionBackMsg`. With `autoMerge` on, Merge follows a successful
+Approve automatically.
 
 **The Review screen shows what is stored (#399).** Analyze, Approve and
 Reject carry the ID of the review on screen, and the Review Engine refuses
@@ -272,6 +288,34 @@ is queued behind others, a toast shows how many are ahead.
    (#417). A cancel that no longer matches the active operation is ignored
    (#335).
 
+### Review Decisions
+
+Approve and Reject are not operations, but they write the review, so the
+App runs them too, under one rule: one writer per package (#545,
+`workflow.md` note 16). `internal/ui/decisions.go`:
+
+- The Review screen sends `msgs.DecisionRequestedMsg` (with the ID of the
+  review it shows, note 15) and handles `msgs.DecisionSavedMsg`, as it
+  handled its own save before.
+- `requestDecision` refuses a second decision while one is held or being
+  saved (`decisionSlot.busy`), with a `DecisionRefusedMsg`. The refusal
+  leaves the slot as it is: it never reaches `onDecisionSaved`, and the
+  Review screen handles it as it handles a failed save (#554). A
+  decision `RecordDecision` refuses because the review changed (#399)
+  is different: that save started, so it ends with `DecisionSavedMsg`.
+  `requestDecision` holds a decision whose package has the
+  active operation, and otherwise starts it.
+- `drainQueueCmd` checks two things first: a held decision whose package
+  is now free starts before any operation, and no operation starts while
+  a decision is being saved. Every place that finishes an operation
+  already calls it, so nothing else changes.
+- `onDecisionSaved` frees the slot and drains the queue, or quits if a
+  quit was waiting for the save.
+
+The places where a writer starts and ends are exactly four:
+`drainQueueCmd`, the three operation result handlers, `startDecision` and
+`onDecisionSaved`.
+
 ### Panel
 
 The Operations Panel shows four fixed lanes (Fetch, Analyze, Build,
@@ -282,32 +326,235 @@ stored. The Status Bar shows the active operation and the pending count.
 
 ---
 
-## Lifecycle and Action Availability
+## Package Snapshots and Action Availability
 
-`lifecycle.DeriveState` (`internal/lifecycle`) computes a package's state;
-it is a pure function and the state is never stored. Inputs: review status
-(or no review), whether the reviewed commit is merged
-(`Git.IsMerged`), local HEAD, and the last successful build.
+Which actions a package offers is decided in one place, and every
+screen asks that place (#404). The answer comes from three pieces,
+each feeding the next:
 
 ```text
-NotReviewed · ReviewPending · Approved · Merged · Built · Confirmed · Published · Rejected
+pkgstate.Load (I/O, in a tea.Cmd)  →  Snapshot  →  lifecycle.DeriveState (pure)  →  state
+                                            └────→  pkgstate.Actions (pure)  →  each action: enabled, or disabled with a reason
 ```
 
-The last successful build only counts when its `ReviewedCommit` equals
-local HEAD. After a new merge, an older build no longer makes the package
-Built/Confirmed/Published, and an unknown HEAD counts as "no build".
+A screen shows a package and enables its keys from the same snapshot,
+so the two can't disagree. `workflow.md` § State Transitions and Action
+Availability is the rule; `internal/pkgstate` is its only
+implementation.
 
-Which actions are available in which state is defined in **`workflow.md`
-§ Action Availability**, the single source of truth for the rule. Today
-each screen implements its own predicates against that table
-(`isMergeEnabled`, `isDashboardBuildEnabled`, `isConfirmEnabled`, … in
-`dashboard.go` and `detail.go`); a mismatch between them is a bug. Moving
-to one shared derivation that every screen calls is proposed for v2
-(#404).
+### The Snapshot
 
-Invalid actions stay visible and dimmed: with a short reason on Package
-Details (`(requires …)`), without it on the Dashboard
-(`tui-package-details.md` § Action Bar).
+`pkgstate.Load(ctx, sources, pkg)` reads everything the screens need
+about one package into a `pkgstate.Snapshot`, each read with its error
+beside its value. `sources` is the narrow set of `internal/deps`
+interfaces it uses. It only reads: it never creates or changes anything
+(#547).
+
+| Read | From | Used for |
+| --- | --- | --- |
+| Review | `ReviewStore` (not found: no review, not an error) | the state; Open Review; the Review screen |
+| Merge check | `Git.IsMerged(review.UpstreamCommit)` | the state (Approved or merged) |
+| master HEAD | `Git.LocalHeadCommit` | the state (which build counts) |
+| Last success | `BuildStore.GetLastSuccess` (not found: none) | the state (Built, Confirmed, Published) |
+| Latest attempt | `BuildStore.Get` (not found: none) | build status, the Failed card |
+| State versions | `aurinfo.VersionAt`, at the review's commits or HEAD | the State column's versions (display only) |
+| Commits behind, local commits | `Git.CommitsBehind`, `Git.LocalOnlyCommits` | the Local column, warning rows |
+
+Each git read runs under its own `git.GitTimeout`. The screens' other
+reads stay with them: Package Details' diff, status and metadata (in
+`loadDetailCmd`), and the Review screen's diff of the review's stored
+range (#387) and, after a refused decision, the upstream version
+(#399). They decide no state and no action.
+
+### State and Unknown
+
+`Snapshot.State()` returns the lifecycle state from
+`lifecycle.DeriveState`, which is unchanged (`domain.md` § Package →
+Lifecycle), when every read the derivation uses succeeded. Which reads
+it uses depends on the review:
+
+| Review | Reads that decide the state |
+| --- | --- |
+| none, Pending or Rejected | the review |
+| Approved | the review, the merge check |
+| Approved and merged | the review, the merge check, master HEAD, the last success |
+
+**A failed read is never a fact.** If one of those reads failed, the
+state is *unknown*, with the failed read as its reason ("could not read
+the review", "could not check merge state", "could not read master
+HEAD", "could not read the last build"). Unknown is a display, not a
+lifecycle state, and nothing is stored. A read the state does not use
+(HEAD with a Pending review, say) does not make it unknown. Each failed
+read is written to `errors.log` once per load.
+
+### Availability
+
+`pkgstate.Actions(snapshot)` gives Merge, Build, Confirm, Publish and
+Open Review, each enabled or disabled with a reason code: `workflow.md`
+§ Dashboard / Package Details written as code. With the state unknown,
+the four lifecycle actions are disabled with the unknown reason. Open
+Review needs a readable review. `pkgstate.ReviewActions(review)` gives
+Analyze, Approve and Reject (`workflow.md` § Review). Both are pure and
+table-tested against `workflow.md`, every unknown case included.
+
+The reason codes become text in `screens/actiontext.go`, with the other
+action-bar wording. The Dashboard's Next column comes from the same
+mapping (`Availability.Next`, its text in `nextText`), so it never names
+an action that is not available; `TestNextIsAvailable` checks that for
+every combination of review, merge, build and failed read.
+
+A screen adds only conditions that are its own, not the package's:
+- the Dashboard needs a selected row;
+- the Review screen waits while its review loads, while its Analyze
+  runs (#551), and while its decision is saved (#545).
+
+Unavailable actions stay visible and dimmed: with a short reason on
+Package Details (`(requires …)`), without it on the Dashboard, and in
+the full help on both (`tui-package-details.md` § Action Bar).
+
+### Who Loads, and When
+
+The App starts every snapshot load. A screen asks with
+`msgs.SnapshotWantedMsg{Pkg}`, and the result, `msgs.SnapshotLoadedMsg`,
+goes to the Dashboard, Package Details and the Review screen, each of
+which takes its own package.
+
+| Screen | Asks for a snapshot |
+| --- | --- |
+| Dashboard | every package at startup and on Refresh (`r`); one package after any operation result for it (completed, failed or cancelled) and after a review decision on it |
+| Package Details | its package on arrival, and after any result or decision for it |
+| Review screen | its package on arrival, and after any result for it |
+
+There is no partial update: a reload replaces the whole snapshot.
+While a writer for the package is in progress, the App does not load it
+(§ Generations): it hands the screens the package's last accepted
+snapshot, if it has one, and loads the package when the writer ends. So
+Package Details opened during a Build shows the package as it was before
+the Build, as the Dashboard does. Arriving at the Dashboard does not
+reload. Only one aur-curator can
+change the workspace (the workspace lock), so the only changes made
+outside the app are local commits in a package's clone; Refresh picks
+them up, and the operations' guards and the Build confirmation flow
+check them live.
+
+### Generations
+
+A load runs in a `tea.Cmd`, alongside the operations queue and review
+decisions. Every write starts and ends in `App.Update` (§ Review
+Decisions), so the App needs no locks to keep a snapshot consistent;
+it uses one number per package, its *generation*
+(`internal/ui/generations.go`):
+
+- A writer is in progress for a package from the moment the App starts
+  it (the operation becomes the active one, or the decision's save
+  begins) until the App handles its result. A queued operation is not
+  yet a writer.
+- **When a writer starts, the App bumps its package's generation**, in
+  `drainQueueCmd` (an operation becomes active) and in `startDecision`.
+  That invalidates any load of the package already in flight.
+- **No load starts while a writer for its package is in progress.** The
+  package is marked wanted instead. When the writer's result is handled,
+  the App first drains the queue (which may start the package's next
+  writer, such as a held decision), and only then reloads the package,
+  or marks it wanted again if a new writer has just started.
+- A load's `tea.Cmd` records the generation when it is created, copies
+  everything else it needs (package name, dependencies, trace context),
+  and never reads the model. Its result carries the generation.
+- **The App checks the generation when the result arrives**, before any
+  screen sees it (§ Where the Check Happens).
+
+A dropped load is not retried: the writer that caused it reloads the
+package when it ends. Some drops are unnecessary, since a load may have
+finished its reads before the writer started, its result merely arriving
+later. The App can't tell, so it drops whatever might have overlapped,
+never accepts it.
+
+So every snapshot a screen accepts is the package's state at an instant
+when no aur-curator writer was changing it. Changes made outside the
+app are not covered; Refresh shows them. An accepted snapshot stays on
+screen while a later writer runs: the queue refuses a second operation
+for the package, the operations' guards check live, and the writer's end
+reloads the package.
+
+#### Why the Bump Is at the Writer's Start
+
+In a database with transactions, a writer's changes are invisible until
+it commits, so a version number bumped at commit would be enough. Here
+there are no transactions: the stores and git are separate files and
+refs, and a writer is a sequence of writes, each visible the moment it
+happens. Fetch moves `upstream/master` and then saves a new review;
+Build writes a Running record, and later the result and the last
+success; Merge fast-forwards `master` and then pushes. Each single write
+is atomic (git updates a ref with a lock file and a rename; the stores
+since #546), so a single read never sees a torn file. But nothing makes
+a writer's writes appear together, and a load is itself several reads
+in a row. A load overlapping a writer can therefore see some of its
+writes and not others, for example the new review beside the old
+`upstream/master`: each read is right, but together they describe a
+moment that never existed.
+
+So the whole span of a writer counts as dirty. The bump at its start
+rejects any load already in flight when it began, and no load starts
+during it. A bump at its end, as at a commit, would accept a load that
+began just before a Merge and finished during it. The App acts as the
+transaction manager the stores lack: it is the only part that knows when
+each writer starts and ends, since both happen in `Update`.
+
+#### Where the Check Happens
+
+The collision is detected in one place: `App.Update`, when a
+`msgs.SnapshotLoadedMsg` arrives, before the snapshot is forwarded.
+
+```go
+case msgs.SnapshotLoadedMsg:
+	if !a.gens.Accept(msg.Pkg, msg.Gen) {
+		return a, nil // a writer started since this load began: dropped
+	}
+	// forwarded to the Dashboard, Package Details and the Review screen,
+	// which derive the state and enable or disable the actions from it
+```
+
+- **Screens never see a rejected snapshot.** Only accepted ones are
+  forwarded, so every state shown and every action enabled or disabled
+  comes from a snapshot that passed the check.
+- **Nothing can slip in between.** `Update` is single-threaded and
+  writers start only inside it, so no writer can start between `Accept`
+  returning true and the screens updating from that snapshot: both
+  happen in the same `Update` call. That call is the "commit".
+- **The load itself checks nothing.** Its `tea.Cmd` only reads and
+  returns the generation it recorded; deciding is the App's job.
+
+#### Worked Example: Approve With AutoMerge
+
+`g` is `yay`'s generation.
+
+| # | What happens | `g` |
+| --- | --- | --- |
+| 1 | You approve `yay`; `startDecision` (a writer starts) | 3 → 4 |
+| 2 | `DecisionSavedMsg` (it ends); `yay` is reloaded: load A starts, recording 4 | 4 |
+| 3 | The Review screen's AutoMerge queues Merge; `drainQueueCmd` starts it (a writer starts) | 4 → 5 |
+| 4 | Load A's result arrives with 4: **dropped**. It may have read `master` mid-merge | 5 |
+| 5 | Merge's result (it ends); `yay` is reloaded: load B starts, recording 5 | 5 |
+| 6 | Load B's result arrives with 5: accepted and forwarded; the screens show Merged | 5 |
+
+### How Unknown Looks
+
+| Screen | Shows |
+| --- | --- |
+| Dashboard | `⚠ unknown` in State, `—` in Next; counted in the Packages card only (`tui-dashboard-wireframe.md` § State) |
+| Package Details | `Lifecycle: unknown` in the header, and the failed read as a warning row (`tui-package-details.md` § 3, § 5) |
+| Review screen | a failed review read is the screen's error, with `Esc Back`, as before |
+
+Fetch, Refresh and navigation stay available, so a failure that
+clears (a git timeout, say) clears on the next reload.
+
+A failed read the state does not depend on is shown too, so no failure
+is only in the error log: the Dashboard marks the row's State with `⚠`
+(`⚠ Review Pending`), Package Details has its warning row, and the status
+bar names every package whose last accepted snapshot has a failed read
+(`Snapshot.Failures`), as it names skipped packages (#513). A package
+whose clone cannot be read is listed, not skipped: only a clone that was
+read and lacks a remote is (`tui-dashboard-wireframe.md` § 4).
 
 ---
 
@@ -655,13 +902,6 @@ point where the last consumer finishes.
 Places where the code does not yet follow this guide or the docs. Each is
 known; fix it under its own issue, not as a side effect.
 
-- **I/O in the Dashboard's `Update`.** `UpdateFromReview` runs git calls
-  (`IsMerged`, `LocalHeadCommit`) synchronously, and `buildSummary` /
-  `buildEntries` read the build store, inside `Update`. Package Details does
-  its loading correctly in `loadDetailCmd`. Belongs with #404.
-- **Action predicates are per screen** (§ Lifecycle and Action
-  Availability), and `workflow.md` § Action Availability still lists
-  Install and per-screen Analyze, which no longer exist.
 - **Large files.** `screens/dashboard.go` (~1,360 lines), `screens/detail.go`
   (~1,170) and `ui/app.go` (~1,030, with six near-identical request cases in
   `update`).

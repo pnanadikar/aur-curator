@@ -259,21 +259,3 @@ func TestCheckRepository(t *testing.T) {
 		})
 	}
 }
-
-func TestFileSHA256(t *testing.T) {
-	t.Parallel()
-	p := filepath.Join(t.TempDir(), "f")
-	if err := os.WriteFile(p, []byte("abc"), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	got, err := fileSHA256(p)
-	if err != nil {
-		t.Fatalf("fileSHA256: %v", err)
-	}
-	if want := "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"; got != want {
-		t.Fatalf("fileSHA256 = %q, want %q", got, want)
-	}
-	if _, err := fileSHA256(filepath.Join(t.TempDir(), "missing")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("missing file error = %v, want os.ErrNotExist", err)
-	}
-}

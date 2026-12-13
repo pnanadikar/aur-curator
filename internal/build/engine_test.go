@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/pramod/aur-curator/internal/checksum"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/git"
 	"github.com/pramod/aur-curator/internal/store"
@@ -358,9 +359,9 @@ func TestRunBuildArtifactChecksum(t *testing.T) {
 		t.Fatalf("read persisted artifact: %v", err)
 	}
 
-	expected, err := sha256Hash(persistentPath)
+	expected, err := checksum.File(persistentPath)
 	if err != nil {
-		t.Fatalf("sha256Hash: %v", err)
+		t.Fatalf("checksum.File: %v", err)
 	}
 
 	if artifact.Checksum != expected {

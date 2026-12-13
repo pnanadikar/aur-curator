@@ -5,6 +5,7 @@ import (
 
 	"github.com/pramod/aur-curator/internal/aurinfo"
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/pkgstate"
 )
 
 // Screen identifies one of the top-level application views.
@@ -37,15 +38,11 @@ type NavigateMsg struct {
 // re-initialize rather than blindly reloading.
 type BackMsg struct{ Changed bool }
 
-// ReviewDecisionBackMsg carries the result of an Approve/Reject decision
-// back to App for navigation. Unlike BackMsg, this carries the full
-// *domain.Review so the destination screen can update state from
-// in-memory data instead of re-fetching from disk. Only constructed at
-// the review screen's reviewSavedMsg handler.
+// ReviewDecisionBackMsg is the Review screen's Back after an Approve or
+// Reject decision. App handles it as a BackMsg: the screens reload the
+// package's snapshot rather than trust a copy of the review (#404).
 type ReviewDecisionBackMsg struct {
-	Changed  bool
-	Review   *domain.Review
-	TraceCtx context.Context
+	Changed bool
 }
 
 // FetchRequestedMsg requests a package fetch.
@@ -82,6 +79,61 @@ type ConfirmRequestedMsg struct {
 type PublishRequestedMsg struct {
 	Pkg      domain.PackageName
 	TraceCtx context.Context
+}
+
+// DecisionRequestedMsg asks the App to record an Approve or Reject
+// decision on the review the Review screen shows (#545). The App saves it
+// only while no other writer is changing the package (workflow.md note
+// 16), and answers with DecisionSavedMsg.
+type DecisionRequestedMsg struct {
+	Pkg domain.PackageName
+	// ReviewID is the review the decision applies to (#399).
+	ReviewID domain.ReviewID
+	// Status is domain.ReviewApproved or domain.ReviewRejected.
+	Status        domain.ReviewStatus
+	Rationale     string
+	ReviewerNotes string
+	TraceCtx      context.Context
+}
+
+// DecisionSavedMsg carries the result of a DecisionRequestedMsg: the
+// saved review, or the error that kept it from being saved. Event is
+// "approve" or "reject".
+type DecisionSavedMsg struct {
+	Pkg      domain.PackageName
+	Review   *domain.Review
+	Err      error
+	Event    string
+	TraceCtx context.Context
+}
+
+// DecisionRefusedMsg answers a DecisionRequestedMsg the App refused
+// without starting it, because another decision is held or being saved
+// (#554). Nothing was saved. Unlike DecisionSavedMsg it ends no save, so
+// it leaves the decision slot alone; only the Review screen gets it.
+type DecisionRefusedMsg struct {
+	Pkg      domain.PackageName
+	Err      error
+	TraceCtx context.Context
+}
+
+// SnapshotWantedMsg asks the App for Pkg's snapshot (#404). The App
+// starts the load, or, while a writer for Pkg is in progress, marks Pkg
+// wanted and loads it when the writer ends (developer-guide.md § Who
+// Loads, and When).
+type SnapshotWantedMsg struct {
+	Pkg      domain.PackageName
+	TraceCtx context.Context
+}
+
+// SnapshotLoadedMsg is a snapshot load's result: Gen is the generation
+// the load recorded when it was created. The App forwards it to the
+// screens only if Gen is still current (developer-guide.md
+// § Generations).
+type SnapshotLoadedMsg struct {
+	Pkg      domain.PackageName
+	Gen      uint64
+	Snapshot pkgstate.Snapshot
 }
 
 // MergeRequestedMsg requests a package merge.

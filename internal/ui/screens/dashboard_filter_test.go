@@ -121,19 +121,12 @@ func TestCardFilterPredicates(t *testing.T) {
 				t.Fatalf("cardFilterMap[%q] missing", tt.cardID)
 			}
 
-			// Set up aurStaleByPkg for tests that need it
-			if tt.cardID == CardAUR {
-				m.aurStaleByPkg[domain.PackageName(tt.name)] = tt.aurStale
-			}
-			// Set up updates for CardFetched tests only when hasUpdate is true
-			if tt.cardID == CardFetched && tt.hasUpdate {
-				if m.updates == nil {
-					m.updates = make(map[domain.PackageName]int)
-				}
-				m.updates[domain.PackageName(tt.name)] = 1
+			row := cardRow{Pkg: domain.PackageName(tt.name), State: tt.lifecycle, Latest: tt.build, AURStale: tt.aurStale}
+			if tt.hasUpdate {
+				row.CommitsBehind = 1
 			}
 
-			got := pred(domain.PackageName(tt.name), tt.lifecycle, tt.build)
+			got := pred(row)
 			if got != tt.want {
 				t.Errorf("predicate(%q, %q, %v) = %v, want %v", tt.name, tt.lifecycle, tt.build != nil, got, tt.want)
 			}
@@ -297,30 +290,23 @@ func TestCardFilterRegression_CardToShowMatchesPredicate(t *testing.T) {
 				t.Fatalf("card %q missing from cardFilterMap", cardID)
 			}
 
-			// Set up aurStaleByPkg for CardAUR tests
-			if cardID == CardAUR {
-				m.aurStaleByPkg["pkg-approved"] = true
-				m.aurStaleByPkg["pkg-merged"] = false
-				m.aurStaleByPkg["pkg-approved-failed"] = true
-			}
-			// Set up updates for CardFetched tests
-			if cardID == CardFetched {
-				m.updates["pkg-approved"] = 5
-				m.updates["pkg-merged"] = 0
-				m.updates["pkg-approved-failed"] = 3
+			aurStale := map[string]bool{"pkg-approved": true, "pkg-approved-failed": true}
+			behind := map[string]int{"pkg-approved": 5, "pkg-approved-failed": 3}
+			row := func(name string, lc lifecycle.State, b *domain.Build) cardRow {
+				return cardRow{Pkg: domain.PackageName(name), State: lc, Latest: b, AURStale: aurStale[name], CommitsBehind: behind[name]}
 			}
 
 			// Count how many packages match the predicate.
 			matchCount := 0
 			for _, pkg := range packages {
-				if pred(domain.PackageName(pkg.name), pkg.lifecycle, pkg.build) {
+				if pred(row(pkg.name, pkg.lifecycle, pkg.build)) {
 					matchCount++
 				}
 			}
 
 			// Verify each package's individual result.
 			for _, pkg := range packages {
-				got := pred(domain.PackageName(pkg.name), pkg.lifecycle, pkg.build)
+				got := pred(row(pkg.name, pkg.lifecycle, pkg.build))
 
 				switch cardID {
 				case CardPackages:
@@ -398,15 +384,18 @@ func TestBuildEntries_BuildBasedCardFilter(t *testing.T) {
 		"pkg-review-pending",
 		"pkg-rejected",
 	}
-	m.lifecycle = map[domain.PackageName]lifecycle.State{
+	for pkg, lc := range map[domain.PackageName]lifecycle.State{
 		"pkg-approved-failed": lifecycle.Approved,
 		"pkg-merged-failed":   lifecycle.Merged,
 		"pkg-built":           lifecycle.Built,
 		"pkg-confirmed":       lifecycle.Confirmed,
 		"pkg-review-pending":  lifecycle.ReviewPending,
 		"pkg-rejected":        lifecycle.Rejected,
+	} {
+		s := snapInState(pkg, lc)
+		s.Latest = mkstore.records[pkg]
+		m.snaps[pkg] = s
 	}
-	m.updates = map[domain.PackageName]int{}
 
 	cases := []struct {
 		card CardID
@@ -563,13 +552,13 @@ func TestCardFilter_RejectedPackageWithStaleBuild(t *testing.T) {
 		Confirmed:   true,
 	}
 
-	got := pred("stale-pkg", lifecycle.Rejected, rejectedWithFailedBuild)
+	got := pred(cardRow{Pkg: "stale-pkg", State: lifecycle.Rejected, Latest: rejectedWithFailedBuild})
 	if got {
 		t.Errorf("CardFailed predicate matched a Rejected package with stale BuildFailed record — Defect B not fixed. Got match, want no match")
 	}
 
 	// Approved package with BuildFailed should still match.
-	got2 := pred("stale-pkg", lifecycle.Approved, rejectedWithFailedBuild)
+	got2 := pred(cardRow{Pkg: "stale-pkg", State: lifecycle.Approved, Latest: rejectedWithFailedBuild})
 	if !got2 {
 		t.Errorf("CardFailed predicate did not match an Approved package with BuildFailed record. Got no match, want match")
 	}
@@ -664,7 +653,7 @@ func TestPackagesLoadedMsg_FiresAURCheckInBatch(t *testing.T) {
 	}
 
 	// Execute the batch to verify it doesn't panic.
-	// The batch contains: 2 ReviewDataMsg cmds (one per package) + 1
+	// The batch contains: 2 SnapshotWantedMsg cmds (one per package) + 1
 	// loadAURUpdatesCmd.
 	cmd()
 }

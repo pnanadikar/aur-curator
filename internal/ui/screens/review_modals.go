@@ -88,6 +88,7 @@ func (m *ReviewScreen) handleModalConfirmed(value string) tea.Cmd {
 			ReviewerNotes: value,
 		}
 		m.closeModal()
+		m.deciding = true
 		return m.saveReviewCmd(decision)
 	case modalRejectConfirm:
 		trace.Log(m.traceCtx, "handoff", "to", "reject_reason_modal", "pkg", m.pkgName)
@@ -111,6 +112,7 @@ func (m *ReviewScreen) handleModalSubmitted(value string) tea.Cmd {
 			Rationale:     value,
 		}
 		m.closeModal()
+		m.deciding = true
 		return m.saveReviewCmd(decision)
 	default:
 		m.closeModal()
@@ -128,6 +130,7 @@ func (m *ReviewScreen) handleModalSkipped() tea.Cmd {
 			Rationale:     "",
 		}
 		m.closeModal()
+		m.deciding = true
 		return m.saveReviewCmd(decision)
 	default:
 		m.closeModal()

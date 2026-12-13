@@ -197,7 +197,7 @@ func (m RepositoryStatusModel) fixedPartsAboveList() []string {
 // the back history, so Esc has nowhere to go.
 func (m RepositoryStatusModel) actions() []widgets.Action {
 	return []widgets.Action{
-		{Key: "R", Label: "Refresh", Enabled: true},
+		{Key: "r", Label: "Refresh", Enabled: true},
 	}
 }
 
@@ -251,7 +251,7 @@ func (m RepositoryStatusModel) Update(msg tea.Msg) (RepositoryStatusModel, tea.C
 			return m, nil // Settings — dimmed, doesn't exist
 		case "4":
 			return m, func() tea.Msg { return msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true} }
-		case "q":
+		case "q", "Q":
 			return m, func() tea.Msg { return msgs.QuitRequestedMsg{} }
 		case "r", "R":
 			return m, loadRepoStatusCmd(m.deps)
