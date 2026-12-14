@@ -31,13 +31,20 @@ func DefaultNavItems() []NavItem {
 // is drawn uncut.
 const ScreenBodyMargin = 6
 
+// ScreenContentWidth is the width WrapScreenBody gives a screen's content
+// on a terminal width cells wide: the terminal less ScreenBodyMargin, but
+// never less than theme.MinScreenWidth. Wider lines are cut.
+func ScreenContentWidth(width int) int {
+	return max(width-ScreenBodyMargin, theme.MinScreenWidth)
+}
+
 // WrapScreenBody draws content in the screen's section box. Lines wider
 // than the box are truncated, never wrapped: one content line is always
 // one row, so heights measured with lipgloss.Height (FlexHeight) match
 // what is drawn (#329). Wrapping here used to add rows nobody measured,
 // pushing App's top rows — the toast — off-screen.
 func WrapScreenBody(width int, content string) string {
-	w := max(width-ScreenBodyMargin, theme.MinScreenWidth)
+	w := ScreenContentWidth(width)
 	content = lipgloss.NewStyle().MaxWidth(w).Render(content)
 	return theme.SectionBorderStyle().Width(w).Render(content)
 }

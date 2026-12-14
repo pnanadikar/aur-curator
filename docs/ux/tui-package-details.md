@@ -266,6 +266,18 @@ category; `⚠
 cannot inspect: <error>` when the archive cannot be read (also written
 to the error log; the other artifacts are still shown).
 
+`Checksum:` is the package file's SHA-256, read with the inspection, not
+the one in the artifact record (#565). When they differ, or the record
+holds none, a warning follows it (`workflow.md` § Confirm Confirmation):
+
+```text
+     Checksum: 9c1d…
+     ⚠ not the file that was built: Publish will refuse it (rebuild, Confirm, Publish)
+```
+
+A file that cannot be read shows `⚠ cannot read the file: <reason>` in
+place of the checksum.
+
 Older builds' artifacts are not kept: a new successful build deletes the
 previous one's records and files (#130, #352). Otherwise one of these lines:
 
@@ -335,12 +347,13 @@ After the actions it lists the scroll keys (§ Interaction, #471), which
 the compact bar leaves out: it is not cut to the screen width.
 
 ```text
-│ ENTER        Open Review                   P            Publish — requires Confirmed       │
+│ ENTER        Open Review                   v            View                               │
 │ ^PgDn/^PgUp  Tabs                          Esc          Back                               │
-│ F            Fetch                         ↑/↓ k/j      Scroll line                        │
-│ M            Merge — requires Approved     PgUp/PgDn    Scroll page                        │
-│ B            Build                         Home/End     Top/Bottom                         │
-│ C            Confirm — requires Built      ?            Close help                         │
+│ f            Fetch                         ↑/↓ k/j      Scroll line                        │
+│ m            Merge — requires Approved     ←/→ h/l      Scroll sideways                    │
+│ b            Build                         PgUp/PgDn    Scroll page                        │
+│ c            Confirm — requires Built      Home/End     Top/Bottom                         │
+│ p            Publish — requires Confirmed  ?            Close help                         │
 ```
 
 ### 9. Loading and Error States
@@ -361,10 +374,17 @@ is unavailable (#404).
 
 - `↑`/`↓` and `k`/`j` scroll the content pane one line (#471), `PgUp` /
   `PgDn` a page; `Home` and `End` jump to its top and bottom (`End` on
-  Build Log also reloads the log). Only `PgUp`/`PgDn` reach the
-  viewport's own key handling: it would also act on `f`, `b`, `d`, `u`,
-  space, `h` and `l`, and the key of an unavailable action (`b` with
-  Build disabled) reaches the scroll handling.
+  Build Log also reloads the log). `Home` also goes back to the left
+  edge. Only `PgUp`/`PgDn` reach the viewport's own key handling: it
+  would also act on `f`, `b`, `d`, `u` and space, and the key of an
+  unavailable action (`b` with Build disabled) reaches the scroll
+  handling.
+- `←`/`→` and `h`/`l` scroll the content pane sideways by half its
+  width, as far as the longest line goes (#564), on every tab: lines
+  longer than the pane are cut at its edge until scrolled. Switching tab
+  goes back to the left edge; a reload (`End` on Build Log, a finished
+  operation) keeps the position. Tabs in the build log show as four
+  spaces. `v` shows the whole content in the pager (#488).
 - `Esc` goes back to the previous screen. While the full help is open,
   `Esc` closes the help instead.
 - `Enter` opens the Review screen for this package.

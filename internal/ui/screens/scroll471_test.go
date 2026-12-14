@@ -21,7 +21,8 @@ var (
 )
 
 // notScrollKeys are keys the viewport's own Update scrolls on (f, b, d,
-// u, space, h, l, left, right), which #471 does not bind.
+// u, space, h, l, left, right), which #471 does not bind: none of them
+// scrolls vertically. h, l, left and right scroll sideways (#564).
 var notScrollKeys = []tea.KeyMsg{
 	{Type: tea.KeyRunes, Runes: []rune{'f'}},
 	{Type: tea.KeyRunes, Runes: []rune{'b'}},
@@ -164,7 +165,7 @@ func TestReviewScrollKeysInFullHelpOnly471(t *testing.T) {
 
 func assertScrollKeysInHelpOnly(t *testing.T, help, compact string) {
 	t.Helper()
-	for _, want := range []string{"↑/↓ k/j", "Scroll line", "PgUp/PgDn", "Scroll page", "Home/End", "Top/Bottom"} {
+	for _, want := range []string{"↑/↓ k/j", "Scroll line", "←/→ h/l", "Scroll sideways", "PgUp/PgDn", "Scroll page", "Home/End", "Top/Bottom"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("full help missing %q:\n%s", want, help)
 		}

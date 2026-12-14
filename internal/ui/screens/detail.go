@@ -75,8 +75,11 @@ type keyMap struct {
 	// (#471).
 	lineUpKey   key.Binding
 	lineDownKey key.Binding
-	topKey      key.Binding
-	bottomKey   key.Binding
+	// leftKey and rightKey scroll the content pane sideways (#564).
+	leftKey   key.Binding
+	rightKey  key.Binding
+	topKey    key.Binding
+	bottomKey key.Binding
 }
 
 // newDetailKeys creates the default key bindings for Package Details.
@@ -137,6 +140,14 @@ func newDetailKeys() keyMap {
 		lineDownKey: key.NewBinding(
 			key.WithKeys("down", "j"),
 			key.WithHelp("↓/j", "Scroll down"),
+		),
+		leftKey: key.NewBinding(
+			key.WithKeys("left", "h"),
+			key.WithHelp("←/h", "Scroll left"),
+		),
+		rightKey: key.NewBinding(
+			key.WithKeys("right", "l"),
+			key.WithHelp("→/l", "Scroll right"),
 		),
 		topKey: key.NewBinding(
 			key.WithKeys("home"),
@@ -703,6 +714,7 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 	// Tab navigation (ctrl+pgup/ctrl/left and ctrl+pgdown/ctrl/right)
 	if key.Matches(keyMsg, m.keys.prevTabKey) {
 		m.tab = (m.tab + 3) % 4
+		m.contentPane.GotoLeft() // a new tab starts at the left edge (#564)
 		m.syncLayout()
 		if m.tab == TabArtifactHistory {
 			m.artifactsLoading = true
@@ -713,6 +725,7 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 	}
 	if key.Matches(keyMsg, m.keys.nextTabKey) {
 		m.tab = (m.tab + 1) % 4
+		m.contentPane.GotoLeft() // a new tab starts at the left edge (#564)
 		m.syncLayout()
 		if m.tab == TabArtifactHistory {
 			m.artifactsLoading = true
@@ -722,10 +735,11 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		return m, m.tabLoadCmd()
 	}
 
-	// Content-pane scrolling claims pgup/pgdown, home/end (#344) and
-	// up/k, down/j (#471). Only pgup/pgdown are forwarded to the
-	// viewport: its Update also acts on f, b, d, u, space, h and l, and an
-	// unavailable action's key (b with Build disabled) reaches this point.
+	// Content-pane scrolling claims pgup/pgdown, home/end (#344), up/k,
+	// down/j (#471) and left/h, right/l (#564). Only pgup/pgdown are
+	// forwarded to the viewport: its Update also acts on f, b, d, u and
+	// space, and an unavailable action's key (b with Build disabled)
+	// reaches this point.
 	if m.focus == detailFocusContent {
 		switch {
 		case key.Matches(keyMsg, m.keys.scrollKey):
@@ -736,6 +750,12 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 			return m, nil
 		case key.Matches(keyMsg, m.keys.lineDownKey):
 			m.contentPane.LineDown()
+			return m, nil
+		case key.Matches(keyMsg, m.keys.leftKey):
+			m.contentPane.ScrollLeft()
+			return m, nil
+		case key.Matches(keyMsg, m.keys.rightKey):
+			m.contentPane.ScrollRight()
 			return m, nil
 		case key.Matches(keyMsg, m.keys.topKey):
 			m.contentPane.GotoTop()
@@ -1360,8 +1380,13 @@ func renderArtifactHistoryContent(header string, artifacts []domain.Artifact, in
 
 	for i, art := range artifacts {
 		fmt.Fprintf(&b, "  %d. %s (%s) %s\n", i+1, art.Filename, art.Architecture, art.Version)
-		if art.Checksum != "" {
-			fmt.Fprintf(&b, "     Checksum: %s\n", art.Checksum)
+		// The file's checksum, read with its inspection (#565).
+		sum, warning := fileChecksum(art, insp, i)
+		if sum != "" {
+			fmt.Fprintf(&b, "     Checksum: %s\n", sum)
+		}
+		if warning != "" {
+			b.WriteString("     " + theme.ErrorStyle().Render(warning) + "\n")
 		}
 		if art.Size > 0 {
 			fmt.Fprintf(&b, "     Size: %s\n", formatSize(art.Size))

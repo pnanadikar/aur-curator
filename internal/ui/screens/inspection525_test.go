@@ -155,7 +155,7 @@ func TestInspectArtifacts(t *testing.T) {
 // (tui-package-details.md § Artifacts).
 func TestArtifactsTabInspection(t *testing.T) {
 	arts := []domain.Artifact{{Filename: "a-1-1-any.pkg.tar.zst", Architecture: "any", Version: "1-1", Checksum: "abc"}, {Filename: "b-1-1-any.pkg.tar.zst", Architecture: "any", Version: "1-1"}}
-	view := ansi.Strip(renderArtifactsView(false, arts, nil, "", []artifactInspection{{report: setidReport()}, {}}))
+	view := ansi.Strip(renderArtifactsView(false, arts, nil, "", []artifactInspection{{report: setidReport(), sum: "abc"}, {}}))
 	for _, want := range []string{
 		"  1. a-1-1-any.pkg.tar.zst (any) 1-1\n     Checksum: abc\n     setuid / setgid (1)\n       -rwsr-xr-x root root  opt/x/sandbox\n",
 		"  2. b-1-1-any.pkg.tar.zst (any) 1-1\n     Nothing with special power.\n",

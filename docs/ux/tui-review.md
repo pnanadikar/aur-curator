@@ -137,10 +137,13 @@ Convention). TAB/SHIFT+TAB
 never switch tabs on this screen (see the note at the top of this
 file). The active tab's content pane always has focus and consumes the
 scroll keys: `↑`/`↓` and `k`/`j` one line, `PgUp`/`PgDn` a page, `Home`/`End`
-to the top or bottom (#344, #471). Only `PgUp`/`PgDn` reach the viewport's
-own key handling, which would also act on `f`, `b`, `d`, `u`, space, `h` and
-`l`; `←`/`→` are unbound (long lines are for a pager, #488). Switching to a
-diff tab shows that tab's files from the top.
+to the top or bottom (#344, #471), and `←`/`→` and `h`/`l` sideways by half
+the pane's width, as far as the longest line goes (#564). `Home` also goes
+back to the left edge. Only `PgUp`/`PgDn` reach the viewport's own key
+handling, which would also act on `f`, `b`, `d`, `u` and space. Lines
+longer than the pane are cut at its edge until scrolled; `v` shows the
+whole content in the pager (#488). Switching to a diff tab shows that
+tab's files from the top-left.
 
 ### 4. Reviewer Notes
 
@@ -196,9 +199,10 @@ They are not in the compact bar: it is not cut to the screen width, and a
 wrapped bar would throw off the content-height calculation.
 
 ```text
-^PgDn/^PgUp  Tabs           ^X           Reject         PgUp/PgDn    Scroll page
-a            Run Analyzers  Esc          Back           Home/End     Top/Bottom
-ENTER        Approve        ↑/↓ k/j      Scroll line    ?            Close help
+^PgDn/^PgUp  Tabs             d            Diff tool        ←/→ h/l      Scroll sideways
+a            Run Analyzers    v            View             PgUp/PgDn    Scroll page
+ENTER        Approve          Esc          Back             Home/End     Top/Bottom
+^X           Reject           ↑/↓ k/j      Scroll line      ?            Close help
 ```
 
 ### AUR Lines

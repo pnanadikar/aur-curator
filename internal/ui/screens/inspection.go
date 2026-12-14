@@ -2,29 +2,37 @@ package screens
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
+	"path/filepath"
 	"strings"
 
+	"github.com/pramod/aur-curator/internal/checksum"
 	"github.com/pramod/aur-curator/internal/deps"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/errorlog"
 	"github.com/pramod/aur-curator/internal/inspect"
 	"github.com/pramod/aur-curator/internal/sanitize"
+	"github.com/pramod/aur-curator/internal/store"
 	"github.com/pramod/aur-curator/internal/theme"
 	"github.com/pramod/aur-curator/internal/trace"
 )
 
 // artifactInspection is what one artifact installs with special power,
-// or why it could not be read (#525; domain.md § Build → Confirmed).
+// or why it could not be read (#525; domain.md § Build → Confirmed), and
+// the file's SHA-256, read with it (#565).
 type artifactInspection struct {
 	report inspect.Report
 	err    error
+	sum    string // the file's SHA-256 when sumErr is nil
+	sumErr error
 }
 
-// inspectArtifacts inspects each artifact, in order. It does I/O: call it
-// from a tea.Cmd only. A failure is kept with its artifact and written to
-// the error log; the others are still inspected. nil when no Inspector is
-// configured (tests).
+// inspectArtifacts inspects each artifact, in order, and reads its file's
+// SHA-256 (#565). It does I/O: call it from a tea.Cmd only. A failure is
+// kept with its artifact and written to the error log; the others are
+// still inspected. nil when no Inspector is configured (tests).
 func inspectArtifacts(ctx context.Context, d deps.Dependencies, pkg domain.PackageName, arts []domain.Artifact) []artifactInspection {
 	if d.Inspector == nil || len(arts) == 0 {
 		return nil
@@ -37,8 +45,45 @@ func inspectArtifacts(ctx context.Context, d deps.Dependencies, pkg domain.Packa
 			trace.Log(ctx, "inspect", "pkg", pkg, "file", a.Filename, "error", err.Error())
 			_ = errorlog.Log(ctx, d.Config.RootPath, "inspect", fmt.Sprintf("%s: %s: %v", pkg, a.Filename, err))
 		}
+		// The checksum of the file just inspected, not the record's (#565).
+		file := filepath.Join(store.NewStorePaths(d.Config.RootPath).BuildArtifactsDir(a.BuildID), a.Filename)
+		out[i].sum, out[i].sumErr = checksum.File(file)
+		if out[i].sumErr != nil {
+			trace.Log(ctx, "inspect", "pkg", pkg, "file", a.Filename, "checksum_error", out[i].sumErr.Error())
+			_ = errorlog.Log(ctx, d.Config.RootPath, "inspect", fmt.Sprintf("%s: %s: checksum: %v", pkg, a.Filename, out[i].sumErr))
+		}
 	}
 	return out
+}
+
+// notTheBuiltFile is the warning for a package file whose SHA-256 is not
+// the one its artifact record holds, or whose record holds none (#565),
+// in the words of Publish's refusal (#561).
+const notTheBuiltFile = "⚠ not the file that was built: Publish will refuse it (rebuild, Confirm, Publish)"
+
+// fileChecksum is the checksum to show for artifact i (#565): the file's
+// SHA-256 as read with its inspection, and a warning when the file is
+// not the one the build recorded or cannot be read. With no inspection
+// (no Inspector: tests) it is the record's, without a warning.
+func fileChecksum(a domain.Artifact, insp []artifactInspection, i int) (sum, warning string) {
+	if i >= len(insp) {
+		return a.Checksum, ""
+	}
+	ins := insp[i]
+	switch {
+	case ins.sumErr != nil:
+		// The path is the artifact's, already on the line above: give the
+		// reason only.
+		reason := ins.sumErr
+		var pe *fs.PathError
+		if errors.As(reason, &pe) {
+			reason = pe.Err
+		}
+		return "", "⚠ cannot read the file: " + strings.ReplaceAll(sanitize.ForMessage(reason.Error()), "\n", " ")
+	case ins.sum != a.Checksum:
+		return ins.sum, notTheBuiltFile
+	}
+	return ins.sum, ""
 }
 
 // nothingSpecial is the line for an artifact with no entry in any

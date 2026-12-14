@@ -241,8 +241,13 @@ func (g ConfirmGate) modalLines(msg confirmGateInspectedMsg) []string {
 	budget, more := confirmModalPaths, 0
 	for i, a := range msg.artifacts {
 		lines = append(lines, "", displayPath(a.Filename))
-		if a.Checksum != "" {
-			lines = append(lines, "sha256 "+a.Checksum)
+		// The file's checksum, read with its inspection (#565).
+		fileSum, warning := fileChecksum(a, msg.inspections, i)
+		if fileSum != "" {
+			lines = append(lines, "sha256 "+fileSum)
+		}
+		if warning != "" {
+			lines = append(lines, warning)
 		}
 		var ins artifactInspection
 		if i < len(msg.inspections) {

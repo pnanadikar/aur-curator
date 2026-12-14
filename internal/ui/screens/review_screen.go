@@ -78,9 +78,12 @@ type ReviewScreen struct {
 	// (#471).
 	lineUpKey   key.Binding
 	lineDownKey key.Binding
-	topKey      key.Binding
-	bottomKey   key.Binding
-	helpKey     key.Binding
+	// leftKey and rightKey scroll the active tab's pane sideways (#564).
+	leftKey   key.Binding
+	rightKey  key.Binding
+	topKey    key.Binding
+	bottomKey key.Binding
+	helpKey   key.Binding
 
 	// helpOpen shows the full action help in place of the compact bar
 	// (tui-package-details.md § Action Bar Convention).
@@ -165,6 +168,14 @@ func NewReviewScreen(pkgName domain.PackageName, gitProvider git.Provider, store
 		lineDownKey: key.NewBinding(
 			key.WithKeys("down", "j"),
 			key.WithHelp("↓/j", "Scroll down"),
+		),
+		leftKey: key.NewBinding(
+			key.WithKeys("left", "h"),
+			key.WithHelp("←/h", "Scroll left"),
+		),
+		rightKey: key.NewBinding(
+			key.WithKeys("right", "l"),
+			key.WithHelp("→/l", "Scroll right"),
 		),
 		topKey: key.NewBinding(
 			key.WithKeys("home"),
@@ -428,8 +439,8 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 			return m, m.openView()
 		}
 		// Only pgup/pgdown are forwarded to the viewport: its Update also
-		// acts on f, b, d, u, space, h and l. The line keys call the pane
-		// directly for the same reason (#471).
+		// acts on f, b, d, u and space. The line and sideways keys call the
+		// pane directly for the same reason (#471, #564).
 		if key.Matches(keyMsg, m.scrollKey) {
 			switch m.tabs.Active().Label {
 			case "Findings":
@@ -449,6 +460,21 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 				m.diffPane.LineUp()
 			default:
 				m.diffPane.LineDown()
+			}
+			return m, nil
+		}
+		// Left/right scroll the active tab's pane sideways (#564).
+		if key.Matches(keyMsg, m.leftKey) || key.Matches(keyMsg, m.rightKey) {
+			left := key.Matches(keyMsg, m.leftKey)
+			switch {
+			case m.tabs.Active().Label == "Findings" && left:
+				m.findingsPane.ScrollLeft()
+			case m.tabs.Active().Label == "Findings":
+				m.findingsPane.ScrollRight()
+			case left:
+				m.diffPane.ScrollLeft()
+			default:
+				m.diffPane.ScrollRight()
 			}
 			return m, nil
 		}

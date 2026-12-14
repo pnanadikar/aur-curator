@@ -14,7 +14,8 @@ import (
 // FileDiffs. It has no opinion on which FileDiffs belong on which tab —
 // callers (e.g. review_screen.go) filter GitDiff.Files by Kind before
 // calling SetFiles, keeping tab-to-Kind mapping out of this widget so it
-// stays reusable for any future screen that needs a diff view.
+// stays reusable for any future screen that needs a diff view. Lines
+// longer than the pane are cut at its edge and scroll sideways (#564).
 type DiffPane struct {
 	viewport  viewport.Model
 	files     []git.FileDiff
@@ -29,10 +30,10 @@ const defaultEmptyText = "No changes."
 // NewDiffPane constructs a DiffPane with a ready-to-use viewport.
 func NewDiffPane() DiffPane {
 	vp := viewport.New(0, 0)
-	// Keyboard scrolling is intentionally limited to PgUp/PgDn (see
-	// review_screen.go's scrollKey) so arrow keys stay available to the
-	// adjacent Reviewer Notes field. Mouse wheel doesn't collide with
-	// anything, so it's left on as the primary way to scroll by hand.
+	// Only PgUp/PgDn reach the viewport's own key handling (see
+	// review_screen.go's scrollKey); the line, Home/End and sideways keys
+	// call the pane's methods (#471, #564). The mouse wheel collides with
+	// nothing, so it is left on.
 	vp.MouseWheelEnabled = true
 	return DiffPane{viewport: vp, emptyText: defaultEmptyText}
 }
@@ -49,6 +50,7 @@ func (d *DiffPane) SetSize(width, height int) {
 	d.viewport.Width = max(width, 0)
 	d.viewport.Height = max(height, 0)
 	d.viewport.SetContent(renderFiles(d.files, d.emptyText, d.viewport.Width))
+	d.viewport.ScrollLeft(0) // re-clamps the sideways position
 }
 
 // SetFiles swaps in a new set of file diffs and refreshes the rendered
@@ -58,6 +60,7 @@ func (d *DiffPane) SetSize(width, height int) {
 func (d *DiffPane) SetFiles(files []git.FileDiff) {
 	d.files = files
 	d.viewport.SetContent(renderFiles(files, d.emptyText, d.viewport.Width))
+	d.viewport.ScrollLeft(0) // re-clamps the sideways position
 }
 
 // Update processes scroll keys for the diff viewport.
@@ -67,8 +70,19 @@ func (d *DiffPane) Update(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
-// GotoTop scrolls to the first line (Home, #344).
-func (d *DiffPane) GotoTop() { d.viewport.GotoTop() }
+// GotoTop scrolls to the first line and the left edge (Home, #344,
+// #564).
+func (d *DiffPane) GotoTop() {
+	d.viewport.GotoTop()
+	d.viewport.SetXOffset(0)
+}
+
+// ScrollLeft scrolls left by half the pane's width (Left, h: #564).
+func (d *DiffPane) ScrollLeft() { d.viewport.ScrollLeft(sideStep(d.viewport.Width)) }
+
+// ScrollRight scrolls right by half the pane's width, no further than
+// the longest line needs (Right, l: #564).
+func (d *DiffPane) ScrollRight() { d.viewport.ScrollRight(sideStep(d.viewport.Width)) }
 
 // LineUp scrolls up one line (Up, k: #471).
 func (d *DiffPane) LineUp() { d.viewport.ScrollUp(1) }

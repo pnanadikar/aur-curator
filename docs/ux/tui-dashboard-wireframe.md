@@ -163,6 +163,45 @@ One row above the package rows, naming the columns: `Package`, `State`,
   It is not shown while the package data is still loading, when the
   plain list is shown instead.
 - It takes one row from the table: the page size allows for it.
+- It follows the page's layout (§ Column Widths): a column narrowed or
+  hidden there is narrowed or hidden here too.
+
+#### Column Widths
+
+The table never draws a line wider than the Dashboard's box: the
+terminal width less 6 cells, but at least 122 (the summary cards' row),
+so the narrowest supported terminal is 128 columns (#457). Narrower than
+that, the whole box is cut on the right, as before.
+
+| Column | Width (cells) | Narrowest | Hidden |
+| --- | --- | --- | --- |
+| Package | 24 | The page's longest name (at most 24) | Never |
+| State | The page's (below, § State), at most 34 | The page's longest state | Never |
+| Next Action | 12 | — | Never |
+| Available | The page's longest value: at least 9 (`Available`), at most 25 | 10, or the page's width if less | Fourth |
+| Published | 9 | — | Second |
+| Risk | 9 | — | Third |
+| Local | 5 | — | First |
+| Behind | `Behind`, or the widest `↑N` | — | Never |
+
+Published, Risk and Local are as wide as their label or longest value.
+Available, like State, takes only what its page needs: a page of `—`
+leaves the room to State.
+Columns are two cells apart. When a page does not fit, it gives up space
+in this order, only as much as it needs:
+
+1. State drops its base versions, then cuts its versions with `…`,
+   down to the state alone. The state itself is never cut.
+2. Available cuts its versions with `…`, down to 10 cells.
+3. Package cuts names with `…`, but never below the page's longest name:
+   the names on a page are always shown whole, up to 24 characters.
+4. Columns are hidden, the fewest that let the page fit: Local, then
+   Published, then Risk, then Available. Package, State, Next Action and
+   Behind are always shown.
+
+With room to spare, every column keeps its width above; nothing grows.
+Like State, the layout is worked out per page, so the columns may move
+as you page.
 
 #### Page Size
 
@@ -202,9 +241,11 @@ from git at a commit:
   Approved                → 2.27-1
   Merged                    1.11.0-1
   ```
-- The State column is at most 34 cells. When the page does not fit, every
-  pair drops its base version (`Approved → r345.abc1234-1`), so the arrows
-  stay in one column; a cell still too long is cut with `…`.
+- The State column is at most 34 cells, less when the table is short of
+  space (§ Column Widths). When the page does not fit, every pair drops
+  its base version (`Approved → r345.abc1234-1`), so the arrows stay in
+  one column; a cell still too long is cut with `…`, and a cell with no
+  version left shows the state alone.
 - When a version cannot be read, State shows the state alone, never half
   a pair. A version the PKGBUILD computes, or one it lacks, is a property
   of the package (Available shows `?` for it). A failed git read is
@@ -272,7 +313,9 @@ Merge Next Action.
 | `?` | Version not readable, local version failed, or request failed |
 | `…` | Check still running |
 
-A version longer than the column (25 cells) is cut with `…`.
+The column is as wide as the page's longest value, at most 25 cells (§
+Column Widths). A version longer than that, or than the column when the
+table is short of space (down to 10 cells), is cut with `…`.
 
 Only a completed, successful check may read as `—`. While the check has
 not arrived or has failed, the AUR Update card shows `?` instead of a
@@ -369,10 +412,10 @@ state while retrying; otherwise the rows update in place.
 In the "terminal too small" line, `<N>` is the terminal height at which a
 page holds 6 package rows, and `<M>` the width at which the Dashboard's
 widest line is not cut. Both are worked out from what is on screen at the
-time, so they change with the number of Operations Panel lines, the
-action-bar help and the versions in the State column. Only the height
-brings up the line: a terminal too narrow cuts the rows on the right
-(#457 makes the columns adapt).
+time, so they change with the number of Operations Panel lines and the
+action-bar help. Only the height brings up the line: the table adapts to
+the width (§ Column Widths), and a terminal narrower than 128 columns
+cuts the whole box on the right.
 
 ---
 

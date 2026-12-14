@@ -31,10 +31,13 @@ func confirmDeps(t *testing.T, fi *fakeInspector) deps.Dependencies {
 		t.Fatal(err)
 	}
 	for _, a := range []domain.Artifact{
-		{ID: "a1", BuildID: "b2", PackageName: "yay", Filename: "yay-1-1-x86_64.pkg.tar.zst", Checksum: "c0ffee"},
+		{ID: "a1", BuildID: "b2", PackageName: "yay", Filename: "yay-1-1-x86_64.pkg.tar.zst"},
 		{ID: "a2", BuildID: "b2", PackageName: "yay", Filename: "yay-debug-1-1-x86_64.pkg.tar.zst"},
 		{ID: "a0", BuildID: "b1", PackageName: "yay", Filename: "yay-0-1-x86_64.pkg.tar.zst"},
 	} {
+		// Each package file is on disk, with its checksum in its record
+		// (#565).
+		a.Checksum = writeArtifactFile(t, paths, a.BuildID, a.Filename, "content of "+a.Filename)
 		if err := as.Save(a.ID, &a); err != nil {
 			t.Fatal(err)
 		}
@@ -74,7 +77,7 @@ func TestConfirmGateModal(t *testing.T) {
 		"Confirm yay?",
 		"Build a1b2c3d4 · 15 Nov 2026 10:00",
 		"yay-1-1-x86_64.pkg.tar.zst",
-		"sha256 c0ffee",
+		"sha256 " + sha256Hex("content of yay-1-1-x86_64.pkg.tar.zst"),
 		"setuid / setgid (1)",
 		"-rwsr-xr-x root root  opt/x/sandbox",
 		"yay-debug-1-1-x86_64.pkg.tar.zst",
@@ -87,7 +90,7 @@ func TestConfirmGateModal(t *testing.T) {
 		}
 	}
 	// "Nothing with special power." is set apart under its own artifact.
-	if !strings.Contains(modalText(view), "yay-debug-1-1-x86_64.pkg.tar.zst\n\nNothing with special power.") {
+	if !strings.Contains(modalText(view), "yay-debug-1-1-x86_64.pkg.tar.zst\nsha256 "+sha256Hex("content of yay-debug-1-1-x86_64.pkg.tar.zst")+"\n\nNothing with special power.") {
 		t.Errorf("no blank line before the nothing line:\n%s", modalText(view))
 	}
 	if strings.Contains(view, "yay-0-1") {

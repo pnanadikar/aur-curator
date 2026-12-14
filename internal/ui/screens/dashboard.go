@@ -382,6 +382,7 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 		m.gate.SetWidth(msg.Width)
 		m.confirmGate.SetWidth(msg.Width)
 		m.lastHeight = msg.Height
+		m.pkgList.SetWidth(m.tableWidth())
 		if m.allData {
 			m.pkgList.SetPageSize(m.listPageSize(msg.Height))
 		}
@@ -825,6 +826,18 @@ func (m *DashboardModel) buildEntries(ctx context.Context, caller string) {
 	// height-derived value. Before the first WindowSizeMsg lastHeight is 0 and
 	// listPageSize floors at 6.
 	m.pkgList.SetPageSize(m.listPageSize(m.lastHeight))
+	// Likewise the width the columns adapt to (#457).
+	m.pkgList.SetWidth(m.tableWidth())
+}
+
+// tableWidth is the width the package table may take: the screen box's
+// content width (widgets.ScreenContentWidth), so no row is cut (#457). 0,
+// no limit, before the first WindowSizeMsg.
+func (m DashboardModel) tableWidth() int {
+	if m.width == 0 {
+		return 0
+	}
+	return widgets.ScreenContentWidth(m.width)
 }
 
 // entry is pkg's row, from its snapshot alone (#404). A failed read is

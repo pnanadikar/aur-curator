@@ -11,6 +11,7 @@ import (
 // content-height calculation (#471).
 var scrollActions = []widgets.Action{
 	{Key: "↑/↓ k/j", Label: "Scroll line", Enabled: true},
+	{Key: "←/→ h/l", Label: "Scroll sideways", Enabled: true},
 	{Key: "PgUp/PgDn", Label: "Scroll page", Enabled: true},
 	{Key: "Home/End", Label: "Top/Bottom", Enabled: true},
 }

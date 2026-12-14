@@ -5,8 +5,6 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/pramod/aur-curator/internal/lifecycle"
 )
 
@@ -26,17 +24,22 @@ func TestCardCountUnknown(t *testing.T) {
 }
 
 // #331 — Available values with multi-byte characters ("—", "…", "→")
-// keep the column aligned (padding by display width, not bytes).
+// keep the column aligned (padding by display width, not bytes): on one
+// page, the next column starts in the same place on every row. The
+// column's width is the page's (#457).
 func TestAvailableColumnAlignment(t *testing.T) {
-	var widths []int
+	var entries []LifecycleEntry
 	for _, avail := range []string{"—", "…", "?", "not on AUR", "1.1-1 → 1.2-1"} {
-		e := LifecycleEntry{Name: "pkg", Lifecycle: lifecycle.Merged, Available: avail}
-		row := strings.SplitN(NewLifecycleList([]LifecycleEntry{e}).Render(), "\n", 2)[0]
-		widths = append(widths, lipgloss.Width(row))
+		entries = append(entries, LifecycleEntry{Name: "pkg", Lifecycle: lifecycle.Merged, Available: avail, ConfirmedPublished: "Yes"})
 	}
-	for _, w := range widths {
-		if w != widths[0] {
-			t.Fatalf("row widths differ (column misaligned): %v", widths)
+	rows := strings.Split(strings.TrimRight(NewLifecycleList(entries).Render(), "\n"), "\n")
+	var starts []int
+	for _, row := range rows {
+		starts = append(starts, cellStart(t, row, "Yes"))
+	}
+	for _, s := range starts {
+		if s != starts[0] {
+			t.Fatalf("Published starts at %v (column misaligned)", starts)
 		}
 	}
 }

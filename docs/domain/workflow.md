@@ -356,9 +356,11 @@ same flow, from one shared implementation (#525). aur-curator first
 inspects every artifact of the last success (`domain.md` § Build →
 Confirmed), showing `Inspecting <package>…`, then opens a modal:
 
-- per artifact: its file name and sha256, then each category found with
-  its count, and up to 8 paths in all, in category order, then `… and N
-  more`; or, after a blank line, `Nothing with special power.`;
+- per artifact: its file name and the file's sha256, read with the
+  inspection (not the one in its artifact record, #565), then each
+  category found with its count, and up to 8 paths in all, in category
+  order, then `… and N more`; or, after a blank line, `Nothing with
+  special power.`;
 - `Has an install script (.INSTALL): v to read it.`, when one has it;
 - `Full list: a to go to the Artifacts tab.`, unless Confirm was pressed
   on the Artifacts tab, which already shows it (then `a` does nothing).
@@ -368,7 +370,13 @@ recorded; `a` ends it the same way and opens Package Details on the
 Artifacts tab; `v` opens the install script in the pager (as Review's
 `v`, escapes visible, #491) and returns to the modal. An artifact that
 could not be inspected is shown with its error; `y` stays available,
-since the inspection is information, not a gate.
+since the inspection is information, not a gate. The same holds for the
+checksum: a file whose sha256 is not the one its record holds (or whose
+record holds none) gets `⚠ not the file that was built: Publish will
+refuse it (rebuild, Confirm, Publish)` under it, and one that cannot be
+read `⚠ cannot read the file: <reason>` (also written to the error log).
+Publish refuses such a file anyway (#561); the line says so before the
+user confirms.
 
 The modal names the build it inspected; Confirm refuses if the last
 success has changed since (note 9).

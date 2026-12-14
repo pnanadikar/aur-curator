@@ -6,25 +6,41 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/lifecycle"
 	"github.com/pramod/aur-curator/internal/theme"
 )
 
-// AvailableColWidth is the Available column's width in cells. The
-// Dashboard uses it to pick a value that fits (#331).
+// AvailableColWidth is the Available column's greatest width in cells: a
+// version longer than it is cut with "…" (#331). A page whose values are
+// shorter takes only what they need (availableWidth, #457).
 const AvailableColWidth = 25
 
-// Column widths in cells. HeaderRow and Render share them, so the header's
-// labels sit over their columns (#448). State has no constant: its width
-// depends on the page (stateColWidth).
+// Column widths in cells. The table's layout (tableLayout) shares them
+// between HeaderRow and Render, so the header's labels sit over their
+// columns (#448). State has no constant: its width depends on the page
+// (stateLayout). Published, Risk and Local are as wide as their label or
+// longest value (#457).
 const (
 	nameColWidth       = 24
 	nextActionColWidth = 12
-	publishedColWidth  = 15
-	riskColWidth       = 10
-	localColWidth      = 8
+	publishedColWidth  = 9 // "Published"
+	riskColWidth       = 9 // "No review"
+	localColWidth      = 5 // "Local"
+)
+
+// The narrowest the shrinking columns get before columns are hidden
+// (#457): Available's versions are cut with "…" down to availableMinWidth
+// (or the page's own width when that is less); Package is never cut
+// below its page's longest name (nor its label).
+const (
+	availableMinWidth = 10
+	packageLabel      = "Package"
+	availableLabel    = "Available"
+	behindLabel       = "Behind"
+	columnGap         = "  "
 )
 
 // stateHeader is the State column's header label. The column is never
@@ -34,13 +50,6 @@ const stateHeader = "State"
 // StateColMaxWidth is the State column's greatest width in cells, versions
 // included (tui-dashboard-wireframe.md § State, #428).
 const StateColMaxWidth = 34
-
-// stateColWidth returns the State column's width for a page (see
-// stateLayout), so the header and the rows agree on every page (#448).
-func stateColWidth(entries []LifecycleEntry) int {
-	_, w := stateLayout(entries)
-	return w
-}
 
 // StateVersions are the versions the State column shows after the state
 // (tui-dashboard-wireframe.md § State, #428). Each is the PKGBUILD's
@@ -98,6 +107,24 @@ func stateParts(state lifecycle.State, v StateVersions) (base string, arrow bool
 // with "…". The state itself is never cut. The width is never less than
 // the header label, and with no rows it is the label's width.
 func stateLayout(entries []LifecycleEntry) (cells []string, width int) {
+	return stateLayoutMax(entries, StateColMaxWidth)
+}
+
+// stateLabelWidth is the narrowest the State column can be on a page: its
+// longest state label, never cut, or the header label (#457).
+func stateLabelWidth(entries []LifecycleEntry) int {
+	w := len(stateHeader)
+	for _, e := range entries {
+		w = max(w, lipgloss.Width(e.stateLabel()))
+	}
+	return w
+}
+
+// stateLayoutMax is stateLayout with the column at most maxW cells, for a
+// table short of space (#457); maxW is raised to stateLabelWidth, so the
+// state itself is never cut.
+func stateLayoutMax(entries []LifecycleEntry, maxW int) (cells []string, width int) {
+	maxW = max(maxW, stateLabelWidth(entries))
 	build := func(dropBase bool) ([]string, int) {
 		prefixes := make([]string, len(entries))
 		targets := make([]string, len(entries))
@@ -132,16 +159,29 @@ func stateLayout(entries []LifecycleEntry) (cells []string, width int) {
 	}
 
 	cells, width = build(false)
-	if width > StateColMaxWidth {
+	if width > maxW {
 		cells, width = build(true)
 	}
-	if width > StateColMaxWidth {
+	if width > maxW {
 		for i, c := range cells {
-			if lipgloss.Width(c) > StateColMaxWidth {
-				cells[i] = string([]rune(c)[:StateColMaxWidth-1]) + "…"
+			if lipgloss.Width(c) <= maxW {
+				continue
 			}
+			// Cut the versions, never the state. When no version
+			// character is left, the state alone, not the state and a
+			// lone "…" (#457).
+			label := entries[i].stateLabel()
+			if maxW <= lipgloss.Width(label) {
+				cells[i] = label
+				continue
+			}
+			cut := ansi.Truncate(c, maxW, "…")
+			if strings.TrimSpace(strings.TrimSuffix(cut, "…")[len(label):]) == "" {
+				cut = label
+			}
+			cells[i] = cut
 		}
-		width = StateColMaxWidth
+		width = maxW
 	}
 	return cells, width
 }
@@ -221,6 +261,8 @@ type LifecycleList struct {
 	filter   lifecycle.State // zero value means "all"
 	sortBy   string          // "name" or "updates"
 	search   string
+	// width is the cells the table may take; 0 means no limit (#457).
+	width int
 }
 
 // NewLifecycleList creates a LifecycleList from a set of lifecycle entries.
@@ -232,6 +274,16 @@ func NewLifecycleList(entries []LifecycleEntry) LifecycleList {
 		sortBy:   "name",
 	}
 }
+
+// SetWidth sets the cells the table may take, header and rows alike; 0
+// means no limit. When a page does not fit, its columns shrink and then
+// the lowest-priority ones are hidden (tableLayout, #457).
+func (l *LifecycleList) SetWidth(w int) {
+	l.width = max(w, 0)
+}
+
+// Width returns the width set by SetWidth; 0 means no limit.
+func (l LifecycleList) Width() int { return l.width }
 
 // SetPageSize sets the number of rows per page and resets the cursor.
 func (l *LifecycleList) SetPageSize(n int) {
@@ -426,15 +478,130 @@ func (l LifecycleList) sorted(entries []LifecycleEntry) []LifecycleEntry {
 	return sorted
 }
 
+// tableLayout is one page's columns: each width, which optional columns
+// are shown, and the State cells (#457). HeaderRow and Render both use
+// it, so the labels stay over their columns.
+type tableLayout struct {
+	name, state, avail int
+	stateCells         []string
+	behind             int // the Behind label or the widest ↑N
+
+	showAvail, showPub, showRisk, showLocal bool
+}
+
+// hideLevels is how many optional columns can be hidden: Local, then
+// Published, then Risk, then Available (#457). Package, State, Next Action
+// and Behind are never hidden.
+const hideLevels = 4
+
+// total is the widest line the layout draws: the header, or a row with
+// the widest ↑N.
+func (t tableLayout) total() int {
+	w := 2 + t.name + len(columnGap) + t.state + len(columnGap) + nextActionColWidth
+	for _, c := range []struct {
+		shown bool
+		width int
+	}{{t.showAvail, t.avail}, {t.showPub, publishedColWidth}, {t.showRisk, riskColWidth}, {t.showLocal, localColWidth}} {
+		if c.shown {
+			w += len(columnGap) + c.width
+		}
+	}
+	return w + len(columnGap) + t.behind
+}
+
+// layout lays out a page within the list's width (tui-dashboard-wireframe.md
+// § Column Widths, #457): with the fewest columns hidden that lets the
+// page fit, or all four hidden when nothing else does. With no width set,
+// every column is at its preferred width.
+func (l LifecycleList) layout(entries []LifecycleEntry) tableLayout {
+	for hidden := 0; ; hidden++ {
+		t := fitLayout(entries, l.width, hidden)
+		if l.width == 0 || t.total() <= l.width || hidden == hideLevels {
+			return t
+		}
+	}
+}
+
+// fitLayout lays out a page with hidden optional columns hidden, then
+// gives up space in order until it fits in width: State drops its base
+// versions and then cuts them (stateLayoutMax), Available cuts its
+// versions down to availableMinWidth, Package cuts names down to the
+// page's longest one. 0 means no limit.
+func fitLayout(entries []LifecycleEntry, width, hidden int) tableLayout {
+	t := tableLayout{
+		name:      nameColWidth,
+		avail:     availableWidth(entries),
+		behind:    len(behindLabel),
+		showLocal: hidden < 1,
+		showPub:   hidden < 2,
+		showRisk:  hidden < 3,
+		showAvail: hidden < 4,
+	}
+	for _, e := range entries {
+		if e.Updates > 0 {
+			t.behind = max(t.behind, lipgloss.Width(behindText(e.Updates)))
+		}
+	}
+	t.stateCells, t.state = stateLayout(entries)
+	if width == 0 {
+		return t
+	}
+	if over := t.total() - width; over > 0 {
+		t.stateCells, t.state = stateLayoutMax(entries, t.state-over)
+	}
+	if over := t.total() - width; over > 0 && t.showAvail {
+		t.avail = max(min(availableMinWidth, t.avail), t.avail-over)
+	}
+	if over := t.total() - width; over > 0 {
+		t.name = max(longestName(entries), t.name-over)
+	}
+	return t
+}
+
+// availableWidth is the Available column's width on a page: its longest
+// value, at least the label, at most AvailableColWidth. A page of "—"
+// takes 9 cells, not 25 (#457).
+func availableWidth(entries []LifecycleEntry) int {
+	w := len(availableLabel)
+	for _, e := range entries {
+		w = max(w, lipgloss.Width(e.Available))
+	}
+	return min(w, AvailableColWidth)
+}
+
+// longestName is the narrowest the Package column gets on a page: its
+// longest name, at most nameColWidth, or the label.
+func longestName(entries []LifecycleEntry) int {
+	w := len(packageLabel)
+	for _, e := range entries {
+		w = max(w, min(lipgloss.Width(string(e.Name)), nameColWidth))
+	}
+	return w
+}
+
+// behindText is the Behind cell for n commits behind.
+func behindText(n int) string { return "↑" + strconv.Itoa(n) }
+
+// cutTo cuts s to w cells, marking the cut with "…", and pads it to w.
+// By characters, never bytes: "→", "…" and "—" are several bytes but one
+// cell (#325, #331, #351).
+func cutTo(s string, w int) string {
+	if lipgloss.Width(s) > w {
+		r := []rune(s)
+		s = string(r[:max(w-1, 0)]) + "…"
+	}
+	return padRight(s, w)
+}
+
 // Render renders the package list with cursor, lifecycle status, and
-// upstream update count columns.
+// upstream update count columns, laid out to the list's width (#457).
 func (l LifecycleList) Render() string {
 	entries := l.VisibleEntries()
 	if len(entries) == 0 {
 		return theme.SubtleStyle().Render("No packages match the current filter.")
 	}
 
-	stateCells, stateWidth := stateLayout(entries)
+	t := l.layout(entries)
 
 	var b strings.Builder
 	for i, e := range entries {
@@ -445,19 +612,16 @@ func (l LifecycleList) Render() string {
 			prefix = "  "
 		}
 
-		// Name column: always exactly nameColWidth cells. Padding uses display
-		// width, not bytes — "…" is 3 bytes but 1 cell (#325). AUR names are
-		// ASCII, so slicing by bytes cannot split a character.
-		name := string(e.Name)
-		if lipgloss.Width(name) > nameColWidth {
-			name = name[:nameColWidth-1] + "…"
-		}
-		nameCol := prefix + theme.HeaderStyle().Render(name) + strings.Repeat(" ", max(nameColWidth-lipgloss.Width(name), 0))
+		// Name column: always exactly t.name cells, cut with "…". AUR names
+		// are ASCII, so cutting by characters is cutting by cells (#325).
+		name := cutTo(string(e.Name), t.name)
+		trimmed := strings.TrimRight(name, " ")
+		nameCol := prefix + theme.HeaderStyle().Render(trimmed) + name[len(trimmed):]
 
 		lifecycleStyle := lifecycleStyle(e.Lifecycle)
 		// The warning mark in the error colour, the state in its colour,
 		// then its versions unstyled (#428, #404).
-		st := stateCells[i]
+		st := t.stateCells[i]
 		label := e.stateLabel()
 		var lifecycleCol string
 		if e.Warning {
@@ -467,83 +631,65 @@ func (l LifecycleList) Render() string {
 			lifecycleCol = lifecycleStyle.Render(label)
 		}
 		lifecycleCol += st[len(label):]
-		lifecycleCol += strings.Repeat(" ", max(stateWidth-lipgloss.Width(st), 0))
+		lifecycleCol += strings.Repeat(" ", max(t.state-lipgloss.Width(st), 0))
 
-		// Cut by characters and pad by display width: "—" is 3 bytes but
-		// 1 cell (#325, #351).
+		// Next Action values fit the column; cut without a mark, as
+		// before (#351).
 		na := e.NextAction
 		if r := []rune(na); len(r) > nextActionColWidth {
 			na = string(r[:nextActionColWidth])
 		}
-		nextActionCol := padRight(na, nextActionColWidth)
+		cols := []string{nameCol, lifecycleCol, padRight(na, nextActionColWidth)}
 
-		// Cut by characters, never bytes ("→", "…", "—" are multi-byte),
-		// and mark the cut (#331).
-		avail := e.Available
-		if r := []rune(avail); len(r) > AvailableColWidth {
-			avail = string(r[:AvailableColWidth-1]) + "…"
+		if t.showAvail {
+			cols = append(cols, cutTo(e.Available, t.avail))
 		}
-		availableCol := avail + strings.Repeat(" ", max(AvailableColWidth-lipgloss.Width(avail), 0))
 
-		cp := e.ConfirmedPublished
-		if len(cp) > publishedColWidth {
-			cp = cp[:publishedColWidth]
+		if t.showPub {
+			var confPubStyle lipgloss.Style
+			switch e.ConfirmedPublished {
+			case "Yes":
+				confPubStyle = theme.SubtleStyle().Foreground(lipgloss.Color("42"))
+			case "Confirmed":
+				confPubStyle = theme.SubtleStyle().Foreground(lipgloss.Color("220"))
+			default:
+				confPubStyle = theme.DimmedStyle()
+			}
+			cols = append(cols, confPubStyle.Render(cutTo(e.ConfirmedPublished, publishedColWidth)))
 		}
-		confPubCol := cp + strings.Repeat(" ", publishedColWidth-len(cp))
 
-		var confPubStyle lipgloss.Style
-		switch e.ConfirmedPublished {
-		case "Yes":
-			confPubStyle = theme.SubtleStyle().Foreground(lipgloss.Color("42"))
-		case "Confirmed":
-			confPubStyle = theme.SubtleStyle().Foreground(lipgloss.Color("220"))
-		default:
-			confPubStyle = theme.DimmedStyle()
+		if t.showRisk {
+			var riskStyle lipgloss.Style
+			switch e.Risk {
+			case "HIGH":
+				riskStyle = theme.SubtleStyle().Foreground(lipgloss.Color("203"))
+			case "MEDIUM":
+				riskStyle = theme.SubtleStyle().Foreground(lipgloss.Color("220"))
+			case "LOW", "NONE":
+				riskStyle = theme.SubtleStyle().Foreground(lipgloss.Color("34"))
+			default:
+				riskStyle = theme.DimmedStyle()
+			}
+			cols = append(cols, riskStyle.Render(cutTo(e.Risk, riskColWidth)))
 		}
-		confPubCol = confPubStyle.Render(confPubCol)
 
-		r := e.Risk
-		if len(r) > riskColWidth {
-			r = r[:riskColWidth]
+		if t.showLocal {
+			// Local: commits on master not on upstream. The header names
+			// the column (#448): blank when none, the count when some, "?"
+			// when the check failed.
+			localText := ""
+			switch {
+			case e.LocalCommitsUnknown:
+				localText = "?"
+			case e.LocalCommits > 0:
+				localText = strconv.Itoa(e.LocalCommits)
+			}
+			cols = append(cols, theme.SubtleStyle().Foreground(lipgloss.Color("220")).Render(cutTo(localText, localColWidth)))
 		}
-		riskCol := r + strings.Repeat(" ", riskColWidth-len(r))
 
-		var riskStyle lipgloss.Style
-		switch e.Risk {
-		case "HIGH":
-			riskStyle = theme.SubtleStyle().Foreground(lipgloss.Color("203"))
-		case "MEDIUM":
-			riskStyle = theme.SubtleStyle().Foreground(lipgloss.Color("220"))
-		case "LOW", "NONE":
-			riskStyle = theme.SubtleStyle().Foreground(lipgloss.Color("34"))
-		default:
-			riskStyle = theme.DimmedStyle()
-		}
-		riskCol = riskStyle.Render(riskCol)
-
-		// Local: commits on master not on upstream. The header names the
-		// column (#448): blank when none, the count when some, "?" when the
-		// check failed.
-		localText := ""
-		switch {
-		case e.LocalCommitsUnknown:
-			localText = "?"
-		case e.LocalCommits > 0:
-			localText = strconv.Itoa(e.LocalCommits)
-		}
-		if len(localText) > localColWidth {
-			localText = localText[:localColWidth]
-		}
-		localCol := theme.SubtleStyle().Foreground(lipgloss.Color("220")).Render(localText + strings.Repeat(" ", localColWidth-len(localText)))
-
-		updatesCol := ""
+		b.WriteString(strings.Join(cols, columnGap))
 		if e.Updates > 0 {
-			updatesCol = theme.SubtleStyle().Render("↑" + strconv.Itoa(e.Updates))
-		}
-
-		b.WriteString(lipgloss.JoinHorizontal(lipgloss.Top, nameCol, "  ", lifecycleCol, "  ", nextActionCol, "  ", availableCol, "  ", confPubCol, "  ", riskCol, "  ", localCol))
-		if updatesCol != "" {
-			b.WriteString("  " + updatesCol)
+			b.WriteString(columnGap + theme.SubtleStyle().Render(behindText(e.Updates)))
 		}
 		b.WriteString("\n")
 	}
@@ -555,22 +701,32 @@ func (l LifecycleList) Render() string {
 
 // HeaderRow returns the row that names the columns, for the current page
 // (tui-dashboard-wireframe.md § Header Row, #448). Each label starts where
-// its column starts: Package after the two-cell cursor prefix, State at
-// the page's State width. Behind labels the trailing ↑N count, which has
-// no fixed width because it is last. The header is returned even when no
-// rows match the filter, so the layout does not move.
+// its column starts: Package after the two-cell cursor prefix, the others
+// at the page's layout (#457), hidden columns' labels hidden. Behind
+// labels the trailing ↑N count, which has no fixed width because it is
+// last. The header is returned even when no rows match the filter, so the
+// layout does not move.
 func (l LifecycleList) HeaderRow() string {
+	t := l.layout(l.VisibleEntries())
 	labels := []string{
-		"  " + padRight("Package", nameColWidth),
-		padRight(stateHeader, stateColWidth(l.VisibleEntries())),
+		"  " + padRight(packageLabel, t.name),
+		padRight(stateHeader, t.state),
 		padRight("Next Action", nextActionColWidth),
-		padRight("Available", AvailableColWidth),
-		padRight("Published", publishedColWidth),
-		padRight("Risk", riskColWidth),
-		padRight("Local", localColWidth),
-		"Behind",
 	}
-	return theme.SubtleStyle().Render(strings.Join(labels, "  "))
+	if t.showAvail {
+		labels = append(labels, padRight(availableLabel, t.avail))
+	}
+	if t.showPub {
+		labels = append(labels, padRight("Published", publishedColWidth))
+	}
+	if t.showRisk {
+		labels = append(labels, padRight("Risk", riskColWidth))
+	}
+	if t.showLocal {
+		labels = append(labels, padRight("Local", localColWidth))
+	}
+	labels = append(labels, behindLabel)
+	return theme.SubtleStyle().Render(strings.Join(labels, columnGap))
 }
 
 func lifecycleStyle(s lifecycle.State) lipgloss.Style {
