@@ -1,3 +1,6 @@
+// Package policy maps each finding's category to a severity and rolls a
+// review's findings up into its risk assessment (risk-analysis.md). An
+// unmapped category is High and is reported, never a silent Low (#475).
 package policy
 
 import (

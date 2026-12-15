@@ -22,7 +22,6 @@ type SummaryCard struct {
 type Card struct {
 	Label   string
 	Count   int
-	IsStub  bool // when true, renders as "— / not yet implemented" instead of a number
 	Unknown bool // when true, renders "?" instead of Count: it could not be determined (#331)
 }
 
@@ -50,22 +49,13 @@ func RenderCards(cards []SummaryCard) string {
 		selected := c.selected
 
 		var card string
-		if c.IsStub {
-			raw := c.Label + ": \u2014"
-			if selected {
-				card = theme.ActiveTabStyle().Render("[ " + raw + " ]")
-			} else {
-				card = theme.DimmedStyle().Render(raw)
-			}
+		raw := c.Label + ": " + cardCount(c.Card)
+		if selected {
+			card = theme.ActiveTabStyle().Render("[ " + raw + " ]")
 		} else {
-			raw := c.Label + ": " + cardCount(c.Card)
-			if selected {
-				card = theme.ActiveTabStyle().Render("[ " + raw + " ]")
-			} else {
-				card = lipgloss.NewStyle().
-					Foreground(lipgloss.Color("15")).
-					Render(raw)
-			}
+			card = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("15")).
+				Render(raw)
 		}
 
 		parts = append(parts, card)

@@ -1,3 +1,7 @@
+// Package activitylog appends one line per lifecycle event (a review
+// decision, a merge, a build, a publish) to the user's activity log, the
+// audit trail of what was done to which package and when. It is
+// best-effort: a failed write never stops the action it records.
 package activitylog
 
 import (

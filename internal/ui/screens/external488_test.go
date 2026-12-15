@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -113,7 +114,13 @@ func TestOpenPagerWritesPlainPrivateFileAndRemovesIt(t *testing.T) {
 	f := useFakeExec(t)
 
 	styled := "\x1b[32m+curl x | sh\x1b[0m \x1b[31m\\x1b\x1b[0m[2K"
-	openPager("foo", pagerName("Diff", true), styled)
+	cmd := openPager("foo", pagerName("Diff", true), styled)
+	// Nothing is written until the command runs: openPager is called
+	// from Update, which does no I/O (#577).
+	if entries, _ := os.ReadDir(os.Getenv("TMPDIR")); len(entries) != 0 || f.cmd != nil {
+		t.Fatalf("openPager wrote %d file(s) or started the pager before its command ran", len(entries))
+	}
+	cmd()
 
 	path := f.cmd.Args[len(f.cmd.Args)-1]
 	if !strings.HasPrefix(path, os.Getenv("TMPDIR")) || !strings.HasSuffix(path, "-diff.diff") ||
@@ -135,6 +142,21 @@ func TestOpenPagerWritesPlainPrivateFileAndRemovesIt(t *testing.T) {
 	f.fn(nil)
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Errorf("temp file still there after the pager exited: %v", err)
+	}
+}
+
+// A temp file that cannot be written is reported as the pager failing,
+// from the command, and no pager starts (#577).
+func TestOpenPagerWriteFails577(t *testing.T) {
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	f := useFakeExec(t)
+	msg := openPager("foo", "diff.diff", "x")()
+	done, ok := msg.(msgs.ToolDoneMsg)
+	if !ok || done.What != "Pager" || done.Pkg != "foo" || done.Err == nil {
+		t.Fatalf("msg = %#v, want a failed Pager ToolDoneMsg", msg)
+	}
+	if f.cmd != nil {
+		t.Fatal("the pager started")
 	}
 }
 

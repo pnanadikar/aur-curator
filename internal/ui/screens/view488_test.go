@@ -10,9 +10,14 @@ import (
 	"github.com/pramod/aur-curator/internal/git"
 )
 
-// pagerFile returns the file a fake pager was given, and its content.
-func pagerFile(t *testing.T, f *fakeExec) (string, string) {
+// pagerFile runs the command a key returned, which writes the file and
+// starts the pager (#577), and returns the file the fake pager was given,
+// and its content.
+func pagerFile(t *testing.T, f *fakeExec, cmd tea.Cmd) (string, string) {
 	t.Helper()
+	if cmd != nil {
+		cmd()
+	}
 	if f.cmd == nil {
 		t.Fatal("no pager started")
 	}
@@ -44,10 +49,11 @@ func TestReviewViewKey488(t *testing.T) {
 			m.findingsPane.SetContent("\x1b[2mFindings point at changes\x1b[0m")
 		}
 
-		if _, cmd := pressKey(t, m, "v"); cmd == nil {
+		_, cmd := pressKey(t, m, "v")
+		if cmd == nil {
 			t.Fatalf("tab %s: v ran nothing", tt.tab)
 		}
-		path, content := pagerFile(t, f)
+		path, content := pagerFile(t, f, cmd)
 		if !strings.HasSuffix(path, tt.suffix) {
 			t.Errorf("tab %s: file %q, want suffix %q", tt.tab, path, tt.suffix)
 		}
@@ -72,8 +78,8 @@ func TestReviewViewKeepsEscapes488(t *testing.T) {
 	m := loaded488(t, t.TempDir(), "base1")
 	m.diffPane.SetFiles([]git.FileDiff{{Path: "PKGBUILD", Patch: "diff --git a/PKGBUILD b/PKGBUILD\n+# \x1b[2K\rok \u202e"}})
 
-	pressKey(t, m, "v")
-	_, content := pagerFile(t, f)
+	_, cmd := pressKey(t, m, "v")
+	_, content := pagerFile(t, f, cmd)
 	if want := `+# \x1b[2K\rok \u202e`; !strings.Contains(content, want) {
 		t.Errorf("content misses %q:\n%q", want, content)
 	}
@@ -98,7 +104,7 @@ func TestDetailViewKey488(t *testing.T) {
 		t.Fatal("v ran nothing")
 	}
 	_ = updated
-	path, content := pagerFile(t, f)
+	path, content := pagerFile(t, f, cmd)
 	if !strings.HasSuffix(path, "-build-log.txt") || !strings.Contains(path, "aur-curator-test-pkg-") {
 		t.Errorf("path = %q", path)
 	}

@@ -1,3 +1,6 @@
+// Package theme holds the TUI's colours and styles (Lip Gloss), and the
+// style of escaped characters (escaped.go), so every screen draws the
+// same thing the same way.
 package theme
 
 import "github.com/charmbracelet/lipgloss"

@@ -1124,10 +1124,7 @@ func renderCommitsContent(commits []git.Commit) string {
 
 	var b strings.Builder
 	for _, c := range commits {
-		hash := c.Hash
-		if len(hash) > 8 {
-			hash = hash[:8]
-		}
+		hash := git.ShortHash(c.Hash)
 		// Author and subject are the committer's text: escaped, never
 		// raw (#491).
 		line := fmt.Sprintf("  %s  %s  %s  %s",
@@ -1166,20 +1163,11 @@ func renderBuildLogContent(header, buildLogContent string) string {
 // e.g. "6 Nov 2026 20:13" (tui-package-details.md § Build Log).
 const buildHeaderTime = "2 Jan 2006 15:04"
 
-// shortCommit is the 8-character form of a commit used in build headers
-// and update notes, as on the Commits tab.
-func shortCommit(commit string) string {
-	if len(commit) > 8 {
-		return commit[:8]
-	}
-	return commit
-}
-
 // buildIdentity is a build's header line: its commit, start time and,
 // with withStatus, its status (tui-package-details.md § Build Log, § Artifacts,
 // #507).
 func buildIdentity(b *domain.Build, withStatus bool) string {
-	commit := shortCommit(b.ReviewedCommit)
+	commit := git.ShortHash(b.ReviewedCommit)
 	if commit == "" {
 		commit = "—"
 	}
@@ -1199,10 +1187,10 @@ func updateNote(builtCommit, headCommit string, review *domain.Review, mergeKnow
 		return ""
 	}
 	if headCommit != "" && headCommit != builtCommit {
-		return fmt.Sprintf("An update merged since (%s) is not built yet.", shortCommit(headCommit))
+		return fmt.Sprintf("An update merged since (%s) is not built yet.", git.ShortHash(headCommit))
 	}
 	if review != nil && review.UpstreamCommit != "" && review.Status != domain.ReviewRejected && mergeKnown && !isMerged {
-		return fmt.Sprintf("An update fetched since (%s) is not built yet.", shortCommit(review.UpstreamCommit))
+		return fmt.Sprintf("An update fetched since (%s) is not built yet.", git.ShortHash(review.UpstreamCommit))
 	}
 	return ""
 }

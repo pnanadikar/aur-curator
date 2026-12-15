@@ -465,14 +465,9 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 			return m, nil
 		}
 		if key.Matches(keyMsg, m.keys.nextCardKey) {
-			// Cycle to next implemented card, skipping stubs (no predicate entry).
-			for {
-				m.cardSel = (m.cardSel + 1) % len(cardIDs())
-				m.cardID = cardIDFromIndex(m.cardSel)
-				if m.cardFilterMap[m.cardID] != nil {
-					break
-				}
-			}
+			// Every card has a predicate (cardFilterMap), so the next
+			// card is always the next one, wrapping to the first.
+			m.cardSel = (m.cardSel + 1) % len(cardIDs())
 			ctx := trace.Start(context.Background(), "next_card")
 			m.applyCardFilter()
 			m.buildEntries(ctx, "next_card")
@@ -480,14 +475,7 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 			return m, nil
 		}
 		if key.Matches(keyMsg, m.keys.prevCardKey) {
-			// Cycle to previous implemented card, skipping stubs.
-			for {
-				m.cardSel = (m.cardSel - 1 + len(cardIDs())) % len(cardIDs())
-				m.cardID = cardIDFromIndex(m.cardSel)
-				if m.cardFilterMap[m.cardID] != nil {
-					break
-				}
-			}
+			m.cardSel = (m.cardSel - 1 + len(cardIDs())) % len(cardIDs())
 			ctx := trace.Start(context.Background(), "prev_card")
 			m.applyCardFilter()
 			m.buildEntries(ctx, "prev_card")
@@ -993,15 +981,7 @@ func (m *DashboardModel) highestSeverityForFindings(findings []domain.Finding) s
 
 func (m *DashboardModel) applyCardFilter() {
 	m.cardID = cardIDFromIndex(m.cardSel)
-	filter := m.cardFilterMap[m.cardID]
-	if filter == nil {
-		m.cardFilter = nil
-		m.toolbar.SetFilter("")
-		m.toolbar.SetSortEnabled(false)
-		m.pkgList.SetFilter("")
-		return
-	}
-	m.cardFilter = filter
+	m.cardFilter = m.cardFilterMap[m.cardID]
 	m.toolbar.SetFilter(cardFilterText(m.cardID))
 	m.toolbar.SetSortEnabled(m.cardID == CardPackages)
 	m.pkgList.SetFilter("")

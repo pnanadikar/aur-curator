@@ -10,8 +10,10 @@ import (
 )
 
 // TestScanFixture checks the scanner against testdata/fixture: every
-// identifier named *Missing is reported, nothing else is, and the test
-// file and hidden directory are not scanned.
+// identifier named *Missing is reported, and the packages sub and
+// doctestonly, which have no package comment in a non-test file (#577);
+// nothing else is, and the test file and hidden directory are not
+// scanned.
 func TestScanFixture(t *testing.T) {
 	t.Parallel()
 
@@ -39,6 +41,8 @@ func TestScanFixture(t *testing.T) {
 		"TypeMissing",
 		"VarAlsoMissing",
 		"VarMissing",
+		"doctestonly",
+		"sub",
 	}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("reported:\n  %s\nwant:\n  %s\noutput:\n%s", strings.Join(got, "\n  "), strings.Join(want, "\n  "), out.String())

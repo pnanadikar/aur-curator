@@ -82,7 +82,6 @@ running aur-curator per workspace.
 | `AUR` | `*aurinfo.Client` | AUR RPC version checks |
 | `SandboxPaths` | the `build.SandboxPaths` the `Builder` was made from | `check` 4 runs `build.CheckSandbox` with them, so it tests the sandbox a build gets (#496) |
 | `Config` | the whole `WorkspaceConfig` | read by App and screens (paths, `AutoMerge`) |
-| `RepoStore` | `nil` placeholder | unused |
 
 ### Principles
 
@@ -916,8 +915,7 @@ known; fix it under its own issue, not as a side effect.
 - **Large files.** `screens/dashboard.go` (~1,360 lines), `screens/detail.go`
   (~1,170) and `ui/app.go` (~1,030, with six near-identical request cases in
   `update`).
-- **Unused or unread pieces:** `Dependencies.RepoStore`, `OperationLogMsg`
-  and `OperationsQueue.AppendLog` (#407); `PolicyConfig` overrides; the
-  Settings screen.
+- **Unused or unread pieces:** `PolicyConfig` overrides; the Settings
+  screen.
 - **`OperationCompletedMsg.Result` is `any`**, narrowed by kind at each
   use. Revisit if per-kind result types become worth it.

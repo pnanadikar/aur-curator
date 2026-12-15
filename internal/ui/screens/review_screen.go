@@ -945,33 +945,26 @@ func reviewRangeLabel(diff git.GitDiff) string {
 	}
 	base := "(new)"
 	if diff.BaseCommit != "" {
-		base = shortSHA(diff.BaseCommit)
+		base = git.ShortHash(diff.BaseCommit)
 	}
-	return base + " → " + shortSHA(diff.UpstreamCommit)
+	return base + " → " + git.ShortHash(diff.UpstreamCommit)
 }
 
 // replacedNoticeText is the toast shown when a reload brings a different
 // review than the one on screen (#399).
 func replacedNoticeText(oldCommit, newCommit string) string {
 	return fmt.Sprintf("A new upstream commit arrived (%s → %s). This review was replaced; review the new changes.",
-		shortSHA(oldCommit), shortSHA(newCommit))
+		git.ShortHash(oldCommit), git.ShortHash(newCommit))
 }
 
 // reviewChangedText is the banner text after the engine refused an
 // analysis or decision because the stored review changed (#399).
 func reviewChangedText(version, commit string) string {
-	now := shortSHA(commit)
+	now := git.ShortHash(commit)
 	if version != "" {
 		now = version + ", " + now
 	}
 	return fmt.Sprintf("The review changed while you were viewing it (now %s). Nothing was recorded. The screen has been reloaded — review the new changes and decide again.", now)
-}
-
-func shortSHA(value string) string {
-	if len(value) <= 7 {
-		return value
-	}
-	return value[:7]
 }
 
 func statusTitle(status domain.ReviewStatus) string {

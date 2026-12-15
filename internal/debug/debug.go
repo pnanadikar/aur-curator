@@ -1,3 +1,6 @@
+// Package debug is the --debug-log logger: namespaced lines for
+// developers, written only when the flag is given, a no-op otherwise.
+// User-facing failures go to internal/errorlog instead.
 package debug
 
 import (

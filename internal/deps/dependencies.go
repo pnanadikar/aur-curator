@@ -1,3 +1,8 @@
+// Package deps is the composition root: NewDependencies builds the
+// stores, the git provider, the review, build and publish engines, the
+// inspector and the AUR client from the config. The TUI gets everything
+// it uses from here, injected, never constructed inline (AGENTS.md
+// § Architecture Rules).
 package deps
 
 import (
@@ -32,7 +37,6 @@ type Dependencies struct {
 	Builder     build.Builder
 	Repo        domain.PackageRepository
 	Publisher   publish.Publisher
-	RepoStore   interface{} // RepositoryStore placeholder (WP2)
 	ReviewDB    domain.ReviewStore
 	BuildDB     domain.BuildStore
 	ArtifactDB  domain.ArtifactStore
@@ -97,7 +101,6 @@ func NewDependencies(
 			SigningStatus: "", // reserved for future signing support (roadmap Phase 3)
 		},
 		Publisher:   publish.NewPublisher(buildStore, artStore, domain.PackageRepository{Location: cfg.RepositoryPath}, cfg.RootPath, cfg.RepoDBName),
-		RepoStore:   interface{}(nil), // RepositoryStore placeholder (WP2)
 		ReviewDB:    reviewStore,
 		BuildDB:     buildStore,
 		ArtifactDB:  artStore,

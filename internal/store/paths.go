@@ -1,3 +1,7 @@
+// Package store names every path under a workspace's .aur-curator/
+// directory: the per-package review, build and artifact records, build
+// logs and the workspace's logs. The JSON stores themselves are in
+// internal/store/json.
 package store
 
 import (

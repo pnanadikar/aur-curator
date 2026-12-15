@@ -31,7 +31,7 @@ help:
 		'  test-sandbox Build hostile fixture PKGBUILDs in the real sandbox (bwrap, makepkg; not as root)' \
 		'  lint         Run tracecheck and doccheck, then golangci-lint run ./... (gosec included)' \
 		'  tracecheck   Report trace.Log, activitylog.Log and procgroup.Run calls with unpaired key/value args' \
-		'  doccheck     Report exported identifiers without a doc comment' \
+		'  doccheck     Report exported identifiers and packages without a doc comment' \
 		'  vuln         Run govulncheck (pinned) over ./...; needs the network' \
 		'  vet          Run go vet ./...' \
 		'  vet-all      Run vet, build and test' \

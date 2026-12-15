@@ -1,3 +1,7 @@
+// Package lifecycle derives a package's state (Not Reviewed, Review
+// Pending, Approved, Merged, Built, Confirmed, Published, Rejected) from
+// its review, git and build records. The state is always derived, never
+// stored (workflow.md § State Transitions).
 package lifecycle
 
 import "github.com/pramod/aur-curator/internal/domain"

@@ -1,3 +1,7 @@
+// Package jsonstore keeps reviews, builds and artifacts as JSON files
+// under .aur-curator/, written atomically (a temp file, fsync, rename).
+// The files are on-disk state, a public interface: a format change needs
+// a migration (AGENTS.md § Architecture Rules).
 package jsonstore
 
 import (

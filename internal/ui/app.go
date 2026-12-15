@@ -1,3 +1,7 @@
+// Package ui is the TUI's shell: App owns navigation, the header, the
+// operations queue and panel, and routes messages to the screens in
+// internal/ui/screens. It calls the rest of the program through the
+// interfaces in internal/deps (developer-guide.md).
 package ui
 
 import (
@@ -670,15 +674,21 @@ func (a App) handleRequest(msg tea.Msg) (App, tea.Cmd, bool) {
 	return next, cmd, true
 }
 
+// withCancel is context.WithCancel; a test replaces it to see that a
+// rejected request's cancel function is called (#577).
+var withCancel = context.WithCancel
+
 // enqueueRequest queues op and starts it if nothing is running, with a
 // toast when it is already queued or has operations ahead of it. It wraps
 // op.TraceCtx with context.WithCancel and stores the cancel function on
-// the Operation, for ^T.
+// the Operation, for ^T. A request refused as already queued has its
+// context cancelled at once: nothing else holds it (#577).
 func (a App) enqueueRequest(op Operation) (App, tea.Cmd) {
-	ctx, cancel := context.WithCancel(op.TraceCtx)
+	ctx, cancel := withCancel(op.TraceCtx)
 	op.TraceCtx, op.Cancel = ctx, cancel
 	ok, depth := a.ops.Enqueue(op)
 	if !ok {
+		cancel()
 		return a.setToast("Already queued: " + string(op.Pkg))
 	}
 	a, queueCmd := a.drainQueueCmd()
@@ -1020,7 +1030,7 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("build: failed to check merge state for %s: %w", op.Pkg, err), TraceCtx: ctx}
 			}
 			if !merged {
-				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("build: %s not yet merged (reviewed commit %s is not in master)", op.Pkg, shortSHA(review.UpstreamCommit)), TraceCtx: ctx}
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("build: %s not yet merged (reviewed commit %s is not in master)", op.Pkg, git.ShortHash(review.UpstreamCommit)), TraceCtx: ctx}
 			}
 			// Recorded in the activity log: the UI asked for confirmation if
 			// there were local commits not on upstream (workflow.md § Local
@@ -1109,7 +1119,7 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 			case res.EmptyResult:
 				return msgs.OperationCompletedMsg{OpID: op.ID, TraceCtx: ctx}
 			case res.ReviewStarted:
-				return msgs.OperationCompletedMsg{OpID: op.ID, Result: fmt.Sprintf("New upstream commit %s — review started", shortSHA(res.ReviewCommit)), TraceCtx: ctx}
+				return msgs.OperationCompletedMsg{OpID: op.ID, Result: fmt.Sprintf("New upstream commit %s — review started", git.ShortHash(res.ReviewCommit)), TraceCtx: ctx}
 			case res.Changed:
 				return msgs.OperationCompletedMsg{OpID: op.ID, Result: fmt.Sprintf("Upstream changed (refs: %s → %s)", res.Before, res.After), TraceCtx: ctx}
 			default:
@@ -1235,14 +1245,4 @@ func (a App) drainQueueCmd() (App, tea.Cmd) {
 	a.ops.MarkStarted(op)
 	a.gens = a.gens.Bump(op.Pkg) // a writer starts (#404)
 	return a, a.executeOperation(op)
-}
-
-// shortSHA returns the first 7 characters of a commit hash, or the whole
-// string if it is shorter. Same rule as screens.shortSHA in
-// review_screen.go; the copies are tracked for consolidation in #407.
-func shortSHA(commit string) string {
-	if len(commit) > 7 {
-		return commit[:7]
-	}
-	return commit
 }

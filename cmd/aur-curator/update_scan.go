@@ -59,6 +59,13 @@ type pkgReason struct {
 // every run, so it does not affect the exit status (workflow.md § Update).
 const reasonNotOnAUR = "not on the AUR"
 
+// pendingCurrentLine is what update prints for a pending review that
+// covers the AUR's current commit (workflow.md § Scan; "commit" since
+// #442 compares commits, #577).
+func pendingCurrentLine(pkg domain.PackageName) string {
+	return string(pkg) + ": review pending; it covers the AUR's current commit."
+}
+
 // rejectedReasons turns the directories the catalog rejected (#504) into
 // update's "not checked" entries. The reason is pkgname.Check's error,
 // which names the directory and the rule.

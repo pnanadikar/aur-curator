@@ -972,7 +972,7 @@ func TestOperationKindLane(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// CMD-056 — MarkStarted, AppendLog, MarkCompleted, MarkFailed
+// CMD-056 — MarkStarted, MarkCompleted, MarkFailed
 // ---------------------------------------------------------------------------
 
 func TestMarkStarted(t *testing.T) {
@@ -1034,28 +1034,6 @@ func TestMarkFailed(t *testing.T) {
 	}
 	if ls.Log[1].Message != "build failed" {
 		t.Fatalf("Log[1].Message = %q, want %q", ls.Log[1].Message, "build failed")
-	}
-}
-
-func TestAppendLog(t *testing.T) {
-	t.Parallel()
-
-	var q OperationsQueue
-	op := Operation{ID: "op-1", Kind: OpAnalyze, Pkg: "test"}
-
-	q.MarkStarted(op)
-	q.AppendLog(op, "Running analyzer: shell")
-	q.AppendLog(op, "Running analyzer: checksum")
-
-	ls := q.LaneState(LaneAnalyze)
-	if len(ls.Log) != 3 {
-		t.Fatalf("Log length = %d, want 3", len(ls.Log))
-	}
-	if ls.Log[1].Message != "Running analyzer: shell" {
-		t.Fatalf("Log[1].Message = %q, want %q", ls.Log[1].Message, "Running analyzer: shell")
-	}
-	if ls.Log[2].Message != "Running analyzer: checksum" {
-		t.Fatalf("Log[2].Message = %q, want %q", ls.Log[2].Message, "Running analyzer: checksum")
 	}
 }
 

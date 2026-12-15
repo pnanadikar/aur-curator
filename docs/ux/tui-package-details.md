@@ -169,7 +169,7 @@ zero-width character in an author or subject shows as an escape in the
 error style (`tui-review.md` § Escaped Characters, #491):
 
 ```text
-  635e8660  Yigit Sever  upgpkg: pfetch 1.11.0-1  2026-06-10T01:43:29+03:00
+  635e866  Yigit Sever  upgpkg: pfetch 1.11.0-1  2026-06-10T01:43:29+03:00
 ```
 
 Short hash, author, subject, date. With nothing to merge, it shows
@@ -178,13 +178,13 @@ Short hash, author, subject, date. With nothing to merge, it shows
 #### Build Log
 
 The log of the latest build attempt, under a header line naming that
-build: its commit (8 characters), start time (local, with the year)
+build: its commit (7 characters), start time (local, with the year)
 and status, read from the build record each time the log is read
 (#507), then the network the build had (#522):
 
 ```text
-a1b2c3d4 · 6 Nov 2026 20:13 · running · network for downloading only
-An update merged since (2e00dbaf) is not built yet.
+a1b2c3d · 6 Nov 2026 20:13 · running · network for downloading only
+An update merged since (2e00dba) is not built yet.
 
 aur-curator: build environment: …
 aur-curator: network: for downloading only
@@ -237,7 +237,7 @@ that build: its commit and start time, as on the Build Log tab, with the
 same update note when it applies (§ Update Note, #507):
 
 ```text
-a1b2c3d4 · 6 Nov 2026 20:13
+a1b2c3d · 6 Nov 2026 20:13
 
   1. duplicati-bin-2.4.0.1-2-x86_64.pkg.tar.zst (x86_64) 2.4.0.1-2
      Checksum: fa7faf305612fb1fa666f43f39214b2b3b9d684b250219e75ad16567210c4dde

@@ -1,3 +1,12 @@
+// Command aur-curator curates AUR packages through a review-gated
+// lifecycle: Import or Fetch, Review, Approve or Reject, Merge, Build,
+// Confirm, Publish into a local pacman repository. Nothing merges, builds
+// or publishes without an explicit action by the user, and it never
+// installs anything: pacman does.
+//
+// With only a config file it starts the TUI (internal/ui); the commands
+// import, remove, check, update and outdated run without it (cli.go
+// lists them, README § Usage describes them).
 package main
 
 import (
@@ -829,12 +838,11 @@ func runUpdate(
 	trace.Log(ctx, "update", "phase", "aur_fetch", "count", len(check.Pairs))
 
 	plan := planUpdate(check.Pairs, d.ReviewDB.Get, mergedCheck(ctx, provider))
-	summary := newUpdateSummary(len(packages), plan)
-	summary.notChecked = append(summary.notChecked, notPackages...)
+	summary := newUpdateSummary(len(packages), plan, notPackages)
 
 	// Step 3: Pending reviews the AUR has not moved past.
 	for _, pkg := range plan.pendingUpToDate {
-		fmt.Printf("%s: review pending; it covers the AUR's current version.\n", pkg)
+		fmt.Println(pendingCurrentLine(pkg))
 	}
 
 	// Step 4: Stale packages. Those whose fetch would discard something —

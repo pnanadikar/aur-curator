@@ -36,9 +36,9 @@ documentation. For installing and using aur-curator, see the
 `make lint` first runs `tools/tracecheck`, which fails on trace.Log calls 
  whose key/value arguments don’t pair up. The compiler can't catch
 those, and they silently drop log fields. It then runs `tools/doccheck`,
-which fails on exported identifiers without a doc comment (AGENTS.md
-§ Code Quality, #537); its package comment says what it does and does
-not check.
+which fails on exported identifiers without a doc comment and on
+packages without a package comment (AGENTS.md § Code Quality, #537,
+#577); its package comment says what it does and does not check.
 
 ### The App golden file
 
@@ -327,7 +327,7 @@ internal/debug/         debug log (--debug-log)
 internal/version/       version string, set at build time
 
 tools/tracecheck/       key/value argument checker for logging calls
-tools/doccheck/         doc-comment checker for exported identifiers
+tools/doccheck/         doc-comment checker for exported identifiers and packages
 contrib/completions/    fish completion, generated from cli.go (#511)
 docs/                   design documentation
 ```

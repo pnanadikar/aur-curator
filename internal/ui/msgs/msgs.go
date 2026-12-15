@@ -1,3 +1,6 @@
+// Package msgs holds the messages the TUI's screens and App exchange:
+// navigation, operation requests and results, loaded data. A message that
+// means something different is a different type.
 package msgs
 
 import (
@@ -140,15 +143,6 @@ type SnapshotLoadedMsg struct {
 type MergeRequestedMsg struct {
 	Pkg      domain.PackageName
 	TraceCtx context.Context
-}
-
-// OperationLogMsg carries a textual log-append event for the Operations
-// Panel lanes. It is distinct from OperationProgressMsg (numeric percent)
-// so that the two message semantics remain separate types feeding the
-// same per-lane append-only Log.
-type OperationLogMsg struct {
-	OpID    string
-	Message string
 }
 
 // OperationCompletedMsg carries the successful result of an operation.

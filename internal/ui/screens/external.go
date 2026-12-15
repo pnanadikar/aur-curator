@@ -93,24 +93,32 @@ var unsafeNameChars = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 // the pager exits. name ends the file's name: "<tab>.diff" on a diff tab,
 // so a pager such as bat highlights it, "<tab>.txt" otherwise. Escapes
 // from sanitize.ForReview (#491) are text, so they stay visible.
+//
+// The file is written by the returned command, not here: openPager is
+// called from Update, which does no I/O (AGENTS.md § Bubble Tea Rules,
+// #577). The command then returns what the pager's command returns, so
+// the program hands the terminal over as before; a failed write is a
+// ToolDoneMsg with the error.
 func openPager(pkg domain.PackageName, name, content string) tea.Cmd {
 	const what = "Pager"
 	pattern := "aur-curator-" + unsafeNameChars.ReplaceAllString(string(pkg), "-") +
 		"-*-" + unsafeNameChars.ReplaceAllString(name, "-")
-	f, err := os.CreateTemp("", pattern) // mode 0600
-	if err != nil {
-		return toolFailed(what, pkg, err)
+	return func() tea.Msg {
+		f, err := os.CreateTemp("", pattern) // mode 0600
+		if err != nil {
+			return toolFailed(what, pkg, err)()
+		}
+		path := f.Name()
+		_, werr := f.WriteString(ansi.Strip(content))
+		if cerr := f.Close(); werr == nil {
+			werr = cerr
+		}
+		if werr != nil {
+			_ = os.Remove(path)
+			return toolFailed(what, pkg, werr)()
+		}
+		return runTool(what, pkg, pagerCmd(path), func() { _ = os.Remove(path) })()
 	}
-	path := f.Name()
-	_, werr := f.WriteString(ansi.Strip(content))
-	if cerr := f.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr != nil {
-		_ = os.Remove(path)
-		return toolFailed(what, pkg, werr)
-	}
-	return runTool(what, pkg, pagerCmd(path), func() { _ = os.Remove(path) })
 }
 
 // pagerName is the temp file's name ending for a tab: its label made safe

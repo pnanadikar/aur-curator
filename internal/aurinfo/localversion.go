@@ -93,19 +93,11 @@ func VersionAt(ctx context.Context, provider git.Provider, pkg domain.PackageNam
 	defer cancel()
 	content, err := provider.FileAtCommit(gitCtx, pkg, commit, "PKGBUILD")
 	if err != nil {
-		return "", fmt.Errorf("read PKGBUILD at %s: %w", shortCommit(commit), err)
+		return "", fmt.Errorf("read PKGBUILD at %s: %w", git.ShortHash(commit), err)
 	}
 	ver, unknown := ExtractFullVersion(content)
 	if unknown {
 		return "", ErrVersionNotReadable
 	}
 	return ver, nil
-}
-
-// shortCommit abbreviates a commit hash for messages.
-func shortCommit(c string) string {
-	if len(c) > 7 {
-		return c[:7]
-	}
-	return c
 }

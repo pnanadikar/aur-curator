@@ -20,14 +20,10 @@ type BuildID string
 // ArtifactID identifies an Artifact.
 type ArtifactID string
 
-// WorkspaceID identifies a Workspace.
+// WorkspaceID identifies a workspace. Only PolicyConfig.WorkspaceID uses
+// it, and only test fixtures set it: there is no Workspace struct
+// (domain.md § Identifiers, #407).
 type WorkspaceID string
-
-// GitRepositoryID identifies a GitRepository.
-type GitRepositoryID string
-
-// PackageRepositoryID identifies a PackageRepository.
-type PackageRepositoryID string
 
 // PolicyConfigID identifies a PolicyConfig.
 type PolicyConfigID string

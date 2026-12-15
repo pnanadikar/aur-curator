@@ -1,3 +1,7 @@
+// Package review runs the review workflow: it creates a review for a
+// fetched upstream commit, runs the analyzers on it, and records the
+// user's decision. It refuses to act on a review that changed since the
+// screen showed it.
 package review
 
 import (

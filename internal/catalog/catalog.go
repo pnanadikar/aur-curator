@@ -1,3 +1,6 @@
+// Package catalog finds the curated packages: the directories in the
+// workspace's rootPath whose names are package names. A directory that is
+// not one is rejected with its reason, never silently skipped (#504).
 package catalog
 
 import (

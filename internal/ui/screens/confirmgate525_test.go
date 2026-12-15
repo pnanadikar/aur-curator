@@ -75,7 +75,7 @@ func TestConfirmGateModal(t *testing.T) {
 	view := ansi.Strip(g.View())
 	for _, want := range []string{
 		"Confirm yay?",
-		"Build a1b2c3d4 · 15 Nov 2026 10:00",
+		"Build a1b2c3d · 15 Nov 2026 10:00",
 		"yay-1-1-x86_64.pkg.tar.zst",
 		"sha256 " + sha256Hex("content of yay-1-1-x86_64.pkg.tar.zst"),
 		"setuid / setgid (1)",

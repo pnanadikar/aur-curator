@@ -228,16 +228,6 @@ func (q *OperationsQueue) MarkStarted(op Operation) {
 	})
 }
 
-// AppendLog appends a log entry to the lane owning op's Kind without
-// changing Status. Used for both OperationLogMsg and OperationProgressMsg.
-func (q *OperationsQueue) AppendLog(op Operation, message string) {
-	ls := q.ensureLane(op.Kind.Lane())
-	ls.Log = append(ls.Log, LogEntry{
-		Timestamp: time.Now(),
-		Message:   message,
-	})
-}
-
 // MarkCompleted transitions op's lane to Completed and appends a final
 // log entry.
 func (q *OperationsQueue) MarkCompleted(op Operation, message string) {

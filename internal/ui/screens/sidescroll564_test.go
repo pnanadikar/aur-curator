@@ -88,7 +88,7 @@ func TestDetailSideScrollTabSwitch564(t *testing.T) {
 	if m.tab != TabCommits {
 		t.Fatalf("setup: tab %d, want Commits", m.tab)
 	}
-	if got := paneFirstLine(m.contentPane.View()); !strings.HasPrefix(got, "  abcdef12") {
+	if got := paneFirstLine(m.contentPane.View()); !strings.HasPrefix(got, "  abcdef1  a") {
 		t.Fatalf("Commits after the switch: first line %q, want it from the left edge", got)
 	}
 }

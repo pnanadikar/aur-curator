@@ -1,3 +1,8 @@
+// Package aurinfo talks to the AUR: the RPC info request for versions
+// and package metadata, and the AUR check that tells, for every curated
+// package, whether the AUR has a commit the user has not reviewed
+// (workflow.md § AUR Version Check). It also reads a PKGBUILD's version
+// string at a commit (ExtractFullVersion, VersionAt).
 package aurinfo
 
 import (

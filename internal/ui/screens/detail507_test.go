@@ -29,7 +29,7 @@ var start507 = time.Date(2026, 11, 6, 20, 13, 0, 0, time.Local)
 
 // header507 is the expected header line for a build of built507.
 func header507(status string) string {
-	s := "aaaaaaaa · " + start507.Format(buildHeaderTime)
+	s := "aaaaaaa · " + start507.Format(buildHeaderTime)
 	if status != "" {
 		s += " · " + status
 	}
@@ -37,8 +37,8 @@ func header507(status string) string {
 }
 
 const (
-	mergedNote507  = "An update merged since (bbbbbbbb) is not built yet."
-	fetchedNote507 = "An update fetched since (cccccccc) is not built yet."
+	mergedNote507  = "An update merged since (bbbbbbb) is not built yet."
+	fetchedNote507 = "An update fetched since (ccccccc) is not built yet."
 )
 
 // noteCase507 sets the commits Package Details knows and the note they
@@ -264,7 +264,7 @@ func TestArtifactsFromAnotherBuild507(t *testing.T) {
 			if !strings.Contains(content, tt.want) || !strings.Contains(content, "please file a bug report") {
 				t.Errorf("content lacks %q and the bug-report request:\n%s", tt.want, content)
 			}
-			if strings.Contains(content, "aaaaaaaa · ") || strings.Contains(content, mergedNote507) {
+			if strings.Contains(content, "aaaaaaa · ") || strings.Contains(content, mergedNote507) {
 				t.Errorf("content has a header or note for a build it cannot name:\n%s", content)
 			}
 			if !strings.Contains(content, "yay-a.pkg.tar.zst") {
@@ -314,10 +314,10 @@ func TestUpdateNoteEmptyBuildCommit507(t *testing.T) {
 func TestBuildIdentityFormat507(t *testing.T) {
 	t.Parallel()
 	b := build507(domain.BuildSuccess)
-	if got, want := buildIdentity(b, true), "aaaaaaaa · 6 Nov 2026 20:13 · success"; got != want {
+	if got, want := buildIdentity(b, true), "aaaaaaa · 6 Nov 2026 20:13 · success"; got != want {
 		t.Errorf("buildIdentity = %q, want %q", got, want)
 	}
-	if got, want := buildIdentity(b, false), "aaaaaaaa · 6 Nov 2026 20:13"; got != want {
+	if got, want := buildIdentity(b, false), "aaaaaaa · 6 Nov 2026 20:13"; got != want {
 		t.Errorf("buildIdentity without status = %q, want %q", got, want)
 	}
 }

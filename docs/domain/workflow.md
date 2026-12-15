@@ -790,7 +790,7 @@ is treated as not merged (fail-closed) and asked about on its own
 (§ Offer), and the failure is named.
 
 A package with a pending review that the AUR has not moved past prints
-`<pkg>: review pending; it covers the AUR's current version.`
+`<pkg>: review pending; it covers the AUR's current commit.`
 
 ### Offer
 

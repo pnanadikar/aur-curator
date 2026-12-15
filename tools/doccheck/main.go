@@ -1,5 +1,6 @@
-// Command doccheck reports exported identifiers without a doc comment
-// (AGENTS.md § Code Quality, #537).
+// Command doccheck reports exported identifiers without a doc comment,
+// and packages without a package comment (AGENTS.md § Code Quality, #537,
+// #577).
 //
 // Usage: go run ./tools/doccheck [dir]   (default ".")
 //
@@ -10,14 +11,18 @@
 //     unexported type is not in the package's documentation);
 //   - exported constants and variables. One in a parenthesized block is
 //     documented by the block's comment, by its own comment above it, or
-//     by a comment at the end of its line, as go doc shows each of them.
+//     by a comment at the end of its line, as go doc shows each of them;
+//   - packages: each directory's non-test files need a package comment
+//     in one of them, as go doc shows it ("Package x …", or "Command x …"
+//     for a command).
 //
-// Not checked: struct fields, interface methods, package comments, and
-// whether a comment starts with the identifier's name. _test.go files,
+// Not checked: struct fields, interface methods, and whether a comment
+// starts with the identifier's name. _test.go files,
 // vendor/, testdata/ and hidden directories are not scanned.
 //
-// Prints each finding as file:line: kind name, then a summary. Exits 1
-// if any identifier lacks a doc comment, 2 on a scan error.
+// Prints each finding as file:line: kind name (dir: package name for a
+// package), then a summary. Exits 1 if any identifier or package lacks a
+// doc comment, 2 on a scan error.
 package main
 
 import (
@@ -29,6 +34,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -42,17 +48,25 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	fmt.Printf("%d exported identifiers checked, %d without a doc comment\n", checked, missing)
+	fmt.Printf("%d exported identifiers and packages checked, %d without a doc comment\n", checked, missing)
 	if missing > 0 {
 		os.Exit(1)
 	}
 }
 
+// pkgDoc is what scan learns about one directory's package: its name and
+// whether any non-test file carries a package comment.
+type pkgDoc struct {
+	name       string
+	documented bool
+}
+
 // scan walks root, reports each exported identifier without a doc
-// comment to w, and returns how many were checked and how many lacked
-// one.
+// comment, then each package without a package comment, to w, and
+// returns how many were checked and how many lacked one.
 func scan(root string, w io.Writer) (checked, missing int, err error) {
 	fset := token.NewFileSet()
+	pkgs := map[string]*pkgDoc{}
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -70,12 +84,37 @@ func scan(root string, w io.Writer) (checked, missing int, err error) {
 		if err != nil {
 			return fmt.Errorf("parse %s: %w", path, err)
 		}
+		dir := filepath.Dir(path)
+		p := pkgs[dir]
+		if p == nil {
+			p = &pkgDoc{name: f.Name.Name}
+			pkgs[dir] = p
+		}
+		p.documented = p.documented || f.Doc != nil
 		c, m, err := scanFile(fset, f, w)
 		checked += c
 		missing += m
 		return err
 	})
-	return checked, missing, err
+	if err != nil {
+		return checked, missing, err
+	}
+	dirs := make([]string, 0, len(pkgs))
+	for dir := range pkgs {
+		dirs = append(dirs, dir)
+	}
+	sort.Strings(dirs)
+	for _, dir := range dirs {
+		checked++
+		if pkgs[dir].documented {
+			continue
+		}
+		missing++
+		if _, err := fmt.Fprintf(w, "%s: package %s\n", dir, pkgs[dir].name); err != nil {
+			return checked, missing, err
+		}
+	}
+	return checked, missing, nil
 }
 
 // skipDir reports whether a directory is left out of the scan. testdata/

@@ -67,7 +67,6 @@ they mean and why they exist. (It replaces the former
 | --- | --- |
 | `ids.go` | ID types |
 | `id_generators.go` | `NewFindingID`, `NewRiskAssessmentID` |
-| `package.go` | `Package` (unused — § Concepts Without a Live Go Type) |
 | `review.go` | `Review`, `ReviewStatus`, `FindingsStatus`, `ReviewStore`, `ErrNotFound` |
 | `finding.go` | `Finding` |
 | `risk_assessment.go` | `Severity`, `RiskAssessment` |
@@ -75,7 +74,7 @@ they mean and why they exist. (It replaces the former
 | `artifact.go` | `Artifact`, `ArtifactStore` |
 | `repository.go` | `PackageRepository` |
 | `policy_config.go` | `PolicyConfig` |
-| `workspace.go` | `Secret`, `WorkspaceConfig`, `Workspace` (unused — § Concepts Without a Live Go Type) |
+| `workspace.go` | `Secret`, `WorkspaceConfig` |
 
 ### Identifiers
 
@@ -90,21 +89,20 @@ they mean and why they exist. (It replaces the former
 - **`FindingID`** and **`RiskAssessmentID`** have no natural key and are
   random 128-bit hex values from `id_generators.go`. `ReviewID` and
   `PackageName` must never be generated this way.
-- **`GitRepositoryID`**, **`WorkspaceID`**, **`PackageRepositoryID`** and
-  **`PolicyConfigID`** exist only for fields that reference nothing
-  persisted; outside `internal/domain` they appear only as filler values
-  in test fixtures (§ GitRepository, § PackageRepository, § PolicyConfig,
-  § Workspace; #407).
+- **`WorkspaceID`** and **`PolicyConfigID`** exist only for
+  `PolicyConfig`'s fields, which reference nothing persisted; outside
+  `internal/domain` they appear only as filler values in test fixtures
+  (§ PolicyConfig). `GitRepositoryID` and `PackageRepositoryID` were
+  removed with the structs that used them (#407).
 
 ### Concepts Without a Live Go Type
 
-**Package** and **Workspace** are real domain concepts, but their structs
-(`package.go`, and `Workspace` in `workspace.go`) are not used anywhere
-outside `internal/domain`. Packages are handled by `PackageName`
-throughout, with each relationship resolved through a store, and the
-application works with `WorkspaceConfig` directly. Both structs, and the ID
-types only they use, are slated for removal (#407). Their sections below
-describe the concepts.
+**Package** and **Workspace** are real domain concepts with no struct.
+Packages are handled by `PackageName` throughout, with each relationship
+resolved through a store, and the application works with
+`WorkspaceConfig` directly. The structs that once stood for them were
+never used, and were removed with the ID types only they used (#407).
+Their sections below describe the concepts.
 
 ---
 
@@ -132,10 +130,9 @@ Catalog).
 | artifacts | Artifacts of the last successful build | Relationship — `ArtifactStore.GetArtifactsByPackage(name)` |
 | published | Whether the last success is published | Derived — the last success's `published` flag (§ Artifact) |
 
-These relationships are resolved through the stores, keyed by name. The
-`Package` struct, with its `GitRepositoryID`, `CurrentReviewID` and
-`LatestBuildID` fields, is unused (§ Go Mapping → Concepts Without a Live
-Go Type).
+These relationships are resolved through the stores, keyed by name.
+There is no `Package` struct (§ Go Mapping → Concepts Without a Live Go
+Type).
 
 ### Name
 
@@ -1009,8 +1006,7 @@ or a one-line derivation:
 
 No consumer needs these bundled as a stored or derived unit. If a real need
 appears, it should be a Git Provider read accessor (derived on call), never
-a persisted struct. `GitRepositoryID` remains in `ids.go` only because
-`Package.GitRepositoryID` references it; both are vestigial (#407).
+a persisted struct.
 
 ---
 
@@ -1040,8 +1036,7 @@ Owns package repository metadata, not package lifecycle.
 
 There is exactly one `PackageRepository` per workspace, built once from
 config at startup. It deliberately has **no `id`**, no store and no
-service interface. (`Workspace.PackageRepositoryID` therefore refers to
-nothing persisted.)
+service interface.
 
 ### Relationships
 
@@ -1229,9 +1224,9 @@ JSON).
 
 ### Ownership
 
-Owned by `Workspace` as a plain embedded value — not a separately
+Owned by the Workspace (§ Workspace) as a plain value — not a separately
 identified, independently stored entity. It has no `id` and no
-back-reference to `Workspace`.
+back-reference to the Workspace.
 
 ### Relationships
 
@@ -1246,18 +1241,19 @@ back-reference to `Workspace`.
 Represents the user's managed aur-curator environment. Root aggregate for
 the curated collection.
 
-The `Workspace` struct in `workspace.go` is unused; the application works
-with `WorkspaceConfig` directly (§ Go Mapping → Concepts Without a Live
-Go Type). The attributes below describe the concept.
+There is no `Workspace` struct; the application works with
+`WorkspaceConfig` directly (§ Go Mapping → Concepts Without a Live Go
+Type). The attributes below describe the concept. It has no identifier:
+aur-curator manages exactly one workspace (§ PolicyConfig, the note on
+`workspaceID`).
 
 ### Attributes
 
 | Attribute | Purpose | Kind |
 | --- | --- | --- |
-| id | Identifier | Stored |
-| packageRepository | Local pacman repository | Relationship — `PackageRepositoryID`; refers to nothing persisted (§ PackageRepository) |
-| policyConfig | Severity override configuration | Relationship — `PolicyConfigID`; refers to nothing persisted (§ PolicyConfig) |
-| config | Workspace-scoped settings | Embedded `WorkspaceConfig`, by value |
+| packageRepository | Local pacman repository | Built from `config.repositoryPath` at startup; not persisted (§ PackageRepository) |
+| policyConfig | Severity override configuration | Passed to Policy Engine at startup; not persisted yet (§ PolicyConfig) |
+| config | Workspace-scoped settings | `WorkspaceConfig`, loaded from the config file (§ WorkspaceConfig) |
 
 The workspace root is `config.rootPath`, not a field of its own.
 

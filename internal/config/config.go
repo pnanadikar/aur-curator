@@ -1,3 +1,7 @@
+// Package config loads and validates the workspace config file (JSONC):
+// paths, the Gitea instance and token, build settings such as
+// buildNetwork. A config with an error is refused with a message naming
+// the key; it is read once, at start.
 package config
 
 import (

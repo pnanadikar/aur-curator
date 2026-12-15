@@ -23,12 +23,8 @@ type NotFastForwardError struct {
 // Error names the package, the reviewed commit and the local commits in
 // the way.
 func (e *NotFastForwardError) Error() string {
-	short := e.Commit
-	if len(short) > 7 {
-		short = short[:7]
-	}
 	return fmt.Sprintf("merge %s: master has %d local commit(s) not in reviewed commit %s; fast-forward impossible — resolve in git (rebase or reset) and retry",
-		e.Package, e.LocalCommits, short)
+		e.Package, e.LocalCommits, ShortHash(e.Commit))
 }
 
 // Merge moves local master to commit — the reviewed upstream commit

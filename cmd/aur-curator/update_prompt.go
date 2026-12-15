@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/git"
 )
 
 // updateCandidate is a curated package whose AUR version differs from
@@ -30,7 +31,7 @@ type updateCandidate struct {
 // #442).
 func (c updateCandidate) describe() string {
 	if c.sameVersion {
-		return fmt.Sprintf("%s (%s -> %s)", c.localVer, shortHash(c.reviewedCommit), shortHash(c.aurCommit))
+		return fmt.Sprintf("%s (%s -> %s)", c.localVer, git.ShortHash(c.reviewedCommit), git.ShortHash(c.aurCommit))
 	}
 	s := c.localVer + " -> " + c.aurVer
 	if c.localUnknown {
@@ -43,7 +44,7 @@ func (c updateCandidate) describe() string {
 // versions, with the commit when the version did not change (#442).
 func (c updateCandidate) localLabel() string {
 	if c.sameVersion {
-		return c.localVer + " (commit " + shortHash(c.reviewedCommit) + ")"
+		return c.localVer + " (commit " + git.ShortHash(c.reviewedCommit) + ")"
 	}
 	return c.localVer
 }
@@ -51,7 +52,7 @@ func (c updateCandidate) localLabel() string {
 // aurLabel: see localLabel.
 func (c updateCandidate) aurLabel() string {
 	if c.sameVersion {
-		return c.aurVer + " (commit " + shortHash(c.aurCommit) + ")"
+		return c.aurVer + " (commit " + git.ShortHash(c.aurCommit) + ")"
 	}
 	return c.aurVer
 }

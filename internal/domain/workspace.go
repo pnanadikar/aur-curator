@@ -83,14 +83,3 @@ type WorkspaceConfig struct {
 	// default. config.Load checks each name and drops repeats.
 	BuildNetwork []PackageName `json:"buildNetwork"`
 }
-
-// Workspace represents the top-level collection of packages managed
-// by aur-curator under a single directory. PackageIDs is intentionally
-// absent — the curated package list is always derived live from the
-// filesystem (see catalog.PackageCatalog), never duplicated here.
-type Workspace struct {
-	ID                  WorkspaceID
-	PackageRepositoryID PackageRepositoryID
-	PolicyConfigID      PolicyConfigID
-	Config              WorkspaceConfig
-}

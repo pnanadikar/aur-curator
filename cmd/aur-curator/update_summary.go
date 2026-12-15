@@ -3,9 +3,11 @@ package main
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/git"
 	"github.com/pramod/aur-curator/internal/review"
 )
 
@@ -20,8 +22,8 @@ const (
 // that replaces "Update complete." and for the exit status (#402).
 type updateSummary struct {
 	total      int                  // curated packages
-	upToDate   int                  // scan: the AUR has not moved past the local version
-	notChecked []pkgReason          // scan: the version cannot be compared
+	upToDate   int                  // scan: the AUR commit is the reviewed one
+	notChecked []pkgReason          // scan: not on the AUR, or not a package name (#504)
 	failed     []pkgReason          // scan, merge check or fetch failed
 	offered    int                  // stale packages offered
 	attempted  int                  // fetches run, whatever their outcome
@@ -31,12 +33,15 @@ type updateSummary struct {
 	readErr    error                // reading an answer failed (not EOF)
 }
 
-// newUpdateSummary starts a summary from the scan's plan.
-func newUpdateSummary(total int, p updatePlan) *updateSummary {
+// newUpdateSummary starts a summary from the scan's plan. notPackages
+// are the catalog's directories that are not package names (#504): not
+// checked, like a package not on the AUR, and not counted in total
+// (#577).
+func newUpdateSummary(total int, p updatePlan, notPackages []pkgReason) *updateSummary {
 	return &updateSummary{
 		total:      total,
 		upToDate:   p.upToDate,
-		notChecked: p.notChecked,
+		notChecked: slices.Concat(p.notChecked, notPackages),
 		failed:     append([]pkgReason(nil), p.failed...),
 		offered:    len(p.individual) + len(p.batch),
 		pending:    len(p.pending) > 0,
@@ -57,7 +62,7 @@ func (s *updateSummary) recordFetch(out, errOut io.Writer, pkg domain.PackageNam
 		_, _ = fmt.Fprintf(errOut, "%s: %s.\n", pkg, reason)
 		s.failed = append(s.failed, pkgReason{pkg, reason})
 	case res.ReviewStarted:
-		_, _ = fmt.Fprintf(out, "%s: fetch complete — review started for %s.\n", pkg, shortHash(res.ReviewCommit))
+		_, _ = fmt.Fprintf(out, "%s: fetch complete — review started for %s.\n", pkg, git.ShortHash(res.ReviewCommit))
 		s.fetched = append(s.fetched, pkg)
 		s.started = append(s.started, pkg)
 	default:
@@ -134,12 +139,4 @@ func joinNames(pkgs []domain.PackageName) string {
 		names[i] = string(p)
 	}
 	return strings.Join(names, ", ")
-}
-
-// shortHash abbreviates a commit hash for messages.
-func shortHash(c string) string {
-	if len(c) > 7 {
-		return c[:7]
-	}
-	return c
 }

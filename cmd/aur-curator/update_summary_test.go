@@ -5,7 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pramod/aur-curator/internal/catalog"
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/pkgname"
 	"github.com/pramod/aur-curator/internal/review"
 )
 
@@ -149,7 +151,7 @@ func TestUpdateSummary(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := newUpdateSummary(tt.total, tt.plan)
+			s := newUpdateSummary(tt.total, tt.plan, nil)
 			var out, errOut strings.Builder
 			for _, f := range tt.fetches {
 				s.recordFetch(&out, &errOut, f.pkg, f.res, f.err)
@@ -173,7 +175,7 @@ func TestUpdateSummaryOutput(t *testing.T) {
 		batch:      stalePlan("yay", "broot", "pfetch", "empty"),
 		notChecked: []pkgReason{{"foo-git", reasonNotOnAUR}},
 		failed:     []pkgReason{{"zed", "no review record"}},
-	})
+	}, nil)
 	var out, errOut strings.Builder
 	s.recordFetch(&out, &errOut, "yay", started, nil)
 	s.recordFetch(&out, &errOut, "broot", noNew, nil)
@@ -197,5 +199,36 @@ func TestUpdateSummaryOutput(t *testing.T) {
 		"Failed: reading the answer: boom.\n"
 	if errOut.String() != wantErr {
 		t.Errorf("stderr =\n%s\nwant\n%s", errOut.String(), wantErr)
+	}
+}
+
+// A catalog directory that is not a package name, next to real packages,
+// is listed as not checked after the scan's own, and changes neither the
+// count nor the exit status (#504, #577).
+func TestUpdateSummaryRejectedNames577(t *testing.T) {
+	plan := updatePlan{upToDate: 2, notChecked: []pkgReason{{"gone", reasonNotOnAUR}}}
+	rejected := rejectedReasons([]catalog.Rejected{{Name: "Foo", Err: pkgname.Check("Foo")}})
+	s := newUpdateSummary(3, plan, rejected)
+	var out, errOut strings.Builder
+	s.print(&out, &errOut)
+
+	got := out.String()
+	notFoo := "Not checked: Foo: invalid package name"
+	if !strings.Contains(got, "Not checked: gone: not on the AUR.\n"+notFoo) {
+		t.Errorf("stdout =\n%s\nwant gone, then Foo, as not checked", got)
+	}
+	if !strings.Contains(got, "2 not checked; 2 up to date.") {
+		t.Errorf("stdout =\n%s\nwant 2 not checked and the 2 up to date of the scan", got)
+	}
+	if code := s.exitCode(); code != 0 {
+		t.Errorf("exitCode = %d, want 0: a rejected name is not a failure", code)
+	}
+}
+
+// update's line for a pending review the AUR has not moved past names the
+// commit (workflow.md § Scan, #442, #577).
+func TestPendingCurrentLine577(t *testing.T) {
+	if got, want := pendingCurrentLine("yay"), "yay: review pending; it covers the AUR's current commit."; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
