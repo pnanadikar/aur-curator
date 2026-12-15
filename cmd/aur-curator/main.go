@@ -819,7 +819,7 @@ func runUpdate(
 	// version at its reviewed commit, read by the resolver the Dashboard
 	// uses too (workflow.md § Local Version, #426); the packages are then
 	// sorted by what a fetch would discard.
-	aurClient := aurinfo.NewClient("https://aur.archlinux.org/rpc/", 15*time.Second, aurinfo.NewGitLocalVersionResolver(provider, d.ReviewDB))
+	aurClient := aurinfo.NewClient("https://aur.archlinux.org/rpc/", 15*time.Second, aurinfo.NewGitLocalResolver(provider, d.ReviewDB), provider.UpstreamHead)
 	check := aurClient.BulkCheck(ctx, packages)
 	if check.Err != nil {
 		fmt.Fprintf(os.Stderr, "update: AUR fetch failed: %v\n", check.Err)
@@ -917,7 +917,7 @@ func runOutdated(
 
 	// Only what the scan reads: the review store, not NewDependencies.
 	reviews := jsonstore.NewReviewStore(store.NewStorePaths(cfg.RootPath))
-	aurClient := aurinfo.NewClient("https://aur.archlinux.org/rpc/", 15*time.Second, aurinfo.NewGitLocalVersionResolver(provider, reviews))
+	aurClient := aurinfo.NewClient("https://aur.archlinux.org/rpc/", 15*time.Second, aurinfo.NewGitLocalResolver(provider, reviews), provider.UpstreamHead)
 	check := aurClient.BulkCheck(ctx, packages)
 	if check.Err != nil {
 		fmt.Fprintf(os.Stderr, "outdated: AUR request failed: %s\n", aurRequestReason(check.Err))

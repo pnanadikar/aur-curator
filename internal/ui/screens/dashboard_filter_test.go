@@ -506,6 +506,11 @@ func (m *mockGitProvider) CommitsBehind(_ context.Context, _ domain.PackageName)
 func (m *mockGitProvider) UpstreamCommit(_ context.Context, _ domain.PackageName) (string, error) {
 	return "", nil
 }
+
+// UpstreamHead is not used by these tests (#442).
+func (m *mockGitProvider) UpstreamHead(context.Context, domain.PackageName) (string, error) {
+	return "", nil
+}
 func (m *mockGitProvider) IsMerged(_ context.Context, _ domain.PackageName, _ string) (bool, error) {
 	return false, nil
 }

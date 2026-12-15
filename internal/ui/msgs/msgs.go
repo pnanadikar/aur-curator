@@ -25,7 +25,7 @@ const (
 type NavigateMsg struct {
 	To       Screen
 	Package  domain.PackageName // set when navigating to ScreenPackageDetail or ScreenReview
-	FromMenu bool               // true when triggered by a Nav Menu digit key; clears history entirely
+	FromMenu bool               // true when triggered by a Nav Menu digit key: a target already in the history is gone back to (#533)
 	// ShowArtifacts opens Package Details on its Artifacts tab (the
 	// Confirm modal's `a`, #525).
 	ShowArtifacts bool

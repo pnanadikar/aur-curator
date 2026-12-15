@@ -17,16 +17,43 @@ type updateCandidate struct {
 	aurVer       string
 	localVer     string
 	localUnknown bool
+	// sameVersion: the AUR's new commit left the version string alone,
+	// so the commits tell the two apart (#442).
+	sameVersion    bool
+	reviewedCommit string
+	aurCommit      string
 }
 
 // describe returns "<local> -> <aur>", marked when the local version
-// could not be read.
+// could not be read, or "<version> (<reviewed> -> <aur>)" with short
+// commit hashes when the version did not change (workflow.md § Outdated,
+// #442).
 func (c updateCandidate) describe() string {
+	if c.sameVersion {
+		return fmt.Sprintf("%s (%s -> %s)", c.localVer, shortHash(c.reviewedCommit), shortHash(c.aurCommit))
+	}
 	s := c.localVer + " -> " + c.aurVer
 	if c.localUnknown {
 		s += " (local version unknown)"
 	}
 	return s
+}
+
+// localLabel and aurLabel name the two sides in update's prompts: the
+// versions, with the commit when the version did not change (#442).
+func (c updateCandidate) localLabel() string {
+	if c.sameVersion {
+		return c.localVer + " (commit " + shortHash(c.reviewedCommit) + ")"
+	}
+	return c.localVer
+}
+
+// aurLabel: see localLabel.
+func (c updateCandidate) aurLabel() string {
+	if c.sameVersion {
+		return c.aurVer + " (commit " + shortHash(c.aurCommit) + ")"
+	}
+	return c.aurVer
 }
 
 // Reasons the prompts stop before the end of the list.

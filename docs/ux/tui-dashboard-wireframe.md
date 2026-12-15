@@ -19,8 +19,8 @@ git state and the AUR update check. No dashboard field is stored.
 
 ```text
 Operation cancelled: duplicati-bin                                        ← toast, only while active
-aur-curator v1.2.0          Workspace: /home/pramod/repos/aur             ← App header
-Last Refresh: 14:24
+aur-curator v1.2.0          Workspace: /home/pramod/repos/aur          Last Refresh: 14:24   ← App header
+Packages                                                                                     ← breadcrumb
 ┌────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                 │
 │ [ Packages: 6 ]  | AUR: 1 | Fetched: 2 | To review: 1 | Approved: 1 | Merged: 1 | ...                              │
@@ -33,7 +33,7 @@ Last Refresh: 14:24
 │  ripgrep      Confirmed                 13.0.0-1  Publish      14.1.1-1       No         LOW                       │
 │  units        Published                 2.24-1    —            —              Yes        LOW      2                │
 │                                                                                                                    │
-│ ^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c ...  ? more                        │
+│ ^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more         │
 └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ┌────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ Operations                                                                                                         │  ← App level
@@ -65,9 +65,10 @@ The first row of the Dashboard:
 [1] Packages  [2] Repository  [3] Settings  [4] Help  [q] Quit
 ```
 
-A single key press jumps to that screen. The jump is absolute: it does not
-add to the Back history, and it clears that history. `[1]` is the current
-screen, so it does nothing here. `[3]` is dimmed until the Settings screen
+A single key press jumps to that screen. The jump goes into the Back
+history, so `Esc` returns; a jump to a screen already in it goes back to
+that screen (`developer-guide.md` § Navigation, #533). `[1]` is the
+current screen, so it does nothing here. `[3]` is dimmed until the Settings screen
 exists.
 
 ---
@@ -307,10 +308,11 @@ Merge Next Action.
 
 | Value | Meaning |
 | --- | --- |
-| `y` | Stale: the AUR has `y`, which differs from the reviewed commit's version (State shows that one). `y` is not necessarily higher |
+| `y` | Stale: the AUR has a new commit, with version `y`, which differs from the reviewed commit's version (State shows that one) or is the only one known. `y` is not necessarily higher |
+| `new commit` | Stale: the AUR has a new commit with the same version string (#442) |
 | `—` | Up to date |
 | `not on AUR` | Not on the AUR |
-| `?` | Version not readable, local version failed, or request failed |
+| `?` | AUR check failed, no reviewed commit, or request failed |
 | `…` | Check still running |
 
 The column is as wide as the page's longest value, at most 25 cells (§
@@ -319,7 +321,8 @@ table is short of space (down to 10 cells), is cut with `…`.
 
 Only a completed, successful check may read as `—`. While the check has
 not arrived or has failed, the AUR Update card shows `?` instead of a
-count. A failed check is written to the error log.
+count. A failed check is written to the error log, and so is each
+package whose AUR commit could not be read (#442).
 
 #### Published
 
@@ -423,13 +426,24 @@ cuts the whole box on the right.
 
 Drawn by the App, around every screen, not by the Dashboard:
 
-- **Header**: two lines above the screen's box. The first shows
-  `aur-curator`, the running version dimmed (the same value as
-  `--version`, #481) and the workspace path; the second shows the last refresh
-  time (`Last Refresh: HH:MM`): when the package list last loaded
-  successfully, at start or on `r`. A failed load leaves it (the
-  Dashboard shows the error); before the first load it is `—`.
-  Navigating does not change it (#532).
+- **Header**: two lines above the screen's box.
+  - The first shows `aur-curator`, the running version dimmed (the same
+    value as `--version`, #481), the workspace path and the last refresh
+    time (`Last Refresh: HH:MM`): when the package list last loaded
+    successfully, at start or on `r`. A failed load leaves it (the
+    Dashboard shows the error); before the first load it is `—`.
+    Navigating does not change it (#532).
+  - The line is laid out for the terminal's width, taken as at least 128
+    columns (§ Column Widths): the gaps between its three parts shrink
+    from 10 cells to 2, then the path is shortened in the middle
+    (`/home/…/aur`). On a narrower terminal it is cut on the right, like
+    the box (#533).
+  - The second line is the breadcrumb (#533): the screens `Esc` goes back
+    through, then the current one, separated by ` › `, e.g. `Packages ›
+    yay › Review`. The labels are the Nav Menu's (Packages, Repository,
+    Help), the package's name for Package Details, and Review. Wider than
+    the line, it is cut from the left with `…`, so the current screen
+    always shows.
 - **Toast row**: the very first line, above the header. Short messages
   such as `Operation cancelled: duplicati-bin`, a queue position, or a
   reset selection. Shown only while a toast is active.

@@ -49,14 +49,17 @@ func TestPlanUpdate(t *testing.T) {
 		stale("approved-merged", "3.0-1", "3.1-1"),
 		stale("rejected", "4.0-1", "4.1-1"),
 		current("rejected-current", "4.0-1"),
-		{Pkg: "no-review", AURVersion: "5.1-1", LocalUnknown: true, LocalErr: aurinfo.ErrNoReview},
+		{Pkg: "no-review", AURVersion: "5.1-1", ReviewErr: aurinfo.ErrNoReview},
 		stale("store-error", "6.0-1", "6.1-1"),
-		{Pkg: "pending-unknown", AURVersion: "7.0-1", LocalUnknown: true, LocalErr: aurinfo.ErrVersionNotReadable},
+		// A version that cannot be read no longer stops the check (#442).
+		{Pkg: "pending-unknown", AURVersion: "7.0-1", LocalErr: aurinfo.ErrVersionNotReadable, AURStale: true},
 		{Pkg: "pending-not-on-aur", LocalVersion: "8.0-1", AURUnknown: true},
 		stale("merge-error", "9.0-1", "9.1-1"),
 		current("merge-error-current", "9.5-1"),
 		stale("bogus-status", "10.0-1", "10.1-1"),
-		{Pkg: "read-timeout", AURVersion: "11.1-1", LocalUnknown: true, LocalErr: errors.New("read PKGBUILD at abc1234: timed out after 1m0s")},
+		{Pkg: "read-timeout", AURVersion: "11.1-1", LocalVersion: "11.0-1", AURCommitErr: errors.New("timed out after 15s")},
+		// A new AUR commit with the same version (#442).
+		{Pkg: "same-version", AURVersion: "12.0-1", LocalVersion: "12.0-1", ReviewedCommit: "abcdef0123", AURCommit: "fedcba9876", AURStale: true},
 	}
 	reviews := map[domain.PackageName]*domain.Review{
 		"pending-stale":             {Status: domain.ReviewPending, UpstreamCommit: "p1"},
@@ -72,6 +75,7 @@ func TestPlanUpdate(t *testing.T) {
 		"merge-error-current":       {Status: domain.ReviewApproved, UpstreamCommit: "e2"},
 		"bogus-status":              {Status: domain.ReviewStatus("bogus"), UpstreamCommit: "b1"},
 		"read-timeout":              {Status: domain.ReviewPending, UpstreamCommit: "t1"},
+		"same-version":              {Status: domain.ReviewRejected, UpstreamCommit: "abcdef0123"},
 	}
 	getReview := func(pkg domain.PackageName) (*domain.Review, error) {
 		if pkg == "store-error" {
@@ -99,6 +103,7 @@ func TestPlanUpdate(t *testing.T) {
 	wantIndividual := []individualCandidate{
 		{updateCandidate{pkg: "pending-stale", localVer: "1.0-1", aurVer: "1.1-1"}, lossPendingReview},
 		{updateCandidate{pkg: "approved-unmerged", localVer: "1.11.0-1", aurVer: "1.12.0-1"}, lossUnmergedApproval},
+		{updateCandidate{pkg: "pending-unknown", aurVer: "7.0-1", localUnknown: true}, lossPendingReview},
 		// A failed merge check is not merged (fail-closed): asked on its own.
 		{updateCandidate{pkg: "merge-error", localVer: "9.0-1", aurVer: "9.1-1"}, lossUnmergedApproval},
 	}
@@ -108,6 +113,7 @@ func TestPlanUpdate(t *testing.T) {
 	wantBatch := []updateCandidate{
 		{pkg: "approved-merged", localVer: "3.0-1", aurVer: "3.1-1"},
 		{pkg: "rejected", localVer: "4.0-1", aurVer: "4.1-1"},
+		{pkg: "same-version", localVer: "12.0-1", aurVer: "12.0-1", sameVersion: true, reviewedCommit: "abcdef0123", aurCommit: "fedcba9876"},
 	}
 	if !reflect.DeepEqual(p.batch, wantBatch) {
 		t.Errorf("batch = %+v, want %+v", p.batch, wantBatch)
@@ -122,7 +128,6 @@ func TestPlanUpdate(t *testing.T) {
 		t.Errorf("upToDate = %d, want %d", p.upToDate, want)
 	}
 	wantNotChecked := []pkgReason{
-		{"pending-unknown", aurinfo.ErrVersionNotReadable.Error()},
 		{"pending-not-on-aur", reasonNotOnAUR},
 	}
 	if !reflect.DeepEqual(p.notChecked, wantNotChecked) {
@@ -134,12 +139,13 @@ func TestPlanUpdate(t *testing.T) {
 		{"merge-error", "check whether the approved commit is merged: git broke"},
 		{"merge-error-current", "check whether the approved commit is merged: git broke"},
 		{"bogus-status", `unknown review status "bogus"`},
-		{"read-timeout", "read PKGBUILD at abc1234: timed out after 1m0s"},
+		{"read-timeout", "check the AUR commit: timed out after 15s"},
 	}
 	if !reflect.DeepEqual(p.failed, wantFailed) {
 		t.Errorf("failed = %+v, want %+v", p.failed, wantFailed)
 	}
-	wantPending := []domain.PackageName{"pending-stale", "pending-current", "pending-unknown", "pending-not-on-aur"}
+	// read-timeout's review is pending whatever its AUR commit check did.
+	wantPending := []domain.PackageName{"pending-stale", "pending-current", "pending-unknown", "pending-not-on-aur", "read-timeout"}
 	if !reflect.DeepEqual(p.pending, wantPending) {
 		t.Errorf("pending = %v, want %v", p.pending, wantPending)
 	}
@@ -156,6 +162,24 @@ func TestIndividualPrompt(t *testing.T) {
 	}
 	for _, tt := range tests {
 		c := individualCandidate{updateCandidate{pkg: "pfetch", localVer: "1.11.0-1", aurVer: "1.12.0-1"}, tt.loss}
+		if got := individualPrompt(c); got != tt.want {
+			t.Errorf("individualPrompt(loss=%v) =\n%q\nwant\n%q", tt.loss, got, tt.want)
+		}
+	}
+}
+
+// A new AUR commit with the same version names the commits (#442).
+func TestIndividualPromptSameVersion442(t *testing.T) {
+	tests := []struct {
+		loss fetchLoss
+		want string
+	}{
+		{lossPendingReview, "rua: pending review is stale — AUR has moved to 0.19.10-1 (commit 9b1c2d3) since this review was created at 0.19.10-1 (commit 6e572fa). Confirming will discard the current review's notes/findings. Proceed? [y/n/q] "},
+		{lossUnmergedApproval, "rua: approved review (0.19.10-1 (commit 6e572fa)) is not merged yet — AUR has moved to 0.19.10-1 (commit 9b1c2d3). Fetching replaces the approval with a new pending review. Proceed? [y/n/q] "},
+	}
+	for _, tt := range tests {
+		c := individualCandidate{updateCandidate{pkg: "rua", localVer: "0.19.10-1", aurVer: "0.19.10-1",
+			sameVersion: true, reviewedCommit: "6e572fa0ba11", aurCommit: "9b1c2d3e4455"}, tt.loss}
 		if got := individualPrompt(c); got != tt.want {
 			t.Errorf("individualPrompt(loss=%v) =\n%q\nwant\n%q", tt.loss, got, tt.want)
 		}

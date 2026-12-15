@@ -1008,6 +1008,11 @@ func (fakeGitProvider) UpstreamCommit(context.Context, domain.PackageName) (stri
 	return "", nil
 }
 
+// UpstreamHead is not used by these tests (#442).
+func (fakeGitProvider) UpstreamHead(context.Context, domain.PackageName) (string, error) {
+	return "", nil
+}
+
 func (fakeGitProvider) Diff(context.Context, domain.PackageName) (*git.GitDiff, error) {
 	return &git.GitDiff{}, nil
 }

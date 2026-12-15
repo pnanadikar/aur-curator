@@ -21,7 +21,8 @@ func TestRepoStatusActionBarAndHelp(t *testing.T) {
 	m, _ = m.Update(RepoStatusLoadedMsg{Initialized: true})
 	closedPane := m.pkgList.Height
 	view := m.View()
-	if !strings.Contains(view, "r Refresh") || !strings.Contains(view, "? more") || strings.Contains(view, "Esc Back") {
+	// Esc Back since #533: menu jumps go into the back history.
+	if !strings.Contains(view, "r Refresh  Esc Back  ? more") {
 		t.Fatalf("bar missing from the screen:\n%s", view)
 	}
 	viewH := lipgloss.Height(view)
@@ -35,7 +36,7 @@ func TestRepoStatusActionBarAndHelp(t *testing.T) {
 	}
 	// Few actions: the full help fits on one row, so the list keeps its
 	// height. What matters is that the screen does not grow.
-	if v := m.View(); !strings.Contains(v, "Close help") || strings.Contains(v, "? more") {
+	if v := m.View(); !strings.Contains(v, "Close help") || !strings.Contains(v, "Esc  Back") || strings.Contains(v, "? more") {
 		t.Errorf("full help not shown:\n%s", v)
 	}
 	if h := lipgloss.Height(m.View()); h != viewH {

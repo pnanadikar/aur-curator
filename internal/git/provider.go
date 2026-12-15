@@ -25,6 +25,12 @@ type Provider interface {
 	// reflecting whatever the most recent Fetch last recorded.
 	UpstreamCommit(ctx context.Context, packageName domain.PackageName) (string, error)
 
+	// UpstreamHead returns the commit the AUR remote's master points at
+	// now, asking the remote without fetching (git ls-remote): a network
+	// call, unlike UpstreamCommit. No master in the answer is
+	// ErrNoUpstreamMaster (workflow.md § AUR Commit, #442).
+	UpstreamHead(ctx context.Context, packageName domain.PackageName) (string, error)
+
 	// IsMerged reports whether the reviewed commit (reviewedCommit) has
 	// been incorporated into local master using `git merge-base
 	// --is-ancestor`. The reviewedCommit is Review.UpstreamCommit — the

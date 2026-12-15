@@ -165,6 +165,10 @@ them, and never claims more than git can establish.
   (`localCommits`: the count, or `unknown`).
 - Merge cannot fast-forward past them (§ Merge).
 
+How a user keeps a change of their own across AUR updates (rebase onto
+each reviewed commit, push, the package is Merged without Merge) is in
+`README.md` § Keeping your own changes (#568).
+
 ## State Transitions and Action Availability
 
 This section is the single source of truth for package lifecycle
@@ -516,11 +520,12 @@ Import Failure above.
 
 ## AUR Version Check
 
-The `update` command and the Dashboard (Available column, AUR card) both
-use this check. For every curated package, it tells you whether the AUR
-has changed the package's build recipe since the version you reviewed,
-which means a Fetch would bring something new to review. It does this
-with one request to the AUR, without fetching any repository.
+The `update` and `outdated` commands and the Dashboard (Available
+column, AUR card) use this check. For every curated package, it tells
+you whether the AUR has a commit you have not reviewed, which means a
+Fetch would bring something new to review. It does this without
+fetching any repository: one request to the AUR's API, and one `git
+ls-remote` per package (#442).
 
 ### Terms
 
@@ -545,9 +550,9 @@ and a review's upstream commit is an AUR commit.
 
 The AUR changes recipes all the time. To know which curated packages
 have something new to review, aur-curator could fetch every AUR
-repository, but that is slow and touches every repository. The check
-answers the same question more cheaply: is the AUR's version string for
-this package different from the one in the commit you reviewed?
+repository, but that touches every repository. The check answers the
+same question without changing anything: is the AUR's latest commit for
+this package the one you reviewed?
 
 It does not tell you whether the project has made a release or has new
 source commits (§ VCS Packages, § Limits), whether the installed package
@@ -557,20 +562,43 @@ that).
 
 ### How It Works
 
-#### AUR Version
+#### AUR Request
 
 One request to the AUR's API (RPC v5 `info`) covers every curated
 package. For each package the AUR returns the version string from the
 `.SRCINFO` of its latest AUR commit; every push to the AUR must carry a
 `.SRCINFO`. The request has a 15-second timeout.
 
+The request says whether the AUR still has the package: the git
+repository of a deleted package stays, with its last commit, so the
+commit alone would read as up to date. Its version string is shown, but
+does not decide anything.
+
+#### AUR Commit
+
+`git ls-remote upstream refs/heads/master` in the package's repository
+returns the commit the AUR's `master` points at, without fetching: the
+remote and branch a Fetch updates. Packages the AUR request did not
+find, and packages with no reviewed commit, are not asked.
+
+The calls run at most 4 at a time, each with a 15-second timeout, and are
+cancelled with their child processes like any git command (the process
+group is signalled). Measured on 7 packages: about 1 second each, 2.4
+seconds for all of them 4 at a time; 8 at a time was no faster (#442).
+An answer with no `master` (a name the AUR never had answers as an empty
+repository) is a failure, as is a timeout or a network error.
+
 #### Local Version: Git-Committed, Not Working Tree
 
-The **local version** is the version string from the PKGBUILD at the AUR
-commit your current review covers, whatever the review's state: Pending,
-Approved, Rejected, or Approved and merged. It is read from git, never
-from the PKGBUILD file on disk. A package with no review has no local
-version.
+The **reviewed commit** is the AUR commit your current review covers
+(`Review.UpstreamCommit`), whatever the review's state: Pending,
+Approved, Rejected, or Approved and merged. A package with no review, or
+whose review names no commit, has none.
+
+The **local version** is the version string from the PKGBUILD at the
+reviewed commit. It is read from git, never from the PKGBUILD file on
+disk. It is shown next to the AUR's, but does not decide anything
+(#442).
 
 The version string is built from the first plain `epoch`, `pkgver` and
 `pkgrel` assignments in the PKGBUILD, indented or not. It cannot be read
@@ -580,7 +608,8 @@ a backtick, and aur-curator does not run shell code. It cannot be read
 either when one of them holds a control, bidi or zero-width character
 (`tui-review.md` § Escaped Characters, #491): such a value would print
 something other than itself, and the diff shows that line escaped. A `pkgver()` function
-makes no difference; § VCS Packages says why.
+makes no difference; § VCS Packages says why. A version that cannot be
+read is shown as unknown; the package is still checked.
 
 **Why the reviewed commit, not local `master`:** `master` holds only what
 has been merged. Comparing it with the AUR mixes two things: the AUR
@@ -598,11 +627,19 @@ changes. So an uncommitted edit is, by design, invisible to the check.
 
 #### Comparison
 
-The check only asks whether the two version strings are the same
-(ignoring case). It does not ask which is higher. The reviewed commit is
-one of the AUR repository's own commits, so if the AUR now shows a
-different version string, the AUR has a later commit, even when that
-version looks lower (a maintainer rolling `1.5` back to `1.4`, say).
+The check asks whether the AUR commit is the reviewed commit. It does
+not look at versions: an AUR commit that leaves the version string alone
+(a recipe fix pushed without a rebuild, common for VCS packages) is a new
+commit all the same (#442).
+
+A different commit is a later one: the AUR refuses pushes that rewrite
+history from ordinary users, so the reviewed commit is in the AUR's
+history. A privileged user can rewrite it, rarely; the commit then still
+differs, and a Fetch still brings it, which is the question.
+
+How a stale package is shown: by the AUR's version string, unless it is
+the same as the local version; then by `new commit` (Dashboard) or the
+two short commit hashes (`update`, `outdated`).
 
 #### Results
 
@@ -610,12 +647,15 @@ Every package gets exactly one result:
 
 | Result | When |
 | --- | --- |
-| Stale | Both version strings are known and differ: a Fetch brings a new AUR commit |
-| Up to date | Both are known and the same |
-| Not on the AUR | The AUR does not know the package (deleted, renamed, or never there) |
-| Version not readable | The PKGBUILD was read, but its version string cannot be (§ Local Version). True on every check until the recipe changes |
-| Local version failed | No review, the review cannot be read or names no commit, or the PKGBUILD at that commit cannot be read (a timeout included) |
+| Stale | The AUR commit differs from the reviewed commit: a Fetch brings it |
+| Up to date | The AUR commit is the reviewed commit |
+| Not on the AUR | The AUR request does not know the package (deleted, renamed, or never there) |
+| AUR check failed | `git ls-remote` failed for this package: timeout, network, no `master`. With the reason |
+| No reviewed commit | No review, the review cannot be read, or it names no commit. With the reason |
 | Request failed | The AUR request failed (network, HTTP error, bad response, timeout). Every package is unknown |
+
+A local version that cannot be read (§ Local Version) is not a result:
+it is shown as unknown.
 
 Anything unknown is never shown or counted as up to date.
 
@@ -651,16 +691,16 @@ pushing.
 
 #### What the check does
 
-It compares the plain `pkgver` like any other package's and ignores the
-`pkgver()` function. Both sides are recipe values from the same AUR
-repository, so a different version string still means a later AUR
-commit: a recipe change, which is what Review is for.
+It compares the AUR commit like any other package's (#442): a recipe
+change is a new AUR commit, which is what Review is for, whether or not
+the maintainer rebuilt and changed the plain `pkgver`. The versions
+shown are the plain `pkgver`s; the `pkgver()` function is ignored.
 
 #### Rejected alternative
 
-Treating a VCS package's version as not readable. `update` would then
-never offer a VCS package, and its recipe changes would only be found by
-fetching it by hand.
+Treating a VCS package's version as not readable (before #442, when
+versions decided). `update` would then never have offered a VCS
+package.
 
 #### How yay and paru handle them
 
@@ -675,12 +715,8 @@ moved?", which aur-curator does not ask.
 
 ### Limits
 
-- **An AUR commit that does not change the version string** is not seen,
-  for any package. VCS packages are more prone to it: a maintainer who
-  pushes a recipe fix without rebuilding keeps the old `pkgver`. A Fetch
-  still finds it, because Fetch compares commits, not versions
-  (§ Transition Matrix, note 2). #442 would let the check compare commits
-  too.
+- **One network call per package:** the AUR request, then a `git
+  ls-remote` for each package, 4 at a time (§ AUR Commit).
 - **New source commits of a VCS package** are not seen: the AUR has
   nothing new. Building a VCS package compiles the project's latest
   source commit at Build time, which no review has covered, whatever its
@@ -698,7 +734,8 @@ moved?", which aur-curator does not ask.
 - **Dashboard**: the Available column and the AUR card
   (`tui-dashboard-wireframe.md` § Available). The check runs when the
   Dashboard starts and on Refresh (`r`). A failed request is written to
-  the error log. The Dashboard's State column also shows versions, read
+  the error log, and so is each package whose AUR commit could not be
+  read (#442). The Dashboard's State column also shows versions, read
   from git at the review's commits or at local `master` HEAD
   (`tui-dashboard-wireframe.md` § State). They are for display only and
   never take part in this comparison.
@@ -707,10 +744,11 @@ New code that needs a local version uses the same code. If the version on
 local `master`, or on disk, is ever genuinely needed, it is a separate,
 explicitly named concept, never substituted for "local version".
 
-In the code: `internal/aurinfo`. `Client.BulkCheck` makes the request and
-the comparison; `NewGitLocalVersionResolver` reads the local version
-(`git.Provider.FileAtCommit`); `ExtractFullVersion` builds the version
-string. Local reads run under `git.GitTimeout`.
+In the code: `internal/aurinfo`. `Client.BulkCheck` makes the request,
+asks each package's AUR commit (`git.Provider.UpstreamHead`) and
+compares; `NewGitLocalResolver` reads the reviewed commit and the local
+version (`git.Provider.FileAtCommit`); `ExtractFullVersion` builds the
+version string. Local reads run under `git.GitTimeout`.
 
 ### Decision History
 
@@ -721,7 +759,7 @@ string. Local reads run under `git.GitTimeout`.
 | #426 | Compare with the reviewed commit, not local `master` | `master` mixes the AUR moving with reviewed work not merged yet |
 | #433 | Compare same/different, not higher/lower; build the version string as the AUR does; computed values are unknown | The reviewed commit is one of the AUR's own; aur-curator does not run shell code |
 | #434 | VCS packages compare their plain `pkgver`; `pkgver()` is ignored | A different version string is still a later AUR commit. Before #434 the code meant to treat `pkgver()` as not readable, but only noticed it on the PKGBUILD's first line, so real VCS packages were already compared this way |
-| #442 | (Open) compare AUR commits with `git ls-remote` | Closes the "version string unchanged" gap |
+| #442 | Compare the AUR commit (`git ls-remote`) with the reviewed commit; versions are shown only; the AUR request stays | A new AUR commit with the same version string was not seen, and a computed version was never checked. The request still tells a deleted package (its git repository stays) |
 
 ## Update
 
@@ -734,18 +772,18 @@ installs anything.
 
 ### Scan
 
-One AUR request covers every curated package; each package's local
-version is read as in § AUR Version Check. If the catalog cannot be read or
-the AUR request fails, `update` stops before asking anything (exit 1).
+The AUR check (§ AUR Version Check) covers every curated package. If the
+catalog cannot be read or the AUR request fails, `update` stops before
+asking anything (exit 1).
 
 Each package ends the scan as one of:
 
 | Outcome | When | Reported |
 | --- | --- | --- |
-| Up to date | The AUR has not moved past the local version | Counted |
-| Stale | The AUR has moved past the local version | Offered (§ Offer) |
-| Not checked | Version not readable, or not on the AUR (§ AUR Version Check, Results) | Named with the reason. Does not affect the exit status: it is a property of the package, true on every run, not a failure of this one. |
-| Check failed | Local version failed (§ AUR Version Check, Results); or, for an approved review, whether its commit is merged cannot be checked | Named with the reason. Exit 1. |
+| Up to date | The AUR commit is the reviewed commit | Counted |
+| Stale | The AUR has a later commit | Offered (§ Offer) |
+| Not checked | Not on the AUR (§ AUR Version Check, Results) | Named with the reason. Does not affect the exit status: it is a property of the package, true on every run, not a failure of this one. |
+| Check failed | AUR check failed, or no reviewed commit (§ AUR Version Check, Results); or, for an approved review, whether its commit is merged cannot be checked | Named with the reason. Exit 1. |
 
 A package whose merge check failed is still offered if it is stale: it
 is treated as not merged (fail-closed) and asked about on its own
@@ -814,7 +852,7 @@ left there is a merge, not a review.
 ## Outdated
 
 `update` is the only other way to ask which curated packages the AUR has
-something different for, and it is interactive and fetches. Scripts need
+a new commit for, and it is interactive and fetches. Scripts need
 the answer alone: a status bar module (waybar, polybar) that runs a
 command every few minutes and shows its output, a shell greeting, a
 timer. `aur-curator <config-file> outdated` prints that list and changes
@@ -836,11 +874,14 @@ One line on stdout per stale package, in catalog order:
 pfetch 1.11.0-1 -> 1.12.0-1
 yay 12.4.1-1 -> 12.4.2-1 (older review pending)
 broot 0.44.1-1 -> 0.45.0-1 (approved, not merged)
+rua 0.19.10-1 (6e572fa -> 9b1c2d3)
 ```
 
 - The left version is the reviewed commit's, the right one the AUR's
-  (§ AUR Version Check). They differ; the right one is not necessarily
-  higher.
+  (§ AUR Version Check). The right one is not necessarily higher. When
+  the AUR's commit is new but its version string is the same, the
+  version is followed by the reviewed and the AUR's short commit hashes
+  (#442).
 - The marker says what a Fetch would discard (§ Offer): a pending review
   for an older version (`older review pending`), or an approved review
   not merged yet (`approved, not merged`). Merged and rejected reviews
@@ -853,7 +894,7 @@ What is not listed:
 | Scan outcome | Shown |
 | --- | --- |
 | Up to date, including a pending review that already covers the AUR's version | Nothing |
-| Not checked (version not readable, or not on the AUR) | Nothing. A property of the package, true on every run; `update` and the Dashboard name it |
+| Not checked (not on the AUR) | Nothing. A property of the package, true on every run; `update` and the Dashboard name it |
 | Check failed | Its name and reason on stderr |
 
 ### Exit Status

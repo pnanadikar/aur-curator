@@ -159,10 +159,21 @@ and otherwise the message goes on with the `App` the handler returned
 
 ### Navigation
 
-- `NavigateMsg` pushes the current screen onto `history` and switches.
-  From the Nav Menu (`FromMenu: true`, digit keys) it clears `history`
-  instead: menu jumps are absolute, `Esc` does not walk back through them.
-  Navigating clears the toast and error.
+- `NavigateMsg` pushes the current screen onto `history` and switches;
+  a target that is the current screen pushes nothing. From the Nav Menu
+  (`FromMenu: true`, digit keys) a target already in `history` is gone
+  back to instead: `history` is cut there, so `Esc` walks back through
+  menu jumps without visiting a screen twice (#533). Consequences:
+  - `[1]` always empties `history`: the Dashboard is always its first
+    entry;
+  - `history` holds each screen at most once;
+  - `history` holds screens, not packages. That is enough because the
+    only drill-down is Dashboard → Package Details → Review, and a jump
+    to another package goes through the Dashboard, which cuts both: they
+    are in `history` only for the package the App's screens hold.
+
+  Navigating clears the toast and error. The header's breadcrumb shows
+  `history` and the current screen (#533).
 - `BackMsg` pops `history`. `Changed: true` means the screen being left
   changed something: Package Details reloads, and the Dashboard reloads that
   package's row.

@@ -47,11 +47,23 @@ func (m HelpModel) fixedPartsAbovePane() []string {
 	return []string{renderHelpNavMenu(), ""}
 }
 
+// helpActions is Help's action bar: Back alone. Help is reached only
+// through the Nav Menu, whose jumps go into the back history, so Back
+// always has somewhere to go; Help has no full help, so no "? more"
+// (#533).
+var helpActions = []widgets.Action{{Key: "Esc", Label: "Back", Enabled: true}}
+
+// fixedPartsBelowPane returns the fixed parts rendered below the
+// viewport: a blank line and the action bar.
+func (m HelpModel) fixedPartsBelowPane() []string {
+	return []string{"\n" + widgets.RenderActionBarNoHelp(helpActions)}
+}
+
 // syncLayout sizes the viewport to whatever room remains for the
 // screen's one flexible section.
 func (m *HelpModel) syncLayout() {
 	m.pane.Width = max(m.width-8, 0)
-	m.pane.Height = widgets.FlexHeight(m.height, m.fixedPartsAbovePane()...)
+	m.pane.Height = widgets.FlexHeight(m.height, append(m.fixedPartsAbovePane(), m.fixedPartsBelowPane()...)...)
 }
 
 // Update processes messages for the help screen.
@@ -95,6 +107,6 @@ func (m HelpModel) Update(msg tea.Msg) (HelpModel, tea.Cmd) {
 // View renders the help screen inside the same bordered box every other
 // screen uses (theme.SectionBorderStyle), matching Dashboard/Review.
 func (m HelpModel) View() string {
-	sections := append(m.fixedPartsAbovePane(), m.pane.View())
+	sections := append(append(m.fixedPartsAbovePane(), m.pane.View()), m.fixedPartsBelowPane()...)
 	return widgets.WrapScreenBody(m.width, strings.Join(sections, "\n"))
 }

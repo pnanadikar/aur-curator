@@ -937,12 +937,12 @@ func (m PackageDetailModel) availability() pkgstate.Availability {
 	return pkgstate.Actions(m.snap)
 }
 
+// renderHeader is the screen's first line: the package and its state.
+// Where Esc goes is shown by the App header's breadcrumb (#533).
 func (m PackageDetailModel) renderHeader() string {
 	lifecycleState := stateText(m.availability())
 	return lipgloss.JoinHorizontal(
 		lipgloss.Top,
-		theme.SubtleStyle().Render("‹ Dashboard"),
-		"  ",
 		theme.HeaderStyle().Render(string(m.pkgName)),
 		"  ",
 		theme.SubtleStyle().Render("Lifecycle: "),

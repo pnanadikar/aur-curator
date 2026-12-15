@@ -48,7 +48,7 @@ interaction/confirmation flows only.
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────────────────────┐
-│ ‹ Package Details        yay — Review                        Status: Pending               │
+│ yay — Review                        Status: Pending                                        │
 ├────────────────────────────────────────────────────────────────────────────────────────────┤
 │ Reviewing: a1b2c3d → 9f8e7d6                                    2 commits, 3 files changed │
 ├────────────────────────────────────────────────────────────────────────────────────────────┤
@@ -64,9 +64,11 @@ interaction/confirmation flows only.
 │  +source=("https://github.com/Jguer/yay/releases/download/v12.5/...")                      │
 │                                                                                            │
 ├────────────────────────────────────────────────────────────────────────────────────────────┤
-│ ^PgDn/^PgUp Tabs  a Run Analyzers  ENTER Approve  ^X Reject  Esc Back  ? more              │
+│ ^PgDn/^PgUp Tabs  a Run Analyzers  ENTER Approve  ^X Reject  ...                           │
 └────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+The action bar is abbreviated in the drawing; the full bar is in § 5.
 
 ### First-time Import variant
 
@@ -196,7 +198,8 @@ Approve or Reject modal is open: the modal owns every key.
 
 The full help (`?`) also lists the scroll keys, after the actions (#471).
 They are not in the compact bar: it is not cut to the screen width, and a
-wrapped bar would throw off the content-height calculation.
+wrapped bar would throw off the content-height calculation. Drawn here for
+a terminal of 96–125 columns; narrower it has 2 columns, wider 4.
 
 ```text
 ^PgDn/^PgUp  Tabs             d            Diff tool        ←/→ h/l      Scroll sideways

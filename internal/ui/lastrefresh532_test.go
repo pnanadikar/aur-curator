@@ -23,6 +23,8 @@ func refreshShown(t *testing.T, a App) string {
 	if !ok {
 		t.Fatalf("header has no Last Refresh:\n%s", h)
 	}
+	// The rest of the header's first line: the breadcrumb follows (#533).
+	after, _, _ = strings.Cut(after, "\n")
 	return strings.TrimSpace(after)
 }
 

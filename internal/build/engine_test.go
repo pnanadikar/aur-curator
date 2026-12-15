@@ -118,6 +118,11 @@ func (f *fakeGitProviderForBuild) CommitsBehind(context.Context, domain.PackageN
 func (f *fakeGitProviderForBuild) UpstreamCommit(context.Context, domain.PackageName) (string, error) {
 	return "", nil
 }
+
+// UpstreamHead is not used by these tests (#442).
+func (f *fakeGitProviderForBuild) UpstreamHead(context.Context, domain.PackageName) (string, error) {
+	return "", nil
+}
 func (f *fakeGitProviderForBuild) CloneAt(_ context.Context, _ domain.PackageName, commit string, workspaceDir string) error {
 	f.commitHash = commit
 	return os.MkdirAll(workspaceDir, 0o755)

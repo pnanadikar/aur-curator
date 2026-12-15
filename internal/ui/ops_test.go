@@ -188,6 +188,11 @@ func (f *fakeGitProviderOps) UpstreamCommit(context.Context, domain.PackageName)
 	return f.upstreamCommit, nil
 }
 
+// UpstreamHead is not used by these tests (#442).
+func (f *fakeGitProviderOps) UpstreamHead(context.Context, domain.PackageName) (string, error) {
+	return "", nil
+}
+
 func (f *fakeGitProviderOps) CloneAt(context.Context, domain.PackageName, string, string) error {
 	return nil
 }
@@ -220,6 +225,11 @@ func (f *fakeGitProviderOpsDynamic) UpstreamCommit(context.Context, domain.Packa
 	return f.afterHash, nil
 }
 
+// UpstreamHead is not used by these tests (#442).
+func (f *fakeGitProviderOpsDynamic) UpstreamHead(context.Context, domain.PackageName) (string, error) {
+	return "", nil
+}
+
 func (f *fakeGitProviderOpsDynamic) Diff(context.Context, domain.PackageName) (*git.GitDiff, error) {
 	if f.upstreamCommit == "" {
 		return &git.GitDiff{}, nil
@@ -248,6 +258,11 @@ func (f *fakeGitProviderOpsFetchWithReview) UpstreamCommit(context.Context, doma
 		return "", f.afterErr
 	}
 	return f.afterHash, nil
+}
+
+// UpstreamHead is not used by these tests (#442).
+func (f *fakeGitProviderOpsFetchWithReview) UpstreamHead(context.Context, domain.PackageName) (string, error) {
+	return "", nil
 }
 
 func (f *fakeGitProviderOpsFetchWithReview) Diff(context.Context, domain.PackageName) (*git.GitDiff, error) {

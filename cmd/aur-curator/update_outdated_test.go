@@ -69,12 +69,13 @@ func TestOutdatedNothingStale(t *testing.T) {
 
 func TestOutdatedListsStaleWithMarkers(t *testing.T) {
 	pairs := []aurinfo.VersionPair{
-		stale403("pfetch", "1.11.0-1", "1.12.0-1"), // approved and merged
-		stale403("yay", "12.4.1-1", "12.4.2-1"),    // pending
-		current403("units", "2.24-1"),              // up to date
-		stale403("broot", "0.44.1-1", "0.45.0-1"),  // approved, not merged
-		stale403("rua", "0.19.9-1", "0.19.10-2"),   // rejected
-		{Pkg: "computed", AURVersion: "1.0-1", LocalUnknown: true, LocalErr: aurinfo.ErrVersionNotReadable},
+		stale403("pfetch", "1.11.0-1", "1.12.0-1"),                                      // approved and merged
+		stale403("yay", "12.4.1-1", "12.4.2-1"),                                         // pending
+		current403("units", "2.24-1"),                                                   // up to date
+		stale403("broot", "0.44.1-1", "0.45.0-1"),                                       // approved, not merged
+		stale403("rua", "0.19.9-1", "0.19.10-2"),                                        // rejected
+		{Pkg: "computed", AURVersion: "1.0-1", LocalErr: aurinfo.ErrVersionNotReadable}, // up to date (#442)
+		{Pkg: "samever", AURVersion: "0.19.10-1", LocalVersion: "0.19.10-1", ReviewedCommit: "6e572fa0ba11", AURCommit: "9b1c2d3e4455", AURStale: true},
 		{Pkg: "gone", LocalVersion: "1.0-1", AURUnknown: true},
 	}
 	reviews := map[domain.PackageName]*domain.Review{
@@ -85,15 +86,17 @@ func TestOutdatedListsStaleWithMarkers(t *testing.T) {
 		"rua":      {Status: domain.ReviewRejected, UpstreamCommit: "r1"},
 		"computed": {Status: domain.ReviewApproved, UpstreamCommit: "m3"},
 		"gone":     {Status: domain.ReviewApproved, UpstreamCommit: "m4"},
+		"samever":  {Status: domain.ReviewApproved, UpstreamCommit: "6e572fa0ba11"},
 	}
-	out, errOut, code := outdatedFor(t, pairs, reviews, "m1", "m2", "m3", "m4")
+	out, errOut, code := outdatedFor(t, pairs, reviews, "m1", "m2", "m3", "m4", "6e572fa0ba11")
 
 	// Catalog order, whatever group the scan put each package in; not
 	// checked packages are silent.
 	want := "pfetch 1.11.0-1 -> 1.12.0-1\n" +
 		"yay 12.4.1-1 -> 12.4.2-1 (older review pending)\n" +
 		"broot 0.44.1-1 -> 0.45.0-1 (approved, not merged)\n" +
-		"rua 0.19.9-1 -> 0.19.10-2\n"
+		"rua 0.19.9-1 -> 0.19.10-2\n" +
+		"samever 0.19.10-1 (6e572fa -> 9b1c2d3)\n"
 	if out != want {
 		t.Errorf("stdout:\n%s\nwant:\n%s", out, want)
 	}
@@ -107,7 +110,7 @@ func TestOutdatedListsStaleWithMarkers(t *testing.T) {
 func TestOutdatedFailedCheck(t *testing.T) {
 	pairs := []aurinfo.VersionPair{
 		stale403("pfetch", "1.11.0-1", "1.12.0-1"),
-		{Pkg: "timeout", AURVersion: "1.1-1", LocalUnknown: true, LocalErr: errors.New("read PKGBUILD at abc1234: timed out")},
+		{Pkg: "timeout", AURVersion: "1.1-1", LocalVersion: "1.0-1", AURCommitErr: errors.New("timed out after 15s")},
 		stale403("no-review-record", "1.0-1", "1.1-1"),
 		stale403("merge-error", "2.0-1", "2.1-1"),
 	}

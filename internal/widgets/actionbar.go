@@ -29,8 +29,14 @@ const actionGap = "  "
 // RenderActionBar renders the compact one-line bar: every action as key +
 // label, unavailable ones dimmed with no reason, ending with "? more".
 func RenderActionBar(actions []Action) string {
-	parts := make([]string, 0, len(actions)+1)
-	for _, a := range append(append([]Action(nil), actions...), helpAction) {
+	return RenderActionBarNoHelp(append(append([]Action(nil), actions...), helpAction))
+}
+
+// RenderActionBarNoHelp renders the compact bar without "? more", for a
+// screen with no full help: Help, whose bar is Esc Back alone (#533).
+func RenderActionBarNoHelp(actions []Action) string {
+	parts := make([]string, 0, len(actions))
+	for _, a := range actions {
 		parts = append(parts, actionStyle(a).Render(a.Key+" "+a.Label))
 	}
 	return strings.Join(parts, actionGap)

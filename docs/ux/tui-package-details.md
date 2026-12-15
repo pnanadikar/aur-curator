@@ -18,12 +18,12 @@ Reached with `Enter` on a Dashboard row.
 Summary tab, for a package in the Merged state:
 
 ```text
-aur-curator v1.2.0          Workspace: /home/pramod/repos/aur             ← App header
-Last Refresh: 19:07
+aur-curator v1.2.0          Workspace: /home/pramod/repos/aur          Last Refresh: 19:07   ← App header
+Packages › duplicati-bin                                                                     ← breadcrumb
 ┌────────────────────────────────────────────────────────────────────────────────────────────┐
 │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                         │
 │                                                                                            │
-│‹ Dashboard  duplicati-bin  Lifecycle: Merged                                               │
+│duplicati-bin  Lifecycle: Merged                                                            │
 │Commits Behind: 0  Status: Clean  Branch: master  Origin: https://gitserver.n/aur/dup...    │
 │ [ Summary ]   Commits   Build Log   Artifacts                                              │
 │                                                                                            │
@@ -66,7 +66,8 @@ pane. It holds the selected tab's content and fills the remaining height.
 
 The same Nav Menu as the Dashboard, followed by a blank line. `[1]` jumps
 to the Dashboard. `[3]` is dimmed until the Settings screen exists. A Nav
-Menu jump clears the Back history.
+Menu jump goes into the Back history, so `Esc` returns
+(`developer-guide.md` § Navigation, #533).
 
 ### 2. Operation Failure Banner
 
@@ -83,8 +84,11 @@ the package next succeeds, or when the screen is re-entered.
 ### 3. Header
 
 ```text
-‹ Dashboard  <package>  Lifecycle: <state>
+<package>  Lifecycle: <state>
 ```
+
+Where `Esc` goes is shown by the App header's breadcrumb
+(`tui-dashboard-wireframe.md` § 7), not here (#533).
 
 The state is derived the same way as on the Dashboard, from the same
 snapshot (`lifecycle.DeriveState`, `domain.md` § Package → Lifecycle;
@@ -350,7 +354,7 @@ the compact bar leaves out: it is not cut to the screen width.
 │ ENTER        Open Review                   v            View                               │
 │ ^PgDn/^PgUp  Tabs                          Esc          Back                               │
 │ f            Fetch                         ↑/↓ k/j      Scroll line                        │
-│ m            Merge — requires Approved     ←/→ h/l      Scroll sideways                    │
+│ m            Merge — nothing to merge      ←/→ h/l      Scroll sideways                    │
 │ b            Build                         PgUp/PgDn    Scroll page                        │
 │ c            Confirm — requires Built      Home/End     Top/Bottom                         │
 │ p            Publish — requires Confirmed  ?            Close help                         │
@@ -397,10 +401,10 @@ is unavailable (#404).
 ### Action Bar Convention
 
 This section is the single definition of the action bar for **every
-screen** with one: Dashboard, Package Details, Review and Repository 
-Status (#333). Help has no actions beyond the Nav Menu, so it has no 
-action bar. Screens reached only through the Nav Menu list no Back: a 
-Nav Menu jump clears the back history.
+screen**: Dashboard, Package Details, Review, Repository Status and Help
+(#333). Every screen but the Dashboard lists `Esc Back`: a Nav Menu jump
+goes into the back history (#533). Help has no other action and no full
+help, so its bar is `Esc Back` alone, without `? more`.
 
 It replaces the earlier "dimmed with inline `(requires …)` reason"
 convention and its Dashboard Exception: with more actions per screen
@@ -416,7 +420,8 @@ fit on one line, and the Dashboard already omitted them.
   Dashboard, as the cursor moves between rows.
 - Available actions render normally; unavailable actions render dimmed,
   **with no reason text**.
-- The bar always ends with `? more`.
+- The bar ends with `? more`, except on Help, which has no full help:
+  its bar is `Esc Back` alone (#533).
 - The bar must fit on one line at the minimum screen width. If a screen's
   bar does not, its labels are shortened; the bar is never wrapped and
   never truncated.
@@ -438,12 +443,11 @@ Availability, in its terms:
 
 | Action | Prerequisite text |
 | --- | --- |
-| Analyze / Run Analyzers | requires Review Pending |
+| Run Analyzers / Approve / Reject | requires a Pending review |
 | Merge | requires Approved |
 | Build | requires Merged or later |
 | Confirm | requires Built |
 | Publish | requires Confirmed |
-| Approve / Reject | requires a Pending review |
 
 An action that is unavailable for a reason the lifecycle does not express
 (e.g. no package selected) uses a short specific reason instead.

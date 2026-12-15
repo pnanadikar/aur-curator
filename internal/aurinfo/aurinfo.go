@@ -10,9 +10,11 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/git"
 	"github.com/pramod/aur-curator/internal/sanitize"
 	"github.com/pramod/aur-curator/internal/trace"
 )
@@ -28,37 +30,58 @@ var (
 // against raw file lines — no diff-prefix stripping needed.
 var ScalarRe = regexp.MustCompile(`^\s*(epoch|pkgver|pkgrel)\s*=\s*(.+?)\s*$`)
 
-// VersionPair holds the AUR-reported and locally-parsed version
-// information for a single package.
+// VersionPair is the AUR check's result for one package (workflow.md
+// § AUR Version Check, Results). Whether it is stale is decided by the
+// commits (#442); the versions are shown only.
 type VersionPair struct {
 	Pkg domain.PackageName
-	// AURVersion is the version string reported by the AUR RPC, or ""
-	// if the package was not found in the bulk response.
+	// AURVersion is the version string the AUR request reports, or "" if
+	// the package was not in its response (AURUnknown).
 	AURVersion string
-	// LocalVersion is the version string parsed from the local PKGBUILD,
-	// or "" if parsing failed or the file does not exist.
-	LocalVersion string
-	// AURStale reports whether the AUR version differs from the local
-	// one — not whether it is newer: the reviewed commit comes from the
-	// AUR's own history, so any difference is a later AUR commit
-	// (workflow.md § Local Version, #433). True only when both sides
-	// have a parsed value.
-	AURStale bool
-	// AURUnknown is true when the AUR call could not confirm this
-	// package (deleted, renamed, or RPC error).  An unknown result
-	// is never treated as "up to date."
+	// AURUnknown is true when the AUR request does not know the package:
+	// deleted, renamed, or never there ("Not on the AUR"). Its git
+	// repository may outlive it, so its commit is not asked. Never
+	// treated as up to date.
 	AURUnknown bool
-	// LocalUnknown is true when the local version could not be resolved;
-	// LocalErr says why.
-	LocalUnknown bool
-	// LocalErr is the resolver's reason the local version is unknown
-	// (LocalVersionResolver), nil when it is known (#402).
+	// ReviewedCommit is the commit the current review covers
+	// (Review.UpstreamCommit), "" when ReviewErr is set.
+	ReviewedCommit string
+	// ReviewErr says why there is no reviewed commit to compare: no
+	// review, the review cannot be read, or it names no commit ("No
+	// reviewed commit"). The AUR commit is then not asked.
+	ReviewErr error
+	// AURCommit is the commit the AUR's master points at
+	// (git.Provider.UpstreamHead), "" when not asked or AURCommitErr is
+	// set.
+	AURCommit string
+	// AURCommitErr says why the AUR commit could not be read: timeout,
+	// network, no master ("AUR check failed"). Never up to date.
+	AURCommitErr error
+	// LocalVersion is the version string at the reviewed commit, shown
+	// only; "" when LocalErr is set.
+	LocalVersion string
+	// LocalErr says why LocalVersion is unknown (#402), nil when it is
+	// known. It does not stop the check.
 	LocalErr error
+	// AURStale reports whether the AUR commit differs from the reviewed
+	// commit, both known: a Fetch would bring it. A different commit is
+	// a later one, the AUR refusing history rewrites from ordinary users
+	// (workflow.md § Comparison). False whenever either is unknown.
+	AURStale bool
+}
+
+// SameVersion reports whether both versions are known and the same
+// (ignoring case); an unknown local version is "". For a stale package it
+// means the AUR's new commit left the version string alone, so it is
+// shown by its commits, not its version (workflow.md § Comparison, #442).
+func (p VersionPair) SameVersion() bool {
+	differ, unknown := CompareVersions(p.AURVersion, p.LocalVersion)
+	return !unknown && !differ
 }
 
 // CheckResult bundles the bulk check output and any transient error.
-// When Err is non-nil the entire call failed and all packages should
-// be treated as unknown.
+// When Err is non-nil the AUR request failed and all packages should be
+// treated as unknown.
 type CheckResult struct {
 	Pairs []VersionPair
 	Err   error
@@ -69,33 +92,62 @@ type Doer interface {
 	Do(*http.Request) (*http.Response, error)
 }
 
+// RemoteHeadResolver returns the commit the AUR's master points at for a
+// package, asking the AUR remote without fetching
+// (git.Provider.UpstreamHead).
+type RemoteHeadResolver func(ctx context.Context, pkg domain.PackageName) (string, error)
+
+// How BulkCheck asks the AUR commits (workflow.md § AUR Commit, #442).
+// Measured on 7 packages: about 1 s each; 2.4 s for all of them 4 at a
+// time, and 8 at a time no faster.
+const (
+	// remoteHeadConcurrency is how many UpstreamHead calls run at once.
+	remoteHeadConcurrency = 4
+	// remoteHeadTimeout caps each UpstreamHead call, like the AUR
+	// request's 15 s (a shorter deadline on the caller's context still
+	// wins).
+	remoteHeadTimeout = 15 * time.Second
+)
+
+// ErrNoRemoteHeadResolver is the AUR commit's error when the Client was
+// made without a RemoteHeadResolver (Lookup's clients need none).
+var ErrNoRemoteHeadResolver = errors.New("aur: no AUR commit check configured")
+
 // Client performs bulk AUR RPC info lookups.
 type Client struct {
 	baseURL      string
 	timeout      time.Duration
 	client       Doer
-	resolveLocal LocalVersionResolver
+	resolveLocal LocalResolver
+	remoteHead   RemoteHeadResolver
 }
 
 // NewClient creates a bulk check client. baseURL is typically
 // "https://aur.archlinux.org/rpc/". timeout caps each AUR RPC request
 // made by FetchAURVersions (a shorter deadline on the caller's context
 // still wins; 0 means no cap of its own).
-// resolveLocal resolves the local PKGBUILD version for each package
+// resolveLocal resolves each package's reviewed commit and its version
 // using git-committed content per workflow.md § Local Version —
-// Git-Committed, Not Working Tree.
-func NewClient(baseURL string, timeout time.Duration, resolveLocal LocalVersionResolver) *Client {
+// Git-Committed, Not Working Tree; remoteHead asks each package's AUR
+// commit (#442). Both are used by BulkCheck only, and may be nil for a
+// client that only calls Lookup.
+func NewClient(baseURL string, timeout time.Duration, resolveLocal LocalResolver, remoteHead RemoteHeadResolver) *Client {
 	return &Client{
 		baseURL:      strings.TrimRight(baseURL, "/"),
 		timeout:      timeout,
 		client:       http.DefaultClient,
 		resolveLocal: resolveLocal,
+		remoteHead:   remoteHead,
 	}
 }
 
-// BulkCheck queries the AUR RPC v5 "info" endpoint for all given
-// package names in a single HTTP call, then compares each result
-// against the locally parsed PKGBUILD.
+// BulkCheck checks every given package against the AUR (workflow.md
+// § AUR Version Check): one RPC v5 "info" request for all of them, then
+// each package's reviewed commit and local version, then each one's AUR
+// commit, asked at most remoteHeadConcurrency at a time, each under
+// remoteHeadTimeout. A package is stale when its AUR commit differs from
+// its reviewed commit (#442). A failed request is CheckResult.Err, and no
+// package is checked further.
 func (c *Client) BulkCheck(ctx context.Context, pkgs []domain.PackageName) CheckResult {
 	if len(pkgs) == 0 {
 		return CheckResult{}
@@ -106,7 +158,7 @@ func (c *Client) BulkCheck(ctx context.Context, pkgs []domain.PackageName) Check
 		return CheckResult{Err: err}
 	}
 
-	var pairs []VersionPair
+	pairs := make([]VersionPair, 0, len(pkgs))
 	for _, pkg := range pkgs {
 		pair := VersionPair{Pkg: pkg}
 
@@ -117,17 +169,54 @@ func (c *Client) BulkCheck(ctx context.Context, pkgs []domain.PackageName) Check
 			pair.AURUnknown = true
 		}
 
-		localVer, localErr := c.resolveLocal(ctx, pkg)
-		pair.LocalVersion = localVer
-		pair.LocalErr = localErr
-		pair.LocalUnknown = localErr != nil
-
-		pair.AURStale, _ = CompareVersions(pair.AURVersion, pair.LocalVersion)
+		local, reviewErr := c.resolveLocal(ctx, pkg)
+		pair.ReviewErr = reviewErr
+		pair.ReviewedCommit = local.Commit
+		pair.LocalVersion = local.Version
+		pair.LocalErr = local.VersionErr
 
 		pairs = append(pairs, pair)
 	}
 
+	c.askAURCommits(ctx, pairs)
+	for i := range pairs {
+		// AURCommit is "" when it was not asked (not on the AUR, no
+		// reviewed commit) or could not be read.
+		p := &pairs[i]
+		p.AURStale = p.AURCommit != "" && p.AURCommit != p.ReviewedCommit
+	}
+
 	return CheckResult{Pairs: pairs}
+}
+
+// askAURCommits sets AURCommit or AURCommitErr on every pair that is on
+// the AUR and has a reviewed commit, asking at most
+// remoteHeadConcurrency at a time, each call under remoteHeadTimeout.
+// Each goroutine writes only its own pair; all have finished when it
+// returns.
+func (c *Client) askAURCommits(ctx context.Context, pairs []VersionPair) {
+	sem := make(chan struct{}, remoteHeadConcurrency)
+	var wg sync.WaitGroup
+	for i := range pairs {
+		p := &pairs[i]
+		if p.AURUnknown || p.ReviewErr != nil {
+			continue
+		}
+		if c.remoteHead == nil {
+			p.AURCommitErr = ErrNoRemoteHeadResolver
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			rctx, cancel := git.WithTimeout(ctx, remoteHeadTimeout)
+			defer cancel()
+			p.AURCommit, p.AURCommitErr = c.remoteHead(rctx, p.Pkg)
+		}()
+	}
+	wg.Wait()
 }
 
 // FetchAURVersions performs the HTTP round-trip to the AUR RPC endpoint

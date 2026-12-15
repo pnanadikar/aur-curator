@@ -29,9 +29,11 @@ The Nav Menu, on every screen except Review:
 And:
 
 - `?`: the screen's keys (not on Help); `Esc` closes them
-- `Esc`: back to the previous screen (not on the Dashboard). A Nav Menu
-  key starts afresh, so after one there is no previous screen and `Esc`
-  does nothing.
+- `Esc`: back to the previous screen (not on the Dashboard), Nav Menu
+  jumps included. The header's second line shows the way back, e.g.
+  `Packages › yay › Repository`. A Nav Menu key for a screen already on
+  that way goes back to it, so `1` returns to the Dashboard with nothing
+  behind it.
 
 Review is left with `Esc`; it has no Nav Menu.
 
@@ -192,22 +194,23 @@ Check each package's reviewed commit against the AUR and offer a fetch
 where the AUR has moved on. A package whose fetch would discard something
 (a pending review, or an approved review not yet merged) is asked about
 on its own, with a warning: y fetch, n skip, q skip all remaining.
-Everything else with a different AUR version (merged, or rejected) is offered
+Everything else with a new AUR commit (merged, or rejected) is offered
 one at a time, after a list when there is more than one: y fetch, n skip,
 a fetch this and all remaining, q skip all remaining. End of input counts
 as q. Never installs anything.
 
 Ends with a one-line summary. Every package that could not be checked or
-fetched is named with the reason; so is every package whose version
-cannot be compared (a computed or missing version, or not on the AUR). Exit
+fetched is named with the reason; so is every package not on the AUR. Exit
 status: 0 nothing to review; 10 at least one review is pending; 1 a check
 or fetch failed.
 
 **`outdated`**
-List the packages the AUR has a different version for, one per line, and
-change nothing: `<name> <reviewed> -> <aur>`, marked
+List the packages the AUR has a new commit for, one per line, and
+change nothing: `<name> <reviewed> -> <aur>`, or
+`<name> <version> (<reviewed> -> <aur>)` with short commit hashes when the
+version did not change; marked
 `(older review pending)` or `(approved, not merged)` when a fetch would
-discard something. For status bars and scripts. Packages whose version cannot be compared are left out;
+discard something. For status bars and scripts. Packages not on the AUR are left out;
 a failed check is named on stderr. Exit status: 0 whether or not anything
 is listed; 1 a check failed or the AUR could not be reached. Like every
 command, it does not run while the TUI is open.

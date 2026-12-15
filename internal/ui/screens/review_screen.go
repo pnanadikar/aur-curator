@@ -573,10 +573,9 @@ func (m ReviewScreen) fixedPartsAboveContent() []string {
 		status = m.review.Status
 	}
 
+	// Where Esc goes is shown by the App header's breadcrumb (#533).
 	header := lipgloss.JoinHorizontal(
 		lipgloss.Top,
-		theme.SubtleStyle().Render("‹ Package Details"),
-		"  ",
 		theme.HeaderStyle().Render(fmt.Sprintf("%s - Review", m.pkgName)),
 		"  ",
 		theme.SubtleStyle().Render("Status: "+statusTitle(status)),

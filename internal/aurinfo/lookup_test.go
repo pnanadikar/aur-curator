@@ -73,7 +73,7 @@ func TestLookup(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ts, query := lookupServer(t, http.StatusOK, tt.body)
-			client := NewClient(ts.URL, 5*time.Second, nil)
+			client := NewClient(ts.URL, 5*time.Second, nil, nil)
 
 			got, err := client.Lookup(context.Background(), "foo")
 			if err != nil {
@@ -106,7 +106,7 @@ func TestLookup_Errors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ts, _ := lookupServer(t, tt.status, tt.body)
-			client := NewClient(ts.URL, 5*time.Second, nil)
+			client := NewClient(ts.URL, 5*time.Second, nil, nil)
 
 			got, err := client.Lookup(context.Background(), "foo")
 			if !errors.Is(err, tt.want) {
@@ -122,7 +122,7 @@ func TestLookup_Errors(t *testing.T) {
 // TestLookup_ClientTimeout: the client's own timeout bounds Lookup, as it
 // does FetchAURVersions (#416).
 func TestLookup_ClientTimeout(t *testing.T) {
-	client := NewClient("http://aur.invalid/rpc/", 50*time.Millisecond, nil)
+	client := NewClient("http://aur.invalid/rpc/", 50*time.Millisecond, nil, nil)
 	client.client = blockingDoer{}
 
 	done := make(chan error, 1)

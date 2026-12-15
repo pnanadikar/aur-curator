@@ -208,7 +208,7 @@ machine that builds.
 aur-curator [flags] <config-file>                        start the TUI
 aur-curator [flags] <config-file> import <package-name>  curate a new package
 aur-curator [flags] <config-file> update                 check curated packages against the AUR
-aur-curator [flags] <config-file> outdated               list packages the AUR has something different for
+aur-curator [flags] <config-file> outdated               list packages the AUR has a new commit for
 aur-curator [flags] <config-file> check                  run consistency checks
 aur-curator [flags] <config-file> remove <package-name>  stop curating a package
 ```
@@ -287,12 +287,14 @@ aur-curator [flags] <config-file> remove <package-name>  stop curating a package
   | 10 | At least one review is pending — open the TUI |
   | 1 | A check or fetch failed (named above the summary) |
 
-- `outdated` lists the packages the AUR has a different version for, one
-  per line, without fetching or changing anything:
+- `outdated` lists the packages the AUR has a new commit for, one per
+  line, without fetching or changing anything. A new commit that keeps the
+  version shows the two short commit hashes instead:
 
   ```text
   pfetch 1.11.0-1 -> 1.12.0-1
   yay 12.4.1-1 -> 12.4.2-1 (older review pending)
+  rua 0.19.10-1 (6e572fa -> 9b1c2d3)
   ```
 
   It exits 0 whether or not anything is listed, and 1 when a check failed
@@ -322,6 +324,104 @@ aur-curator [flags] <config-file> remove <package-name>  stop curating a package
   <package-name>`. This deletes its Gitea repository, its local clone and
   its aur-curator records. It does not uninstall the package and does not
   remove it from the local pacman repository.
+
+### Keeping your own changes
+
+Sometimes you want a package built your way: a patch to the PKGBUILD,
+extra configure flags, an option the maintainer does not enable. You can
+keep such a change as a commit of your own on the package's `master`, and
+carry it across AUR updates.
+
+aur-curator never reviews your own commits. It points them out, and asks
+before building them, but checking that your change still fits each new
+version of the recipe is up to you.
+
+**The first time.** After the package's first Merge, make the change in
+`<rootPath>/<package>`, commit it on `master` and push it to Gitea:
+
+```sh
+cd <rootPath>/<package>
+$EDITOR PKGBUILD
+git commit -am 'Build with --enable-foo'
+git push origin master
+```
+
+Then Build, Confirm and Publish as usual.
+
+**On each AUR update:**
+
+1. In aur-curator: Fetch, Review, Approve. Do **not** Merge: Merge only
+   fast-forwards, so with your commit on `master` it fails, saying how many
+   local commits are in the way, and changes nothing. With `autoMerge` on,
+   Approve tries the Merge itself; the approval is kept and the failed
+   merge is reported.
+2. Move your commit onto the commit you just approved:
+
+   ```sh
+   cd <rootPath>/<package>
+   git rebase <reviewed-commit>
+   ```
+
+   Use the reviewed commit, not `upstream/master`: if the repository is
+   ever fetched outside aur-curator, `upstream/master` can be ahead of what
+   you reviewed. To find the reviewed commit, open the package's review:
+   the summary line reads `<base> → <reviewed>`, and the second hash is
+   the one (a short hash is enough). The full hash is in the review record:
+
+   ```sh
+   sed -n 's/.*"upstreamCommit": *"\([0-9a-f]*\)".*/\1/p' \
+       <rootPath>/.aur-curator/packages/<package>/review.json
+   ```
+
+   If your change and the update touch the same lines, the rebase stops
+   on a conflict: fix the files, then `git add` them and
+   `git rebase --continue`, or give up with `git rebase --abort`.
+3. Check that your change still makes sense with the new recipe, then
+   update Gitea. The rebase rewrote a commit you had already pushed, so
+   the push needs force:
+
+   ```sh
+   git push --force-with-lease origin master
+   ```
+
+4. In aur-curator the package is now Merged, without pressing Merge:
+   `master` contains the reviewed commit. Build, Confirm and Publish.
+
+**What you see while you carry a change.** The Dashboard's Local column
+shows how many commits on `master` are not on the AUR, and Package
+Details says "N local commit(s) not on upstream". Every Build asks first:
+"This build includes N local commit(s) not on upstream. Build anyway?".
+The build is of your `master`, your change included. After each rebase
+the package is Merged again until you rebuild it. Your commit never
+counts as an AUR update: `update` and `outdated` compare the AUR's commit
+with the one you reviewed.
+
+**Installing it.** Your change keeps the AUR's version, so a build with it
+and a build without it have the same version and the same file name.
+pacman sees nothing to upgrade, and its cache may still hold the other
+build under that name (which it would report as corrupted). After
+publishing a build that adds or drops your change, remove the cached file
+and reinstall:
+
+```sh
+sudo rm /var/cache/pacman/pkg/<package>-<version>-*.pkg.tar.zst*
+sudo pacman -Sy <package>
+```
+
+Raising `pkgrel` in your change (`1.1`) would make it an upgrade, but every
+AUR update sets `pkgrel` too, so your commit would conflict on each rebase.
+
+**Dropping the change.** Reset `master` to the reviewed commit and push:
+
+```sh
+cd <rootPath>/<package>
+git reset --hard <reviewed-commit>
+git push --force-with-lease origin master
+```
+
+The package is Merged with no local commits, Build no longer asks, and
+the next AUR update merges as usual. Build, Confirm and Publish to
+replace your build in the repository, then reinstall as above.
 
 ### Reading a review in your own tools
 

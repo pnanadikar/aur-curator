@@ -43,6 +43,11 @@ func (f *hangingFetchProvider) UpstreamCommit(ctx context.Context, pkg domain.Pa
 	return f.fakeGitProviderFetch.UpstreamCommit(ctx, pkg)
 }
 
+// UpstreamHead is not used by these tests (#442).
+func (f *hangingFetchProvider) UpstreamHead(context.Context, domain.PackageName) (string, error) {
+	return "", nil
+}
+
 // TestFetchAndReviewTimeout409: a hanging Fetch is stopped by the fetch
 // timeout and the error says it timed out; a cancel or deadline of the
 // caller's ctx still stops it but is not reported as this timeout (#409).

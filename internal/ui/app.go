@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,7 +20,6 @@ import (
 	"github.com/pramod/aur-curator/internal/overlay"
 	"github.com/pramod/aur-curator/internal/review"
 	"github.com/pramod/aur-curator/internal/sanitize"
-	"github.com/pramod/aur-curator/internal/theme"
 	"github.com/pramod/aur-curator/internal/trace"
 	"github.com/pramod/aur-curator/internal/ui/msgs"
 	"github.com/pramod/aur-curator/internal/ui/screens"
@@ -320,22 +320,19 @@ func capBody(body string, rows int) string {
 	return strings.Join(lines[:rows], "\n")
 }
 
-// viewHeader renders the header: the title and running version, the
-// workspace, and on a second line the Dashboard's last successful load,
-// "—" before the first (#532).
+// viewHeader renders the header. The first line: the title and running
+// version (the same value --version prints, #481), the workspace, and
+// the Dashboard's last successful load, "—" before the first (#532),
+// laid out for the terminal's width (headerFirstLine). The second: the
+// breadcrumb of the back history (#533).
 func (a App) viewHeader() string {
-	workspace := a.deps.Config.RootPath
 	refresh := "—"
 	if t := a.dashboard.LastRefresh(); !t.IsZero() {
 		refresh = t.Format("15:04")
 	}
-
-	// The running version, dimmed: the same value --version prints (#481).
-	title := theme.HeaderStyle().Render("aur-curator") + " " + theme.DimmedStyle().Render(version.Version)
-	ws := theme.SubtleStyle().Render("Workspace: " + workspace)
-	refreshLine := theme.SubtleStyle().Render("Last Refresh: " + refresh)
-
-	return title + strings.Repeat(" ", 10) + ws + "\n" + refreshLine
+	w := headerWidth(a.width)
+	return headerFirstLine(version.Version, a.deps.Config.RootPath, refresh, w) + "\n" +
+		breadcrumb(a.history, a.screen, string(a.detail.Package()), w)
 }
 
 // operationsPanelLanes converts a.ops lane states into the [4]widgets.LaneStatus
@@ -901,13 +898,16 @@ func (a App) requestQuit() (App, tea.Cmd) {
 	return a, a.quitConfirmModal.Focus()
 }
 
-// handleNavigate pushes the current screen onto history (or clears the
-// history entirely for Nav Menu jumps) and switches to the target screen.
-// Also clears any lingering toast and errors.
+// handleNavigate pushes the current screen onto history (for a Nav Menu
+// jump, goes back to the target if history holds it: menuHistory) and
+// switches to the target screen. Also clears any lingering toast and
+// errors.
 func (a App) handleNavigate(msg msgs.NavigateMsg) (tea.Model, tea.Cmd) {
-	if msg.FromMenu {
-		a.history = nil
-	} else if msg.To != a.screen {
+	switch {
+	case msg.To == a.screen:
+	case msg.FromMenu:
+		a.history = menuHistory(a.history, a.screen, msg.To)
+	default:
 		a.history = append(a.history, a.screen)
 	}
 	a.screen = msg.To
@@ -939,6 +939,21 @@ func (a App) handleNavigate(msg msgs.NavigateMsg) (tea.Model, tea.Cmd) {
 		return a, nil
 	}
 	return a, nil
+}
+
+// menuHistory is the history after a Nav Menu jump from current to a
+// different screen, to. If history holds to, the jump goes back to it:
+// history is cut there. Otherwise current is pushed, as for any
+// navigation. So `Esc` walks back through menu jumps, history holds each
+// screen once, and a jump to the Dashboard, always its first entry,
+// empties it (#533). Package Details and Review are therefore in history
+// only for the package the App's screens hold, which history, holding
+// screens alone, relies on (developer-guide.md § Navigation).
+func menuHistory(history []msgs.Screen, current, to msgs.Screen) []msgs.Screen {
+	if i := slices.Index(history, to); i >= 0 {
+		return history[:i:i]
+	}
+	return append(history, current)
 }
 
 // screenWindowSizeMsg is the size a screen gets: the window less the

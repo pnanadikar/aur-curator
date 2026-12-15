@@ -10,8 +10,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │Loading packages...                                                                                                                   │
 | │                                                                                                                                      │
@@ -37,8 +37,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │Loading packages...                                                                                                                   │
 | │                                                                                                                                      │
@@ -64,8 +64,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | hello
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │Loading packages...                                                                                                                   │
 | │                                                                                                                                      │
@@ -91,8 +91,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | hello
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │Loading packages...                                                                                                                   │
 | │                                                                                                                                      │
@@ -118,8 +118,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │Loading packages...                                                                                                                   │
 | │                                                                                                                                      │
@@ -146,8 +146,8 @@ lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
 | Error: boom
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │Loading packages...                                                                                                                   │
 | │                                                                                                                                      │
@@ -174,8 +174,8 @@ lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Recovered 1 interrupted build
 | Error: boom
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │Loading packages...                                                                                                                   │
 | │                                                                                                                                      │
@@ -202,8 +202,8 @@ lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Recovered 1 interrupted build
 | Error: boom
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │Loading packages...                                                                                                                   │
 | │                                                                                                                                      │
@@ -230,8 +230,8 @@ lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Diff tool failed: last line
 | Error: boom
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │Loading packages...                                                                                                                   │
 | │                                                                                                                                      │
@@ -257,8 +257,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a
 |
 |   Loading pkg-a…
 |
@@ -284,8 +284,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a
 |
 |   Loading pkg-a…
 |
@@ -301,7 +301,7 @@ view:
 | Idle
 === 12 navigate 3  menu=true
 cmd: nil
-screen: 3 history: []
+screen: 3 history: [0 1]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
 pending: []
@@ -311,8 +311,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a › Settings
 | Settings (not implemented yet)
 |
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -326,7 +326,7 @@ view:
 | Idle
 === 13 key j
 cmd: nil
-screen: 3 history: []
+screen: 3 history: [0 1]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
 pending: []
@@ -336,8 +336,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a › Settings
 | Settings (not implemented yet)
 |
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -351,7 +351,7 @@ view:
 | Idle
 === 14 navigate 5  menu=true
 cmd: nil
-screen: 5 history: []
+screen: 5 history: [0 1 3]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
 pending: []
@@ -361,8 +361,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a › Settings › Help
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │                                                                                                                                      │
@@ -389,7 +389,7 @@ view:
 | │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
 | │   y  quits;  n  or  Esc  stays.                                                                                                      │
 | │                                                                                                                                      │
-| │  The Nav Menu, on every screen except Review:                                                                                        │
+| │Esc Back                                                                                                                              │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -402,7 +402,7 @@ view:
 | Idle
 === 15 key j
 cmd: nil
-screen: 5 history: []
+screen: 5 history: [0 1 3]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
 pending: []
@@ -412,8 +412,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a › Settings › Help
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │                                                                                                                                      │
@@ -439,8 +439,8 @@ view:
 | │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
 | │   y  quits;  n  or  Esc  stays.                                                                                                      │
 | │                                                                                                                                      │
-| │  The Nav Menu, on every screen except Review:                                                                                        │
 | │                                                                                                                                      │
+| │Esc Back                                                                                                                              │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -453,7 +453,7 @@ view:
 | Idle
 === 16 navigate 2  menu=false
 cmd: screens.RepoStatusLoadedMsg
-screen: 2 history: [5]
+screen: 2 history: [0 1 3 5]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
 pending: []
@@ -463,8 +463,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a › Settings › Help › Repository
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │                                                                                                                                      │
@@ -481,7 +481,7 @@ view:
 | Idle
 === 17 key j
 cmd: nil
-screen: 2 history: [5]
+screen: 2 history: [0 1 3 5]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
 pending: []
@@ -491,8 +491,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a › Settings › Help › Repository
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │                                                                                                                                      │
@@ -509,7 +509,7 @@ view:
 | Idle
 === 18 back changed
 cmd: nil
-screen: 5 history: []
+screen: 5 history: [0 1 3]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
 pending: []
@@ -519,8 +519,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a › Settings › Help
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │                                                                                                                                      │
@@ -546,8 +546,8 @@ view:
 | │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
 | │   y  quits;  n  or  Esc  stays.                                                                                                      │
 | │                                                                                                                                      │
-| │  The Nav Menu, on every screen except Review:                                                                                        │
 | │                                                                                                                                      │
+| │Esc Back                                                                                                                              │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -560,7 +560,7 @@ view:
 | Idle
 === 19 back
 cmd: nil
-screen: 5 history: []
+screen: 3 history: [0 1]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
 pending: []
@@ -570,36 +570,10 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
-| │                                                                                                                                      │
-| │   aur-curator                                                                                                                        │
-| │                                                                                                                                      │
-| │  aur-curator is a review-gated workflow tool for the Arch User Repository                                                            │
-| │  (AUR). It provides a TUI dashboard to import, review, merge, build,                                                                 │
-| │  confirm, and publish curated packages into a local pacman repository.                                                               │
-| │                                                                                                                                      │
-| │  aur-curator never installs or uninstalls packages. Once a package is                                                                │
-| │  published, install and upgrade it with plain pacman from the local                                                                  │
-| │  repository ( pacman -S <pkg> ,  pacman -Syu ).                                                                                      │
-| │                                                                                                                                      │
-| │  It also ships CLI subcommands for one-shot operations that do not require                                                           │
-| │  the TUI.                                                                                                                            │
-| │                                                                                                                                      │
-| │  ## Keys on every screen                                                                                                             │
-| │                                                                                                                                      │
-| │  Letter keys work in either case:  r  and  R  both refresh.                                                                          │
-| │                                                                                                                                      │
-| │  •  ^T : cancel the running operation (shown as  ^T Cancel  while one                                                                │
-| │  runs). If none can be cancelled, the queued operations are dropped.                                                                 │
-| │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
-| │   y  quits;  n  or  Esc  stays.                                                                                                      │
-| │                                                                                                                                      │
-| │  The Nav Menu, on every screen except Review:                                                                                        │
-| │                                                                                                                                      │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a › Settings
+| Settings (not implemented yet)
+|
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
@@ -611,7 +585,7 @@ view:
 | Idle
 === 20 navigate 1 pkg-a menu=false
 cmd: batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg]
-screen: 1 history: [5]
+screen: 1 history: [0 1 3]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
 pending: []
@@ -621,8 +595,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a › Settings › pkg-a
 |
 |   Loading pkg-a…
 |
@@ -638,7 +612,7 @@ view:
 | Idle
 === 21 review decision back
 cmd: nil
-screen: 5 history: []
+screen: 3 history: [0 1]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
 pending: []
@@ -648,36 +622,10 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
-| │                                                                                                                                      │
-| │   aur-curator                                                                                                                        │
-| │                                                                                                                                      │
-| │  aur-curator is a review-gated workflow tool for the Arch User Repository                                                            │
-| │  (AUR). It provides a TUI dashboard to import, review, merge, build,                                                                 │
-| │  confirm, and publish curated packages into a local pacman repository.                                                               │
-| │                                                                                                                                      │
-| │  aur-curator never installs or uninstalls packages. Once a package is                                                                │
-| │  published, install and upgrade it with plain pacman from the local                                                                  │
-| │  repository ( pacman -S <pkg> ,  pacman -Syu ).                                                                                      │
-| │                                                                                                                                      │
-| │  It also ships CLI subcommands for one-shot operations that do not require                                                           │
-| │  the TUI.                                                                                                                            │
-| │                                                                                                                                      │
-| │  ## Keys on every screen                                                                                                             │
-| │                                                                                                                                      │
-| │  Letter keys work in either case:  r  and  R  both refresh.                                                                          │
-| │                                                                                                                                      │
-| │  •  ^T : cancel the running operation (shown as  ^T Cancel  while one                                                                │
-| │  runs). If none can be cancelled, the queued operations are dropped.                                                                 │
-| │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
-| │   y  quits;  n  or  Esc  stays.                                                                                                      │
-| │                                                                                                                                      │
-| │  The Nav Menu, on every screen except Review:                                                                                        │
-| │                                                                                                                                      │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a › Settings
+| Settings (not implemented yet)
+|
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
@@ -689,7 +637,7 @@ view:
 | Idle
 === 22 navigate 4 pkg-a menu=false
 cmd: msgs.SnapshotWantedMsg
-screen: 4 history: [5]
+screen: 4 history: [0 1 3]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
 pending: []
@@ -699,10 +647,10 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a › Settings › Review
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │‹ Package Details  pkg-a - Review  Status: Pending                                                                                    │
+| │pkg-a - Review  Status: Pending                                                                                                       │
 | │Reviewing: …        0 commits, 0 files changed                                                                                        │
 | │ [ Diff ]  .SRCINFO .install Patches  Findings                                                                                        │
 | │No changes.                                                                                                                           │
@@ -740,7 +688,7 @@ view:
 | Idle
 === 23 key j
 cmd: nil
-screen: 4 history: [5]
+screen: 4 history: [0 1 3]
 toast: "" (id 3) err: <nil> quitModal: false
 active: none
 pending: []
@@ -750,10 +698,10 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › pkg-a › Settings › Review
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │‹ Package Details  pkg-a - Review  Status: Pending                                                                                    │
+| │pkg-a - Review  Status: Pending                                                                                                       │
 | │Reviewing: …        0 commits, 0 files changed                                                                                        │
 | │ [ Diff ]  .SRCINFO .install Patches  Findings                                                                                        │
 | │No changes.                                                                                                                           │
@@ -801,8 +749,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: —
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │Loading packages...                                                                                                                   │
 | │                                                                                                                                      │
@@ -828,8 +776,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (loading...)                                                                                                                 │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -857,8 +805,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -885,8 +833,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -914,8 +862,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -944,8 +892,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 1 item ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -974,8 +922,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 2 items ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1004,8 +952,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1033,8 +981,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1062,8 +1010,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1092,8 +1040,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 1 item ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1122,8 +1070,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 2 items ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1152,8 +1100,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1181,8 +1129,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1210,8 +1158,8 @@ lane: {Name:Build Status:running LastLine:build Pkg:q-1 Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1240,8 +1188,8 @@ lane: {Name:Build Status:running LastLine:build Pkg:q-1 Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 1 item ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1270,8 +1218,8 @@ lane: {Name:Build Status:running LastLine:build Pkg:q-1 Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 2 items ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1300,8 +1248,8 @@ lane: {Name:Build Status:running LastLine:build Pkg:q-1 Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1329,8 +1277,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1358,8 +1306,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:running LastLine:confirm Pkg:q-1 Kind:confirm}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1388,8 +1336,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:running LastLine:confirm Pkg:q-1 Kind:confirm}
 view:
 | 1 item ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1418,8 +1366,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:running LastLine:confirm Pkg:q-1 Kind:confirm}
 view:
 | 2 items ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1448,8 +1396,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:running LastLine:confirm Pkg:q-1 Kind:confirm}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1477,8 +1425,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1506,8 +1454,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:running LastLine:publish Pkg:q-1 Kind:publish}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1536,8 +1484,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:running LastLine:publish Pkg:q-1 Kind:publish}
 view:
 | 1 item ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1566,8 +1514,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:running LastLine:publish Pkg:q-1 Kind:publish}
 view:
 | 2 items ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1596,8 +1544,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:running LastLine:publish Pkg:q-1 Kind:publish}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1625,8 +1573,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1654,8 +1602,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1684,8 +1632,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 1 item ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1714,8 +1662,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 2 items ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1744,8 +1692,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1773,8 +1721,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1802,8 +1750,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: q-1
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1832,8 +1780,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 1 item ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1862,8 +1810,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 2 items ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1892,8 +1840,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: pkg-a
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1922,8 +1870,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: pkg-b
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1952,8 +1900,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: pkg-c
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -1982,8 +1930,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 3 items ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2012,8 +1960,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: pkg-d
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2042,8 +1990,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 4 items ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2072,8 +2020,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: pkg-e
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2102,8 +2050,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | 5 items ahead of you in queue
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2132,8 +2080,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Already queued: pkg-f
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2162,8 +2110,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Fetched pkg-a
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2192,8 +2140,8 @@ lane: {Name:Build Status:running LastLine:build Pkg:pkg-c Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Operation failed: analyzer exploded
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2222,8 +2170,8 @@ lane: {Name:Build Status:running LastLine:build Pkg:pkg-c Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Operation failed: analyzer exploded
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2252,8 +2200,8 @@ lane: {Name:Build Status:running LastLine:build Pkg:pkg-c Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Operation failed: analyzer exploded
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2282,8 +2230,8 @@ lane: {Name:Build Status:running LastLine:build Pkg:pkg-c Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Operation failed: analyzer exploded
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2312,8 +2260,8 @@ lane: {Name:Build Status:cancelled LastLine:cancelled by user Pkg:pkg-c Kind:bui
 lane: {Name:Publish Status:running LastLine:confirm Pkg:pkg-d Kind:confirm}
 view:
 | Operation cancelled: pkg-c
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2342,8 +2290,8 @@ lane: {Name:Build Status:cancelled LastLine:cancelled by user Pkg:pkg-c Kind:bui
 lane: {Name:Publish Status:running LastLine:publish Pkg:pkg-e Kind:publish}
 view:
 | Operation cancelled: pkg-c
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2372,8 +2320,8 @@ lane: {Name:Build Status:cancelled LastLine:cancelled by user Pkg:pkg-c Kind:bui
 lane: {Name:Publish Status:completed LastLine:Completed Pkg:pkg-e Kind:publish}
 view:
 | Operation cancelled: pkg-c
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2401,8 +2349,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Operation cancelled: pkg-c
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2430,8 +2378,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages › pkg-a
 |
 |   Loading pkg-a…
 |
@@ -2457,8 +2405,8 @@ lane: {Name:Build Status:running LastLine:build Pkg:pkg-a Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages › pkg-a
 |
 |   Loading pkg-a…
 |
@@ -2485,8 +2433,8 @@ lane: {Name:Build Status:failed LastLine:makepkg exited 4 Pkg:pkg-a Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Operation failed: makepkg exited 4
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages › pkg-a
 |
 |   Loading pkg-a…
 |
@@ -2512,8 +2460,8 @@ lane: {Name:Build Status:failed LastLine:makepkg exited 4 Pkg:pkg-a Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Operation failed: makepkg exited 4
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages › pkg-a
 |
 |   Loading pkg-a…
 |
@@ -2540,8 +2488,8 @@ lane: {Name:Build Status:failed LastLine:makepkg exited 4 Pkg:pkg-a Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Fetched pkg-a
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages › pkg-a
 |
 |   Loading pkg-a…
 |
@@ -2557,7 +2505,7 @@ view:
 | Idle  |  • makepkg exited 4
 === 84 navigate 3  menu=true
 cmd: nil
-screen: 3 history: []
+screen: 3 history: [0 1]
 toast: "" (id 37) err: <nil> quitModal: false
 active: none
 pending: []
@@ -2567,8 +2515,8 @@ lane: {Name:Build Status:failed LastLine:makepkg exited 4 Pkg:pkg-a Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages › pkg-a › Settings
 | Settings (not implemented yet)
 |
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2582,7 +2530,7 @@ view:
 | Idle  |  • makepkg exited 4
 === 85 packages loaded
 cmd: msgs.AURUpdateMsg
-screen: 3 history: []
+screen: 3 history: [0 1]
 toast: "" (id 37) err: <nil> quitModal: false
 active: none
 pending: []
@@ -2592,8 +2540,8 @@ lane: {Name:Build Status:failed LastLine:makepkg exited 4 Pkg:pkg-a Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages › pkg-a › Settings
 | Settings (not implemented yet)
 |
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2607,7 +2555,7 @@ view:
 | Idle  |  • makepkg exited 4
 === 86 snapshot loaded
 cmd: nil
-screen: 3 history: []
+screen: 3 history: [0 1]
 toast: "" (id 37) err: <nil> quitModal: false
 active: none
 pending: []
@@ -2617,8 +2565,8 @@ lane: {Name:Build Status:failed LastLine:makepkg exited 4 Pkg:pkg-a Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages › pkg-a › Settings
 | Settings (not implemented yet)
 |
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2632,7 +2580,7 @@ view:
 | Idle  |  • makepkg exited 4
 === 87 aur update
 cmd: nil
-screen: 3 history: []
+screen: 3 history: [0 1]
 toast: "" (id 37) err: <nil> quitModal: false
 active: none
 pending: []
@@ -2642,8 +2590,8 @@ lane: {Name:Build Status:failed LastLine:makepkg exited 4 Pkg:pkg-a Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages › pkg-a › Settings
 | Settings (not implemented yet)
 |
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2656,7 +2604,7 @@ view:
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle  |  • makepkg exited 4
 === 88 setup: active without cancel, one pending
-screen: 3 history: []
+screen: 3 history: [0 1]
 toast: "" (id 37) err: <nil> quitModal: false
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: [{pkg-y build pkg=pkg-y review="" build="" cancel=false}]
@@ -2666,8 +2614,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages › pkg-a › Settings
 | Settings (not implemented yet)
 |
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2682,7 +2630,7 @@ view:
 |  ▶ fetch pkg-x   |  1 queued
 === 89 key ctrl+t
 cmd: nil
-screen: 3 history: []
+screen: 3 history: [0 1]
 toast: "" (id 37) err: <nil> quitModal: false
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: []
@@ -2692,8 +2640,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages › pkg-a › Settings
 | Settings (not implemented yet)
 |
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2718,8 +2666,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │No curated packages found.                                                                                                            │
 | │                                                                                                                                      │
@@ -2746,8 +2694,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (loading...)                                                                                                                 │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2776,8 +2724,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │> pkg-a  (Review Pending)                                                                                                             │
 | │  pkg-b  (loading...)                                                                                                                 │
@@ -2806,8 +2754,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
@@ -2857,8 +2805,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
@@ -2908,8 +2856,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
@@ -2972,8 +2920,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
@@ -3036,8 +2984,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
@@ -3087,8 +3035,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
@@ -3151,8 +3099,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
@@ -3215,8 +3163,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
@@ -3279,8 +3227,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
@@ -3342,8 +3290,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
@@ -3405,8 +3353,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
@@ -3468,8 +3416,8 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
-| aur-curator dev          Workspace: <root>
-| Last Refresh: HH:MM
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │

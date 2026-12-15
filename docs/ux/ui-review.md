@@ -122,7 +122,7 @@ source of truth for section layout).
 
 ```text
 [opFailure banner, only if set]
-Header              ‹ Package Details   <pkg> - Review   Status: <status>
+Header              <pkg> - Review   Status: <status>
 Comparison Summary  Reviewing: master (<sha>) vs upstream/master (<sha>)  N commits, M files changed
 Tab Bar             Diff  .SRCINFO  .install  Patches  Findings: <summary>
 Content pane        DiffPane or ContentPane (bounded, scrollable)

@@ -33,6 +33,11 @@ func (f *fakeGitProvider) CommitsBehind(context.Context, domain.PackageName) (in
 func (f *fakeGitProvider) UpstreamCommit(context.Context, domain.PackageName) (string, error) {
 	return "", nil
 }
+
+// UpstreamHead is not used by these tests (#442).
+func (f *fakeGitProvider) UpstreamHead(context.Context, domain.PackageName) (string, error) {
+	return "", nil
+}
 func (f *fakeGitProvider) Merge(context.Context, domain.PackageName, string) error { return nil }
 func (f *fakeGitProvider) LocalOnlyCommits(context.Context, domain.PackageName) (int, error) {
 	return 0, nil
@@ -699,6 +704,11 @@ func (f *fakeGitProviderFetch) UpstreamCommit(context.Context, domain.PackageNam
 	v := f.beforeCommit
 	f.beforeCommit = f.afterCommit
 	return v, f.upstreamErr
+}
+
+// UpstreamHead is not used by these tests (#442).
+func (f *fakeGitProviderFetch) UpstreamHead(context.Context, domain.PackageName) (string, error) {
+	return "", nil
 }
 func (f *fakeGitProviderFetch) Merge(context.Context, domain.PackageName, string) error { return nil }
 func (f *fakeGitProviderFetch) LocalOnlyCommits(context.Context, domain.PackageName) (int, error) {

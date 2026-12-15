@@ -67,7 +67,7 @@ complete -c aur-curator -n '__aur_curator_at 1' -a '(__aur_curator_configs)'
 # Commands
 complete -c aur-curator -n '__aur_curator_at 2' -a import -d 'curate a new package'
 complete -c aur-curator -n '__aur_curator_at 2' -a update -d 'check curated packages against the AUR'
-complete -c aur-curator -n '__aur_curator_at 2' -a outdated -d 'list packages the AUR has something different for'
+complete -c aur-curator -n '__aur_curator_at 2' -a outdated -d 'list packages the AUR has a new commit for'
 complete -c aur-curator -n '__aur_curator_at 2' -a check -d 'run consistency checks'
 complete -c aur-curator -n '__aur_curator_at 2' -a remove -d 'stop curating a package'
 

@@ -68,7 +68,7 @@ func NewDependencies(
 		_ = errorlog.Log(context.Background(), cfg.RootPath, "policy",
 			fmt.Sprintf("finding category %q has no severity mapping; ranked High", category))
 	}))
-	aurClient := aurinfo.NewClient("https://aur.archlinux.org/rpc/", 15*time.Second, aurinfo.NewGitLocalVersionResolver(provider, reviewStore))
+	aurClient := aurinfo.NewClient("https://aur.archlinux.org/rpc/", 15*time.Second, aurinfo.NewGitLocalResolver(provider, reviewStore), provider.UpstreamHead)
 	// The review engine reads the AUR record during analysis (#495).
 	reviewEngine := review.NewEngine(provider, reviewStore, analyzers, policyEngine, review.WithAURLookup(aurClient))
 

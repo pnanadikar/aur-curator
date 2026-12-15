@@ -1151,10 +1151,8 @@ func TestSizeSyncTracksChrome(t *testing.T) {
 func TestSizeSyncReachesScreenAfterResizeElsewhere(t *testing.T) {
 	t.Parallel()
 
-	// Use ScreenPackageDetail, not ScreenHelp: Help is reached only via a
-	// Nav Menu digit key, and NavigateMsg.FromMenu clears history entirely
-	// (see msgs.go) — there would be nothing to Back to. Package Detail is
-	// reached via a non-menu NavigateMsg, which pushes a real history entry.
+	// Package Details, reached by a non-menu NavigateMsg, which pushes a
+	// history entry (Nav Menu jumps do too since #533).
 	app := NewApp(Dependencies{})
 	model, _ := app.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	app = model.(App)

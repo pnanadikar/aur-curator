@@ -54,7 +54,7 @@ var commands = []command{
 		run: func(e cliEnv) { runImport(e.cfg, e.configPath, e.catalog, e.provider, e.arg) }},
 	{name: "update", summary: "check curated packages against the AUR",
 		run: func(e cliEnv) { runUpdate(e.cfg, e.configPath, e.catalog, e.provider) }},
-	{name: "outdated", summary: "list packages the AUR has something different for",
+	{name: "outdated", summary: "list packages the AUR has a new commit for",
 		run: func(e cliEnv) { runOutdated(e.cfg, e.catalog, e.provider) }},
 	{name: "check", summary: "run consistency checks",
 		run: func(e cliEnv) { runCheck(e.cfg, e.configPath, e.catalog, e.provider) }},

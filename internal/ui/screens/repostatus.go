@@ -192,12 +192,13 @@ func (m RepositoryStatusModel) fixedPartsAboveList() []string {
 	return lines
 }
 
-// actions lists the screen's actions in their fixed bar order. There is
-// no Back: the screen is reached only through the Nav Menu, which clears
-// the back history, so Esc has nowhere to go.
+// actions lists the screen's actions in their fixed bar order. The
+// screen is reached only through the Nav Menu, whose jumps go into the
+// back history, so Back always has somewhere to go (#533).
 func (m RepositoryStatusModel) actions() []widgets.Action {
 	return []widgets.Action{
 		{Key: "r", Label: "Refresh", Enabled: true},
+		{Key: "Esc", Label: "Back", Enabled: true},
 	}
 }
 

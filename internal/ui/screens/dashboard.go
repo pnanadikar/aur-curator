@@ -905,6 +905,8 @@ func (m *DashboardModel) availableFor(pkg domain.PackageName) string {
 // successful comparison may read as "—" (nothing newer): a check that has
 // not finished shows "…", one that failed or could not compare shows "?",
 // and a package absent from the AUR response shows "not on AUR" (#331).
+// A stale package shows the AUR's version, or "new commit" when the AUR's
+// new commit left the version alone (#442).
 func formatAvailable(checked bool, checkErr error, pair aurinfo.VersionPair, found bool) string {
 	switch {
 	case !checked:
@@ -913,8 +915,10 @@ func formatAvailable(checked bool, checkErr error, pair aurinfo.VersionPair, fou
 		return "?"
 	case pair.AURUnknown:
 		return "not on AUR"
-	case pair.LocalUnknown, pair.AURVersion == "", pair.LocalVersion == "":
+	case pair.ReviewErr != nil, pair.AURCommitErr != nil:
 		return "?"
+	case pair.AURStale && pair.SameVersion():
+		return "new commit"
 	case pair.AURStale:
 		// Only the AUR's version: State shows the reviewed one (#428).
 		// One too long for the column is cut with "…" when drawn.
@@ -1124,7 +1128,18 @@ func (m DashboardModel) loadAURUpdatesCmd(ctx context.Context, packages []domain
 		if result.Err != nil {
 			_ = errorlog.Logf(ctx, m.deps.Config.RootPath, "aur", "AUR update check failed: %v", result.Err)
 		}
+		logAURCommitFailures(ctx, m.deps.Config.RootPath, result.Pairs)
 		return msgs.AURUpdateMsg{Pairs: result.Pairs, Err: result.Err, TraceCtx: ctx}
+	}
+}
+
+// logAURCommitFailures writes each package whose AUR commit could not be
+// read to the error log: the Available column shows only "?" (#442).
+func logAURCommitFailures(ctx context.Context, root string, pairs []aurinfo.VersionPair) {
+	for _, p := range pairs {
+		if p.AURCommitErr != nil {
+			_ = errorlog.Logf(ctx, root, "aur", "AUR commit check failed for %s: %v", p.Pkg, p.AURCommitErr)
+		}
 	}
 }
 

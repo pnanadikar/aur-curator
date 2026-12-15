@@ -28,7 +28,7 @@ func TestFormatAvailable(t *testing.T) {
 		{"whole check failed", true, errors.New("timeout"), newer, true, "?"},
 		{"package missing from results", true, nil, aurinfo.VersionPair{}, false, "?"},
 		{"not on AUR", true, nil, aurinfo.VersionPair{Pkg: "yay", LocalVersion: "1.0-1", AURUnknown: true}, true, "not on AUR"},
-		{"local version unknown", true, nil, aurinfo.VersionPair{Pkg: "yay", AURVersion: "1.0-1", LocalUnknown: true}, true, "?"},
+		{"no reviewed commit (#442)", true, nil, aurinfo.VersionPair{Pkg: "yay", AURVersion: "1.0-1", ReviewErr: aurinfo.ErrNoReview}, true, "?"},
 		{"newer on AUR: only the AUR version (#428)", true, nil, newer, true, "1.2-1"},
 		{"nothing newer", true, nil, same, true, "—"},
 		{"newer, long version: whole, the column cuts it", true, nil,
