@@ -322,7 +322,8 @@ table is short of space (down to 10 cells), is cut with `…`.
 Only a completed, successful check may read as `—`. While the check has
 not arrived or has failed, the AUR Update card shows `?` instead of a
 count. A failed check is written to the error log, and so is each
-package whose AUR commit could not be read (#442).
+package whose AUR commit could not be read (#442); the status bar says
+so (§ 7, #582).
 
 #### Published
 
@@ -462,7 +463,12 @@ Drawn by the App, around every screen, not by the Dashboard:
   it shows `⚠ Could not read: a, b, c (see the error log)`, named the
   same way, until that package's reads succeed (#404). With both, they
   are one warning: `⚠ 1 package not loaded (see the error log): x; could
-  not read: a`.
+  not read: a`. When the last AUR check failed (§ Available), it shows
+  `⚠ AUR check failed (see the error log)`; when the AUR commit of some
+  packages could not be read, `⚠ AUR check failed: a, b, c (see the error
+  log)`, named the same way; either until the next check (`r`) succeeds
+  for them (#582). It comes last in the warning: `⚠ Could not read: a
+  (see the error log); AUR check failed (see the error log)`.
 
 ---
 

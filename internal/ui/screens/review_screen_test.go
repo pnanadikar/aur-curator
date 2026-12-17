@@ -173,7 +173,9 @@ func (f *errorSavingStore) Save(domain.PackageName, *domain.Review) error {
 	return f.err
 }
 
-func TestReviewScreenSaveErrorDispatchesToastAndBack(t *testing.T) {
+// TestReviewScreenSaveErrorStaysWithBanner582: a save that fails keeps the
+// Review screen open with the error as its banner (#582).
+func TestReviewScreenSaveErrorStaysWithBanner582(t *testing.T) {
 	t.Parallel()
 
 	git := fakeGitProvider{}
@@ -215,33 +217,20 @@ func TestReviewScreenSaveErrorDispatchesToastAndBack(t *testing.T) {
 	result := decide(t, model, cmd)
 	updated, cmd = model.Update(result)
 	model = updated
-	if cmd == nil {
-		t.Fatal("expected sequence command from DecisionSavedMsg")
+	// #582: no toast and no Back; the screen stays, shows the error as its
+	// banner, and takes keys again so the decision can be tried again.
+	if cmd != nil {
+		t.Fatalf("a failed save sent %T, want nothing", cmd())
 	}
-
-	result = cmd()
-	v := reflect.ValueOf(result)
-	if v.Kind() != reflect.Slice {
-		t.Fatalf("expected slice, got %v", v.Kind())
+	if model.Deciding() || model.err != nil {
+		t.Fatalf("deciding=%v err=%v, want neither", model.Deciding(), model.err)
 	}
-	seqLen := v.Len()
-	if seqLen != 2 {
-		t.Fatalf("expected 2 cmds in sequence, got %d", seqLen)
+	if view := model.View(); !strings.Contains(view, "⚠ approve failed: ") || !strings.Contains(view, "save failed") {
+		t.Fatalf("view lacks the banner:\n%s", view)
 	}
-	if !strings.Contains(fmt.Sprintf("%T", v.Index(0).Interface().(tea.Cmd)()), "ToastMsg") {
-		t.Fatalf("expected first cmd to be ToastMsg, got %T", v.Index(0).Interface().(tea.Cmd)())
-	}
-	if !strings.Contains(fmt.Sprintf("%T", v.Index(1).Interface().(tea.Cmd)()), "BackMsg") {
-		t.Fatalf("expected second cmd to be BackMsg, got %T", v.Index(1).Interface().(tea.Cmd)())
-	}
-
-	updated, _ = model.Update(result)
-	model = updated
-	if model.err == nil {
-		t.Fatal("expected error to be set after failed save")
-	}
-	if !strings.Contains(model.err.Error(), "save failed") {
-		t.Fatalf("expected error message to contain 'save failed', got: %v", model.err)
+	updated, _ = model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if updated.modal == nil {
+		t.Fatal("Enter did not open the approval modal again")
 	}
 }
 

@@ -53,27 +53,20 @@ func TestReviewRefusedLikeFailedSave554(t *testing.T) {
 	ctx := context.Background()
 
 	saved, savedCmd := decidingScreen554(t).Update(msgs.DecisionSavedMsg{Pkg: "yay", Event: "approve", Err: err, TraceCtx: ctx})
-	refused, refusedCmd := decidingScreen554(t).Update(msgs.DecisionRefusedMsg{Pkg: "yay", Err: err, TraceCtx: ctx})
+	refused, refusedCmd := decidingScreen554(t).Update(msgs.DecisionRefusedMsg{Pkg: "yay", Event: "approve", Err: err, TraceCtx: ctx})
 
 	if saved.Deciding() || refused.Deciding() {
 		t.Fatalf("deciding: saved=%v refused=%v, want both cleared", saved.Deciding(), refused.Deciding())
 	}
-	if refused.err == nil || saved.err == nil || refused.err.Error() != saved.err.Error() {
-		t.Errorf("err: refused=%v saved=%v, want the same", refused.err, saved.err)
+	// Both stay with the banner (#582).
+	if refused.opFailure == nil || saved.opFailure == nil || *refused.opFailure != *saved.opFailure {
+		t.Errorf("banner: refused=%+v saved=%+v, want the same", refused.opFailure, saved.opFailure)
 	}
 	if refused.View() != saved.View() {
 		t.Errorf("views differ:\nrefused:\n%s\nsaved:\n%s", refused.View(), saved.View())
 	}
-	want := sequence554(savedCmd)
-	got := sequence554(refusedCmd)
-	if len(want) != 2 {
-		t.Fatalf("setup: a failed save gave %#v, want a toast and a Back", want)
-	}
-	if toast, ok := want[0].(msgs.ToastMsg); !ok || toast.Text != err.Error() {
-		t.Fatalf("setup: a failed save's first message = %#v", want[0])
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("refused gave %#v, want %#v", got, want)
+	if got, want := sequence554(refusedCmd), sequence554(savedCmd); !reflect.DeepEqual(got, want) || len(want) != 0 {
+		t.Errorf("refused gave %#v, saved %#v, want nothing from either", got, want)
 	}
 }
 

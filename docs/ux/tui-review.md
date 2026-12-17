@@ -364,6 +364,9 @@ Below that, an optional notes input:
 - `Enter` → Decision recorded as Approved, with the input's text (possibly
   empty) stored in `Review.ReviewerNotes`. The review closes and returns
   to Package Details.
+  If the decision cannot be saved, the screen stays open and shows why
+  as its error banner (`⚠ approve failed: <error>`); the error log and
+  the activity log have it (#582).
 - `Esc` → modal dismisses; no Decision recorded and any typed text is
   discarded. The user remains on the Review screen exactly as before.
   Cancelling does not nudge the user toward Run Analyzers — it is a plain
@@ -401,6 +404,8 @@ Two-step confirmation, always shown regardless of Findings status.
 - Decision is recorded as Rejected regardless of whether a reason is
   provided; the reason, if given, is stored in `Review.Rationale`.
   `ReviewerNotes` stays empty on a rejected review.
+- If the decision cannot be saved, the screen stays open with the error
+  banner (`⚠ reject failed: <error>`), as for Approve (#582).
 - Both confirmation steps render as centered overlays above the Review screen
   content rather than as inline blocks that displace the main screen.
 - Rejection does not modify the local repository or revert anything — it

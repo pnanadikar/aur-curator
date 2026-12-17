@@ -83,7 +83,9 @@ Handled in this order:
    - success: toast ("Package change approved" / "...rejected"), then
      `ReviewDecisionBackMsg`; if Approved and `WorkspaceConfig.AutoMerge`,
      also `MergeRequestedMsg`. Sent with `tea.Sequence`.
-   - error: toast with the error, then `ReviewDecisionBackMsg`.
+   - error: the error banner (`opFailure`, kind `approve` or `reject`);
+     the screen stays, so the decision can be tried again (#582). A
+     `msgs.DecisionRefusedMsg` is handled the same way (#554).
 4. **`msgs.OperationCompletedMsg`** for this package — analyzers finished:
    store the returned Review, refresh findings content, and if
    `FindingsStatus == run`, switch to the Findings tab.

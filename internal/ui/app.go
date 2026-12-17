@@ -374,16 +374,18 @@ func (a App) statusBarState() widgets.StatusBarState {
 		}
 	}
 	state.LastResult = lastMsg
-	state.Warning = statusWarning(a.dashboard.Skipped(), a.dashboard.FailedReads())
+	aurWhole, aurFailed := a.dashboard.AURCheckFailures()
+	state.Warning = statusWarning(a.dashboard.Skipped(), a.dashboard.FailedReads(), aurWhole, aurFailed)
 	return state
 }
 
 // statusWarning is the status bar's warning: packages the last package
-// load left out (#513) and packages whose last snapshot had a failed read
-// (#404), as one line, or "" when there are neither
+// load left out (#513), packages whose last snapshot had a failed read
+// (#404), and the last AUR check's failures, aurWhole for the whole check
+// or aurFailed for packages (#582), as one line, or "" when there are none
 // (tui-dashboard-wireframe.md § 7).
-func statusWarning(skipped, failed []domain.PackageName) string {
-	parts := make([]string, 0, 2)
+func statusWarning(skipped, failed []domain.PackageName, aurWhole bool, aurFailed []domain.PackageName) string {
+	parts := make([]string, 0, 3)
 	if w := skippedWarning(skipped); w != "" {
 		parts = append(parts, w)
 	}
@@ -393,6 +395,12 @@ func statusWarning(skipped, failed []domain.PackageName) string {
 			label = "could not read: "
 		}
 		parts = append(parts, label+namedPackages(failed)+" (see the error log)")
+	}
+	switch {
+	case aurWhole:
+		parts = append(parts, "AUR check failed (see the error log)")
+	case len(aurFailed) > 0:
+		parts = append(parts, "AUR check failed: "+namedPackages(aurFailed)+" (see the error log)")
 	}
 	return strings.Join(parts, "; ")
 }

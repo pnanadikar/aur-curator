@@ -234,7 +234,7 @@ message semantics get distinct types).
 | Operation requests | `FetchRequestedMsg`, `AnalyzeRequestedMsg`, `MergeRequestedMsg`, `BuildRequestedMsg`, `ConfirmRequestedMsg`, `PublishRequestedMsg` — each `{Pkg, TraceCtx}` | `internal/ui/msgs` |
 | Operation results | `OperationCompletedMsg` (`Result`, optional `Review` / `Build`), `OperationFailedMsg` (`Kind`, `Err`), `OperationCancelledMsg` | `internal/ui/msgs` |
 | App-level | `ToastMsg`, `AURUpdateMsg`; `ErrorMsg`, `clearToastMsg`, `startupNoticeMsg` | `msgs`; the last three in `internal/ui` |
-| Decisions | `DecisionRequestedMsg` (`Pkg`, `ReviewID`, `Status`, …), `DecisionSavedMsg` (`Pkg`, `Review`, `Err`, `Event`), `DecisionRefusedMsg` (`Pkg`, `Err`) (#545, #554, § Review Decisions) | `internal/ui/msgs` |
+| Decisions | `DecisionRequestedMsg` (`Pkg`, `ReviewID`, `Status`, …), `DecisionSavedMsg` (`Pkg`, `Review`, `Err`, `Event`), `DecisionRefusedMsg` (`Pkg`, `Err`, `Event`) (#545, #554, #582, § Review Decisions) | `internal/ui/msgs` |
 | Snapshots | `SnapshotWantedMsg` (`Pkg`, `TraceCtx`), `SnapshotLoadedMsg` (`Pkg`, `Gen`, `Snapshot`) (#404, § Package Snapshots and Action Availability) | `internal/ui/msgs` |
 | Screen data | `PackagesLoadedMsg` (routed by App to the Dashboard); `detailLoadedMsg`, `reviewLoadedMsg`, `buildLogLoadedMsg`, `artifactLoadedMsg`, `PackageSelectedMsg`, … | `internal/ui/screens`, beside the screen that uses them |
 
@@ -313,6 +313,10 @@ App runs them too, under one rule: one writer per package (#545,
   Review screen handles it as it handles a failed save (#554). A
   decision `RecordDecision` refuses because the review changed (#399)
   is different: that save started, so it ends with `DecisionSavedMsg`.
+  Every save that fails, refused or not, is written to the activity log
+  and the error log by `recordDecisionCmd`; the Review screen stays open
+  and shows it as its banner (#582). A `DecisionRefusedMsg` is shown the
+  same way but not logged: nothing failed.
   `requestDecision` holds a decision whose package has the
   active operation, and otherwise starts it.
 - `drainQueueCmd` checks two things first: a held decision whose package

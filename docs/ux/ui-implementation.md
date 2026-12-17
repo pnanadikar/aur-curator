@@ -440,19 +440,9 @@ Unavailable actions remain visible but are dimmed.
 
 ## Status Bar
 
-The status bar is global.
-
-It displays:
-
-- current package
-- current repository
-- background activity
-- transient messages
-- errors
-
-Screens publish status messages.
-
-Only the root model updates the status bar.
+The status bar is global and drawn by the root model only. What it shows,
+and what goes on the toast row, the operation lanes and the screens
+instead, is in `messages.md`.
 
 ---
 

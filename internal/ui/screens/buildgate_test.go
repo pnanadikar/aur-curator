@@ -30,6 +30,7 @@ type gateGit struct {
 	n         int
 	nErr      error
 	head      string
+	headErr   error
 }
 
 func (g gateGit) Status(context.Context, domain.PackageName) (*git.RepositoryStatus, error) {
@@ -39,7 +40,7 @@ func (g gateGit) LocalOnlyCommits(context.Context, domain.PackageName) (int, err
 	return g.n, g.nErr
 }
 func (g gateGit) LocalHeadCommit(context.Context, domain.PackageName) (string, error) {
-	return g.head, nil
+	return g.head, g.headErr
 }
 
 func keyRune(r string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(r)} }
@@ -323,7 +324,8 @@ func TestBuildGateStart(t *testing.T) {
 // as a failed check, as before #320.
 func TestBuildGateStatusNilIsAnError(t *testing.T) {
 	gp := gateGit{mockGitProvider: &mockGitProvider{}}
-	g, cmd := NewBuildGate(deps.Dependencies{Git: gp}).Start("yay")
+	cfg := domain.WorkspaceConfig{RootPath: t.TempDir()} // the failure is logged (#582)
+	g, cmd := NewBuildGate(deps.Dependencies{Git: gp, Config: cfg}).Start("yay")
 	msg := cmd().(buildGateCheckedMsg)
 	if msg.statusErr == nil {
 		t.Fatal("nil status must be reported as an error")

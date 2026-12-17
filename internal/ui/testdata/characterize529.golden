@@ -1320,7 +1320,7 @@ view:
 | │   Fetch                                                                                                                              │
 | │   Analyze                                                                                                                            │
 | │   Build                                                                                                                              │
-| │   Publish      —  [q-1] …                                                                                                            │
+| │   Publish      —  [q-1] confirming…                                                                                                  │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |  ▶ confirm q-1   |  • confirm
@@ -1350,7 +1350,7 @@ view:
 | │   Fetch                                                                                                                              │
 | │   Analyze                                                                                                                            │
 | │   Build                                                                                                                              │
-| │   Publish      —  [q-1] …                                                                                                            │
+| │   Publish      —  [q-1] confirming…                                                                                                  │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |  ▶ confirm q-1   |  1 queued  |  • confirm
@@ -1380,7 +1380,7 @@ view:
 | │   Fetch                                                                                                                              │
 | │   Analyze                                                                                                                            │
 | │   Build                                                                                                                              │
-| │   Publish      —  [q-1] …                                                                                                            │
+| │   Publish      —  [q-1] confirming…                                                                                                  │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |  ▶ confirm q-1   |  2 queued  |  • confirm
@@ -1410,7 +1410,7 @@ view:
 | │   Fetch                                                                                                                              │
 | │   Analyze                                                                                                                            │
 | │   Build                                                                                                                              │
-| │   Publish      —  [q-1] …                                                                                                            │
+| │   Publish      —  [q-1] confirming…                                                                                                  │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |  ▶ confirm q-1   |  2 queued  |  • confirm
@@ -2274,7 +2274,7 @@ view:
 | │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
 | │   Analyze      — [pkg-b] analyzer exploded                                                                                           │
 | │   Build        — [pkg-c] build cancelled                                                                                             │
-| │   Publish      —  [pkg-d] …                                                                                                          │
+| │   Publish      —  [pkg-d] confirming…                                                                                                │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 |  ▶ confirm pkg-d   |  2 queued  |  • confirm

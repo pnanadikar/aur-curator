@@ -13,6 +13,7 @@ import (
 	"github.com/pramod/aur-curator/internal/checksum"
 	"github.com/pramod/aur-curator/internal/deps"
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/errorlog"
 	"github.com/pramod/aur-curator/internal/git"
 	"github.com/pramod/aur-curator/internal/store"
 	"github.com/pramod/aur-curator/internal/trace"
@@ -313,6 +314,7 @@ func (g BuildGate) localCommitsTrace() any {
 // checkCmd runs the live status and local-commits checks.
 func (g BuildGate) checkCmd() tea.Cmd {
 	gp, pkg, run, ctx := g.deps.Git, g.pkg, g.run, g.ctx
+	root := g.deps.Config.RootPath
 	return func() tea.Msg {
 		checkCtx, cancel := git.GitTimeoutCtx(ctx)
 		defer cancel() // checkCtx never escapes; ctx does
@@ -328,6 +330,8 @@ func (g BuildGate) checkCmd() tea.Cmd {
 		}
 		if out.statusErr != nil {
 			trace.Log(ctx, "buildCheck", "check", "Status", "pkg", pkg, "error", out.statusErr.Error())
+			// Not only the trace: failures reach the error log (#582).
+			_ = errorlog.Logf(ctx, root, "build", "%s: git status before Build failed; uncommitted changes not checked: %v", pkg, out.statusErr)
 		}
 		out.localCommits, out.localCommitsErr = gp.LocalOnlyCommits(checkCtx, pkg)
 		if out.localCommitsErr != nil {
@@ -362,6 +366,7 @@ func (g BuildGate) rebuildCheckCmd() tea.Cmd {
 			return out // never built successfully: an ordinary build
 		case err != nil:
 			trace.Log(ctx, "buildCheck", "check", "GetLastSuccess", "pkg", pkg, "error", err.Error())
+			_ = errorlog.Logf(ctx, d.Config.RootPath, "build", "%s: last successful build not read before Build; rebuild not checked: %v", pkg, err) // #582
 			return out
 		}
 
@@ -370,6 +375,7 @@ func (g BuildGate) rebuildCheckCmd() tea.Cmd {
 		headCommit, err := d.Git.LocalHeadCommit(gitCtx, pkg)
 		if err != nil {
 			trace.Log(ctx, "buildCheck", "check", "LocalHeadCommit", "pkg", pkg, "error", err.Error())
+			_ = errorlog.Logf(ctx, d.Config.RootPath, "build", "%s: local HEAD not read before Build; rebuild not checked: %v", pkg, err) // #582
 			return out
 		}
 		out.build = build

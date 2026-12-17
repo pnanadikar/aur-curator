@@ -322,7 +322,7 @@ func TestStatusWarning404(t *testing.T) {
 		{"both", []domain.PackageName{"x"}, []domain.PackageName{"a"}, "1 package not loaded (see the error log): x; could not read: a (see the error log)"},
 	}
 	for _, tt := range tests {
-		if got := statusWarning(tt.skipped, tt.failed); got != tt.want {
+		if got := statusWarning(tt.skipped, tt.failed, false, nil); got != tt.want {
 			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
 		}
 	}

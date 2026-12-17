@@ -1077,6 +1077,22 @@ func (m DashboardModel) FailedReads() []domain.PackageName {
 	return out
 }
 
+// AURCheckFailures reports what the last AUR check could not do, for the
+// status bar (tui-dashboard-wireframe.md § 7, #582): whole, when the check
+// failed as a whole, and the packages whose AUR commit could not be read.
+// Both are already in the error log; on screen they were only "?".
+func (m DashboardModel) AURCheckFailures() (whole bool, pkgs []domain.PackageName) {
+	if m.aurCheckErr != nil {
+		return true, nil
+	}
+	for _, p := range m.aurUpdates {
+		if p.AURCommitErr != nil {
+			pkgs = append(pkgs, p.Pkg)
+		}
+	}
+	return false, pkgs
+}
+
 // rowAvailability is pkg's actions from its snapshot (#404). Before its
 // first snapshot arrives, every lifecycle action is unavailable.
 func (m DashboardModel) rowAvailability(pkg domain.PackageName) pkgstate.Availability {

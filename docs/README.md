@@ -34,7 +34,7 @@ cited by number as `#NNN`), not in `docs/`.
 | --- | --- | --- |
 | `domain/` | `domain.md`, `architecture.md`, `interfaces.md`, `workflow.md`, `analyzer-specs.md`, `risk-analysis.md`, `threat-model.md` | The domain and architectural contract: entities, lifecycle, workflows, analyzer behaviour, interface responsibilities, and the threats aur-curator defends against |
 | `app-contract/` | `developer-guide.md` | How the architecture is realised in the Bubble Tea application: composition root, dependency wiring, operations queue, message flow, implementation rules |
-| `ux/` | `ui-overview.md`, `ui-implementation.md`, `ui-review.md`, `tui-dashboard-wireframe.md`, `tui-package-details.md`, `tui-review.md` | UI information architecture, implementation and screen-level wireframes |
+| `ux/` | `ui-overview.md`, `ui-implementation.md`, `ui-review.md`, `tui-dashboard-wireframe.md`, `tui-package-details.md`, `tui-review.md`, `messages.md` | UI information architecture, implementation, screen-level wireframes, and where messages are shown |
 | `product/` | `prd.md`, `roadmap.md` | Vision, scope, phased plan |
 | (top level) | `glossary.md`, `design-trace-logging.md` | Vocabulary; the trace-logging design |
 

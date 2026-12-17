@@ -10,7 +10,6 @@ import (
 	aurlog "github.com/pramod/aur-curator/internal/activitylog"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/errorlog"
-	"github.com/pramod/aur-curator/internal/review"
 	"github.com/pramod/aur-curator/internal/trace"
 	"github.com/pramod/aur-curator/internal/ui/msgs"
 )
@@ -77,8 +76,9 @@ func (a App) requestDecision(req msgs.DecisionRequestedMsg) (App, tea.Cmd) {
 		// reaches onDecisionSaved (#554).
 		trace.Log(req.TraceCtx, "decision", "status", "refused", "reason", "busy", "pkg", req.Pkg)
 		err := errors.New("another decision is still being saved; try again")
+		event := decisionEvent(req.Status)
 		return a, func() tea.Msg {
-			return msgs.DecisionRefusedMsg{Pkg: req.Pkg, Err: err, TraceCtx: req.TraceCtx}
+			return msgs.DecisionRefusedMsg{Pkg: req.Pkg, Err: err, Event: event, TraceCtx: req.TraceCtx}
 		}
 	}
 	if kind, busy := a.packageBusy(req.Pkg); busy {
@@ -100,27 +100,29 @@ func (a App) startDecision(req msgs.DecisionRequestedMsg) (App, tea.Cmd) {
 }
 
 // recordDecisionCmd saves req with RecordDecision and logs it: the activity
-// log for a saved decision, and both logs for one refused because the
-// review changed (#399).
+// log for a saved decision, and both logs for one that failed, whether
+// refused because the review changed (#399) or not (#582).
 func (a App) recordDecisionCmd(req msgs.DecisionRequestedMsg) tea.Cmd {
 	engine := a.deps.Reviews
 	cfg := a.deps.Config
 	ctx := req.TraceCtx
 	event := decisionEvent(req.Status)
 	return func() tea.Msg {
+		// failed logs a save that failed and returns its result. A refusal
+		// because the review changed is logged like a refused
+		// Confirm/Publish (#399); any other failure the same way (#582).
+		failed := func(err error) tea.Msg {
+			_ = aurlog.Log(ctx, cfg.ActivityLogPath, event, string(req.Pkg), "status", "failed", "error", err.Error())
+			_ = errorlog.Log(ctx, cfg.RootPath, event, fmt.Sprintf("%q: %s", req.Pkg, err.Error()))
+			return msgs.DecisionSavedMsg{Pkg: req.Pkg, Err: err, Event: event, TraceCtx: ctx}
+		}
 		if engine == nil {
-			return msgs.DecisionSavedMsg{Pkg: req.Pkg, Err: errors.New("review engine unavailable"), Event: event, TraceCtx: ctx}
+			return failed(errors.New("review engine unavailable"))
 		}
 		trace.Log(ctx, "store", "op", "RecordDecision", "status", req.Status, "pkg", req.Pkg)
 		r, err := engine.RecordDecision(ctx, req.Pkg, req.Status, req.Rationale, req.ReviewerNotes, req.ReviewID)
 		if err != nil {
-			var rce *review.ReviewChangedError
-			if errors.As(err, &rce) {
-				// Logged like a refused Confirm/Publish (#399).
-				_ = aurlog.Log(ctx, cfg.ActivityLogPath, event, string(req.Pkg), "status", "failed", "error", err.Error())
-				_ = errorlog.Log(ctx, cfg.RootPath, event, fmt.Sprintf("%q: %s", req.Pkg, err.Error()))
-			}
-			return msgs.DecisionSavedMsg{Pkg: req.Pkg, Err: err, Event: event, TraceCtx: ctx}
+			return failed(err)
 		}
 		_ = aurlog.Log(ctx, cfg.ActivityLogPath, event, string(req.Pkg), "comment", decisionComment(r))
 		return msgs.DecisionSavedMsg{Pkg: req.Pkg, Review: r, Event: event, TraceCtx: ctx}

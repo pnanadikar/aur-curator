@@ -27,7 +27,7 @@ var laneVerbs = map[string]string{
 	"build":   "building",
 	"publish": "publishing",
 	"merge":   "merging",
-	"install": "installing",
+	"confirm": "confirming", // #582: a running Confirm read "[pkg] …"
 }
 
 // formatLaneState produces the uniform display text for a lane state:

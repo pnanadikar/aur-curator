@@ -255,15 +255,19 @@ func TestDecisionRefusedStays399(t *testing.T) {
 	}
 }
 
-// TestOtherSaveErrorStillLeaves399: any other save error keeps the old
-// behaviour (toast and back).
-func TestOtherSaveErrorStillLeaves399(t *testing.T) {
+// TestOtherSaveErrorStays399: any other save error stays on the screen
+// too, with the error as its banner, but reloads nothing itself: the App
+// reloads the package after every save (#582; before it, toast and back).
+func TestOtherSaveErrorStays399(t *testing.T) {
 	m, _ := newScreen399(t, fakeGitProvider{}, review399A(), review399A(), domain.WorkspaceConfig{})
 
 	m, cmd := update399(t, m, msgs.DecisionSavedMsg{Pkg: "yay", Event: "approve", Err: errors.New("save failed")})
 
-	if m.err == nil || m.pendingRefusal != "" || cmd == nil {
-		t.Fatalf("err=%v pendingRefusal=%q cmd=%v; want an error, \"\", a cmd", m.err, m.pendingRefusal, cmd != nil)
+	if m.err != nil || m.pendingRefusal != "" || cmd != nil {
+		t.Fatalf("err=%v pendingRefusal=%q cmd=%v; want none of them", m.err, m.pendingRefusal, cmd != nil)
+	}
+	if m.opFailure == nil || m.opFailure.kind != "approve" || m.opFailure.err.Error() != "save failed" {
+		t.Fatalf("opFailure = %+v, want approve / save failed", m.opFailure)
 	}
 }
 

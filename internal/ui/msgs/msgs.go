@@ -115,8 +115,11 @@ type DecisionSavedMsg struct {
 // (#554). Nothing was saved. Unlike DecisionSavedMsg it ends no save, so
 // it leaves the decision slot alone; only the Review screen gets it.
 type DecisionRefusedMsg struct {
-	Pkg      domain.PackageName
-	Err      error
+	Pkg domain.PackageName
+	Err error
+	// Event is the refused decision, "approve" or "reject", as in
+	// DecisionSavedMsg: the Review screen's banner names it (#582).
+	Event    string
 	TraceCtx context.Context
 }
 

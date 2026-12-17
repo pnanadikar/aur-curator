@@ -258,7 +258,7 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 		if msg.Pkg != m.pkgName {
 			return m, nil
 		}
-		return m.decisionFailed(msg.TraceCtx, msg.Err)
+		return m.decisionFailed(msg.TraceCtx, msg.Event, msg.Err)
 	case msgs.DecisionSavedMsg:
 		if msg.Pkg != m.pkgName {
 			return m, nil
@@ -278,7 +278,7 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 			trace.Log(msg.TraceCtx, "handoff", "to", "DecisionSavedMsg", "status", msg.Review.Status, "pkg", m.pkgName)
 		}
 		if msg.Err != nil {
-			return m.decisionFailed(msg.TraceCtx, msg.Err)
+			return m.decisionFailed(msg.TraceCtx, msg.Event, msg.Err)
 		}
 		trace.Log(msg.TraceCtx, "handoff", "status", "persisted", "pkg", m.pkgName)
 		m.review = msg.Review
@@ -504,17 +504,18 @@ func (m ReviewScreen) Package() domain.PackageName {
 }
 
 // Deciding reports whether the screen is waiting for the App to save its
-// decisionFailed ends this screen's decision with err: a save that failed,
-// or one the App refused to start (#554). The screen shows err, as a toast
-// too, and goes back.
-func (m ReviewScreen) decisionFailed(ctx context.Context, err error) (ReviewScreen, tea.Cmd) {
+// decisionFailed ends this screen's decision (event: "approve" or
+// "reject") with err: a save that failed, or one the App refused to start
+// (#554). The screen stays, showing err as its banner, so the decision
+// can be tried again; the App has logged a failed save (#582). Before
+// #582 it was a 4-second toast and Back, and the error was logged
+// nowhere.
+func (m ReviewScreen) decisionFailed(ctx context.Context, event string, err error) (ReviewScreen, tea.Cmd) {
 	m.deciding = false
-	m.err = err
+	m.opFailure = &opFailure{kind: event, err: err}
 	trace.Log(ctx, "handoff", "status", "error", "pkg", m.pkgName)
-	return m, tea.Sequence(
-		func() tea.Msg { return msgs.ToastMsg{Text: err.Error()} },
-		func() tea.Msg { return msgs.ReviewDecisionBackMsg{Changed: m.changed} },
-	)
+	m.syncLayout()
+	return m, nil
 }
 
 // Approve or Reject (#545); its keys do nothing meanwhile.
@@ -526,6 +527,7 @@ func (m ReviewScreen) Deciding() bool { return m.deciding }
 // round trip between Package Details and Review for the same package.
 func (m ReviewScreen) Refresh() ReviewScreen {
 	m.opFailure = nil
+	m.err = nil // a load error is not shown again while the reload runs (#582)
 	m.inconsistencyShown = nil
 	m.syncLayout()
 	return m
