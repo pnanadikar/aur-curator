@@ -206,7 +206,7 @@ type LifecycleEntry struct {
 	Updates            int
 	NextAction         string
 	Available          string
-	ConfirmedPublished string
+	ConfirmedPublished string // the Published column: "Yes", "Older", "No"
 	Risk               string
 
 	// LocalCommits is the number of commits on local master that are not
@@ -650,8 +650,11 @@ func (l LifecycleList) Render() string {
 			switch e.ConfirmedPublished {
 			case "Yes":
 				confPubStyle = theme.SubtleStyle().Foreground(lipgloss.Color("42"))
-			case "Confirmed":
-				confPubStyle = theme.SubtleStyle().Foreground(lipgloss.Color("220"))
+			case "Older":
+				// Published, but a merged update is not built and
+				// published yet: worth a look (P5, #583), like Package
+				// Details' "An update merged since … is not built yet".
+				confPubStyle = theme.CautionStyle()
 			default:
 				confPubStyle = theme.DimmedStyle()
 			}
@@ -661,10 +664,11 @@ func (l LifecycleList) Render() string {
 		if t.showRisk {
 			var riskStyle lipgloss.Style
 			switch e.Risk {
+			// Problems take messages.md P5's two looks (#583).
 			case "HIGH":
-				riskStyle = theme.SubtleStyle().Foreground(lipgloss.Color("203"))
+				riskStyle = theme.ErrorStyle()
 			case "MEDIUM":
-				riskStyle = theme.SubtleStyle().Foreground(lipgloss.Color("220"))
+				riskStyle = theme.CautionStyle()
 			case "LOW", "NONE":
 				riskStyle = theme.SubtleStyle().Foreground(lipgloss.Color("34"))
 			default:
@@ -684,7 +688,7 @@ func (l LifecycleList) Render() string {
 			case e.LocalCommits > 0:
 				localText = strconv.Itoa(e.LocalCommits)
 			}
-			cols = append(cols, theme.SubtleStyle().Foreground(lipgloss.Color("220")).Render(cutTo(localText, localColWidth)))
+			cols = append(cols, theme.CautionStyle().Render(cutTo(localText, localColWidth)))
 		}
 
 		b.WriteString(strings.Join(cols, columnGap))
@@ -734,7 +738,8 @@ func lifecycleStyle(s lifecycle.State) lipgloss.Style {
 	case lifecycle.Approved:
 		return theme.SubtleStyle().Foreground(lipgloss.Color("78"))
 	case lifecycle.ReviewPending:
-		return theme.SubtleStyle().Foreground(lipgloss.Color("220"))
+		// A review waiting for you: worth a look (P5, #583).
+		return theme.CautionStyle()
 	case lifecycle.Rejected:
 		return theme.ErrorStyle()
 	default:

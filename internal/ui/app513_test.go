@@ -19,9 +19,9 @@ func TestSkippedWarning513(t *testing.T) {
 		want    string
 	}{
 		{"none", nil, ""},
-		{"one", []domain.PackageName{"a"}, "1 package not loaded (see the error log): a"},
-		{"three", []domain.PackageName{"a", "b", "c"}, "3 packages not loaded (see the error log): a, b, c"},
-		{"five", []domain.PackageName{"a", "b", "c", "d", "e"}, "5 packages not loaded (see the error log): a, b, c, +2 more"},
+		{"one", []domain.PackageName{"a"}, "1 package not loaded: a"},
+		{"three", []domain.PackageName{"a", "b", "c"}, "3 packages not loaded: a, b, c"},
+		{"five", []domain.PackageName{"a", "b", "c", "d", "e"}, "5 packages not loaded: a, b, c, +2 more"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -55,9 +55,10 @@ func TestStatusBarNamesSkippedPackages513(t *testing.T) {
 		TraceCtx: context.Background(),
 	})
 	app = updated.(App)
-	want := "⚠ 2 packages not loaded (see the error log): a, b"
-	if got := lastLine(app); !strings.Contains(got, want) || !strings.Contains(got, "Idle") {
-		t.Errorf("status bar = %q, want Idle and %q", got, want)
+	want := "⚠ 2 packages not loaded: a, b (see the error log, menu 5)"
+	// Not Idle: something is wrong (messages.md § 1, #580).
+	if got := lastLine(app); !strings.Contains(got, want) || strings.Contains(got, "Idle") {
+		t.Errorf("status bar = %q, want %q and no Idle", got, want)
 	}
 
 	updated, _ = app.Update(screens.PackagesLoadedMsg{

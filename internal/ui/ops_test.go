@@ -757,7 +757,7 @@ func TestExecuteOperationDispatch(t *testing.T) {
 						&fakeBuildStore{},
 						&fakeArtifactStore{},
 						&fakeGitProviderOps{},
-						store.NewStorePaths(""),
+						store.NewStorePaths(t.TempDir()), // not the source tree (#588)
 					)
 				case OpPublish:
 					app.deps.Publisher = &fakePublisher{}
@@ -910,12 +910,13 @@ func TestExecuteOperationFetchBeforeErr(t *testing.T) {
 	cmd := app.executeOperation(Operation{Kind: OpFetch, Pkg: "yay"})
 	msg := cmd()
 
-	completed, ok := msg.(msgs.OperationCompletedMsg)
+	// A failed commit read fails the Fetch, with its cause (#580).
+	failed, ok := msg.(msgs.OperationFailedMsg)
 	if !ok {
-		t.Fatalf("expected msgs.OperationCompletedMsg, got %T", msg)
+		t.Fatalf("expected msgs.OperationFailedMsg, got %T", msg)
 	}
-	if reason, ok := completed.Result.(string); ok && reason != "" {
-		t.Fatalf("Result = %q, want empty", reason)
+	if got := failed.Err.Error(); !strings.Contains(got, "no review step ran") || !strings.Contains(got, "git error") {
+		t.Fatalf("Err = %q, want the failed read and its cause %q", got, "git error")
 	}
 }
 
@@ -933,12 +934,13 @@ func TestExecuteOperationFetchAfterErr(t *testing.T) {
 	cmd := app.executeOperation(Operation{Kind: OpFetch, Pkg: "yay"})
 	msg := cmd()
 
-	completed, ok := msg.(msgs.OperationCompletedMsg)
+	// A failed commit read fails the Fetch, with its cause (#580).
+	failed, ok := msg.(msgs.OperationFailedMsg)
 	if !ok {
-		t.Fatalf("expected msgs.OperationCompletedMsg, got %T", msg)
+		t.Fatalf("expected msgs.OperationFailedMsg, got %T", msg)
 	}
-	if reason, ok := completed.Result.(string); ok && reason != "" {
-		t.Fatalf("Result = %q, want empty", reason)
+	if got := failed.Err.Error(); !strings.Contains(got, "no review step ran") || !strings.Contains(got, "boom") {
+		t.Fatalf("Err = %q, want the failed read and its cause %q", got, "boom")
 	}
 }
 
@@ -1229,8 +1231,8 @@ func TestExecuteOperationMergeSucceedsWhenApproved(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected msgs.OperationCompletedMsg, got %T", msg)
 	}
-	if completed.Result != "Merge completed" {
-		t.Fatalf("Result = %v, want %q", completed.Result, "Merge completed")
+	if completed.Result != nil {
+		t.Fatalf("Result = %v, want none: the lane says \"merge succeeded\" (#580)", completed.Result)
 	}
 	if git.mergeCalls.Load() != 1 {
 		t.Fatalf("Merge called %d times, want 1", git.mergeCalls.Load())
@@ -1614,9 +1616,11 @@ func TestExecuteOperationFetchReviewOutcomes(t *testing.T) {
 	t.Parallel()
 
 	const (
-		upToDate = "Already up to date — no new upstream commits since last fetch"
-		started  = "New upstream commit def456 — review started"
-		moved    = "Upstream changed (refs: abc123 → def456)"
+		upToDate = "up to date"
+		started  = "new upstream commit def456, review started"
+		moved    = "upstream changed (abc123 → def456)"
+		fullA    = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		fullB    = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	)
 	stored := func(commit string, s domain.ReviewStatus) *domain.Review {
 		return &domain.Review{
@@ -1643,6 +1647,8 @@ func TestExecuteOperationFetchReviewOutcomes(t *testing.T) {
 		{"moved, review already current", "abc123", "def456", stored("def456", domain.ReviewApproved), moved, "yay@def456", "def456", domain.ReviewApproved},
 		{"stuck, approved at old commit", "def456", "def456", stored("abc123", domain.ReviewApproved), started, "yay@def456", "def456", domain.ReviewPending},
 		{"stuck, rejected at old commit", "def456", "def456", stored("abc123", domain.ReviewRejected), started, "yay@def456", "def456", domain.ReviewPending},
+		// Full hashes are shown short (git.ShortHash, #580).
+		{"moved, full hashes", fullA, fullB, stored(fullB, domain.ReviewApproved), "upstream changed (aaaaaaa → bbbbbbb)", domain.ReviewID("yay@" + fullB), fullB, domain.ReviewApproved},
 	}
 
 	for _, tc := range tests {
@@ -1695,9 +1701,9 @@ func TestExecuteOperationBuildGate406(t *testing.T) {
 		{name: "merged, upstream ahead", merged: true, commitsBehind: 3},
 		{name: "merged, upstream level", merged: true, commitsBehind: 0},
 		{name: "not merged, nothing behind", merged: false, commitsBehind: 0,
-			wantErr: "build: pkg not yet merged (reviewed commit upAAAAA is not in master)"},
+			wantErr: "not yet merged (reviewed commit upAAAAA is not in master)"},
 		{name: "merge check fails", mergedErr: errors.New("boom"),
-			wantErr: "build: failed to check merge state for pkg: boom"},
+			wantErr: "failed to check merge state: boom"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1713,7 +1719,7 @@ func TestExecuteOperationBuildGate406(t *testing.T) {
 				&fakeBuildStore{},
 				&fakeArtifactStore{},
 				&fakeGitProviderOps{},
-				store.NewStorePaths(""),
+				store.NewStorePaths(t.TempDir()), // not the source tree (#588)
 			)
 
 			msg := app.executeOperation(Operation{ID: "pkg", Kind: OpBuild, Pkg: "pkg"})()

@@ -540,7 +540,7 @@ func (m ReviewScreen) View() string {
 	}
 
 	if m.err != nil {
-		return theme.DocStyle().Render(theme.ErrorStyle().Render(m.err.Error()) + "\n\nEsc Back")
+		return theme.DocStyle().Render(theme.ErrorStyle().Render("⚠ "+m.err.Error()) + "\n\nEsc Back")
 	}
 
 	sections := append(m.fixedPartsAboveContent(), m.renderTabContent())
@@ -597,7 +597,7 @@ func (m ReviewScreen) fixedPartsAboveContent() []string {
 
 	parts := []string{}
 	if m.opFailure != nil {
-		parts = append(parts, theme.ErrorStyle().Render("⚠ "+m.opFailure.kind+" failed: "+m.opFailure.err.Error()))
+		parts = append(parts, m.opFailure.render(max(m.width-8, 20)))
 	}
 	return append(parts, header, summary, tabBar)
 }
@@ -714,7 +714,7 @@ func (m ReviewScreen) renderFindingsContent() string {
 
 	note := theme.DimmedStyle().Render(findingsScopeNote)
 	if cats := unmappedCategories(p, m.review.Findings); len(cats) > 0 {
-		note = theme.ErrorStyle().Render(strings.Join(inconsistencyLines(cats), "\n")) + "\n\n" + note
+		note = theme.ErrorStyle().Render(strings.Join(markedInconsistencyLines(cats), "\n")) + "\n\n" + note
 	}
 	if aur := renderAURLines(m.review); aur != "" {
 		note += "\n\n" + aur
@@ -763,7 +763,8 @@ func (m ReviewScreen) renderFindingsContent() string {
 			severityStyle = theme.ErrorStyle()
 		case domain.SeverityMedium:
 			severityStr = "MEDIUM"
-			severityStyle = theme.SubtleStyle().Foreground(lipgloss.Color("208"))
+			// MEDIUM is the caution style, as on the Dashboard (#583).
+			severityStyle = theme.CautionStyle()
 		case domain.SeverityLow:
 			severityStr = "LOW"
 			severityStyle = theme.SubtleStyle().Foreground(lipgloss.Color("112"))
@@ -960,13 +961,16 @@ func replacedNoticeText(oldCommit, newCommit string) string {
 }
 
 // reviewChangedText is the banner text after the engine refused an
-// analysis or decision because the stored review changed (#399).
+// analysis or decision because the stored review changed (#399), short
+// enough for the banner's one row, the action included (#581):
+// "⚠ approve failed: the review changed (now 1.2-1, 1234567); nothing
+// was recorded — check the new changes".
 func reviewChangedText(version, commit string) string {
 	now := git.ShortHash(commit)
 	if version != "" {
 		now = version + ", " + now
 	}
-	return fmt.Sprintf("The review changed while you were viewing it (now %s). Nothing was recorded. The screen has been reloaded — review the new changes and decide again.", now)
+	return fmt.Sprintf("the review changed (now %s); nothing was recorded — check the new changes", now)
 }
 
 func statusTitle(status domain.ReviewStatus) string {

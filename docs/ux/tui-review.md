@@ -122,7 +122,7 @@ the application never implies comparison against a "published version".
 | **.SRCINFO** | Dedicated diff for `.SRCINFO`. |
 | **.install** | Dedicated diff for `*.install` files. |
 | **Patches** | Dedicated diff for patch files (`*.patch`, `*.diff`). |
-| **Findings** | Not a diff — shows analyzer output. Displays one of three explicit states: `Not Run`, `0 findings`, or `N findings`. These are distinct and never collapsed into each other — "not run" must never read as "0 findings." Once the analyzers have run, the tab's first line is the dimmed note `Findings point at changes; they are not a verdict. The diff is the review.` (#474, #484), followed by the AUR lines (§ AUR Lines, #495); with no findings it then says `No findings.` A finding whose category has no severity puts the § Internal Inconsistency lines, in the error style, above that note. Findings are numbered `i/N` in display order (§ Findings Format, #471). |
+| **Findings** | Not a diff — shows analyzer output. Displays one of three explicit states: `Not Run`, `0 findings`, or `N findings`. These are distinct and never collapsed into each other — "not run" must never read as "0 findings." Once the analyzers have run, the tab's first line is the dimmed note `Findings point at changes; they are not a verdict. The diff is the review.` (#474, #484), followed by the AUR lines (§ AUR Lines, #495); with no findings it then says `No findings.` A finding whose category has no severity puts the § Internal Inconsistency lines, in the error style with `⚠` before each category's first line (#583), above that note. Findings are numbered `i/N` in display order (§ Findings Format, #471). |
 
 `.SRCINFO`, `.install` and Patches are **always shown**, and enabled only
 when this review changes a file of their kind; otherwise they are dimmed
@@ -238,7 +238,7 @@ AUR: maintainer unchanged since 2026-10-30
   `maintainer unchanged since <date>`, or `maintainer not compared: no
   earlier record`. A change is a finding instead.
 - When the read failed, one line in the error style replaces them:
-  `AUR record not read: <reason>. Maintainer not compared.`
+  `⚠ AUR record not read: <reason>. Maintainer not compared.` (#583)
 - Reviews from before #495 show no AUR lines.
 
 ### Escaped Characters
@@ -365,8 +365,11 @@ Below that, an optional notes input:
   empty) stored in `Review.ReviewerNotes`. The review closes and returns
   to Package Details.
   If the decision cannot be saved, the screen stays open and shows why
-  as its error banner (`⚠ approve failed: <error>`); the error log and
-  the activity log have it (#582).
+  as its error banner (`⚠ Approve failed: <error>`); the error log and
+  the activity log have it (#582). When the review changed meanwhile,
+  nothing is recorded and the banner reads `⚠ Approve failed: the review
+  changed (now <version>, <commit>); nothing was recorded — check the new
+  changes` (#399; one row, #581).
 - `Esc` → modal dismisses; no Decision recorded and any typed text is
   discarded. The user remains on the Review screen exactly as before.
   Cancelling does not nudge the user toward Run Analyzers — it is a plain

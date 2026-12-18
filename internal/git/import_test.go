@@ -100,6 +100,7 @@ func TestImportForgeFailure(t *testing.T) {
 		forge:   &fakeForge{err: errors.New("boom")},
 		client:  mockAUROk(),
 	}
+	p.rootPath = t.TempDir() // the error log, not the source tree (#588)
 	err := p.Import(context.Background(), domain.PackageName("yay"))
 	if err == nil {
 		t.Fatal("expected error")
@@ -116,6 +117,7 @@ func TestImportRepoPathFailure(t *testing.T) {
 		forge:   &fakeForge{cloneURL: "https://gitea.example.com/aur/yay.git"},
 		client:  mockAUROk(),
 	}
+	p.rootPath = t.TempDir() // the error log, not the source tree (#588)
 	err := p.Import(context.Background(), domain.PackageName("yay"))
 	if err == nil {
 		t.Fatal("expected error")
@@ -137,6 +139,7 @@ func TestImportStepFailureListsCompletedSteps(t *testing.T) {
 		forge:   &fakeForge{cloneURL: "https://gitea.example.com/aur/yay.git"},
 		client:  mockAUROk(),
 	}
+	p.rootPath = t.TempDir() // the error log, not the source tree (#588)
 
 	err := p.Import(context.Background(), domain.PackageName("yay"))
 	if err == nil {
@@ -204,6 +207,7 @@ func TestImportSymbolicRefFails(t *testing.T) {
 		forge:   &fakeForge{cloneURL: "https://gitea.example.com/aur/yay.git"},
 		client:  mockAUROk(),
 	}
+	p.rootPath = t.TempDir() // the error log, not the source tree (#588)
 
 	err := p.Import(context.Background(), domain.PackageName("yay"))
 	if err == nil {
@@ -258,6 +262,7 @@ func TestImportPackageNotFound(t *testing.T) {
 			}},
 		},
 	}
+	p.rootPath = t.TempDir() // the error log, not the source tree (#588)
 
 	err := p.Import(context.Background(), domain.PackageName("nonexistent"))
 	if err == nil {
@@ -301,6 +306,7 @@ func TestImportPackageVerifyNetworkFailure(t *testing.T) {
 			}},
 		},
 	}
+	p.rootPath = t.TempDir() // the error log, not the source tree (#588)
 
 	err := p.Import(context.Background(), domain.PackageName("yay"))
 	if err == nil {

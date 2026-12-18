@@ -207,3 +207,24 @@ func TestForMessageIdempotent(t *testing.T) {
 		t.Errorf("ForMessage not idempotent: first=%q, second=%q", first, second)
 	}
 }
+
+// TestOneLine581: newlines and carriage returns become one space, other
+// control characters go, and spaces at either end stay: FitLine joins
+// parts such as " (see the Build Log)" (#581).
+func TestOneLine581(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ in, want string }{
+		{"a\nb", "a b"},
+		{"a\r\n\nb", "a b"},
+		{"a \nb", "a b"},
+		{" (see x)", " (see x)"},
+		{"\nc", " c"},
+		{"tab\there", "tabhere"},
+		{"\x1b[31mred", "[31mred"},
+	}
+	for _, tt := range tests {
+		if got := OneLine(tt.in); got != tt.want {
+			t.Errorf("OneLine(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}

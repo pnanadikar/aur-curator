@@ -14,7 +14,6 @@ import (
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/procgroup"
 	"github.com/pramod/aur-curator/internal/sandbox"
-	"github.com/pramod/aur-curator/internal/sanitize"
 	"github.com/pramod/aur-curator/internal/trace"
 )
 
@@ -131,12 +130,13 @@ func (b MakepkgBuilder) build(ctx context.Context, workspaceDir, logPath string,
 		// PKGBUILD unreadable: tor-browser-bin's quoted curl makes an
 		// empty checksum, which makepkg's lint rejects here, before any
 		// build (#522). Same hint as the build's.
+		failure := &MakepkgError{Failed: "makepkg --printsrcinfo failed", Step: "reading the PKGBUILD", Err: err, Stderr: stderr.String()}
 		if !opts.Network {
-			hint := noNetworkHint(opts.Package)
-			writeLog(logFile, "aur-curator: "+hint)
-			return BuildResult{}, fmt.Errorf("makepkg --printsrcinfo failed: %w: %s; %s", err, sanitize.ForMessage(stderr.String()), hint)
+			hint := noNetwork(opts.Package)
+			writeLog(logFile, "aur-curator: "+hint.Full)
+			failure.Hints = []Hint{hint}
 		}
-		return BuildResult{}, fmt.Errorf("makepkg --printsrcinfo failed: %w: %s", err, sanitize.ForMessage(stderr.String()))
+		return BuildResult{}, failure
 	}
 	keys, err := validPGPKeys(out.String())
 	if err != nil {
@@ -162,18 +162,19 @@ func (b MakepkgBuilder) build(ctx context.Context, workspaceDir, logPath string,
 	// first here, so #514's hint belongs to this run.
 	download := policy
 	download.Network = true
-	if err := b.makepkg(ctx, download, logFile, keys, "makepkg failed downloading the sources", "", "--verifysource", "--nocolor"); err != nil {
+	if err := b.makepkg(ctx, download, logFile, keys, "makepkg failed downloading the sources", "downloading the sources", nil, "--verifysource", "--nocolor"); err != nil {
 		return BuildResult{}, err
 	}
 
 	// 5. The build: --holdver keeps VCS sources at what step 4 fetched.
-	hint := ""
+	var hint *Hint
 	if !opts.Network {
 		writeLog(logFile, "aur-curator: sources downloaded; building without network")
 		writeLog(logFile, "aur-curator: "+offlineBuildLine(opts.Package))
-		hint = noNetworkHint(opts.Package)
+		h := noNetwork(opts.Package)
+		hint = &h
 	}
-	if err := b.makepkg(ctx, policy, logFile, keys, "makepkg failed", hint, "--holdver", "--noconfirm", "--nocolor"); err != nil {
+	if err := b.makepkg(ctx, policy, logFile, keys, "makepkg failed", "", hint, "--holdver", "--noconfirm", "--nocolor"); err != nil {
 		return BuildResult{}, err
 	}
 
@@ -185,9 +186,10 @@ func (b MakepkgBuilder) build(ctx context.Context, workspaceDir, logPath string,
 }
 
 // makepkg runs makepkg with args under p, its output in the log. On
-// failure the error starts with failed, then makepkg's stderr, the #514
-// hint when it applies, and hint, if any; both hints also go to the log.
-func (b MakepkgBuilder) makepkg(ctx context.Context, p sandbox.Policy, logFile io.Writer, keys []string, failed, hint string, args ...string) error {
+// failure it returns a *MakepkgError: failed starts its Error and step its
+// Reason; its hints are the #514 hint when it applies, then hint, if any;
+// both also go to the log.
+func (b MakepkgBuilder) makepkg(ctx context.Context, p sandbox.Policy, logFile io.Writer, keys []string, failed, step string, hint *Hint, args ...string) error {
 	var stderr bytes.Buffer
 	var unknownKeys unknownKeyWatcher
 	err := b.run(ctx, p, logFile, io.MultiWriter(logFile, &stderr, &unknownKeys), "makepkg", args...)
@@ -197,21 +199,27 @@ func (b MakepkgBuilder) makepkg(ctx context.Context, p sandbox.Policy, logFile i
 	if ctx.Err() != nil {
 		return fmt.Errorf("makepkg cancelled: %w", ctx.Err())
 	}
-	var hints []string
+	hints := failureHints(unknownKeys.IDs(), keys, hint)
+	for _, h := range hints {
+		writeLog(logFile, "aur-curator: "+h.Full)
+	}
+	return &MakepkgError{Failed: failed, Step: step, Err: err, Stderr: stderr.String(), Hints: hints}
+}
+
+// failureHints are a failed makepkg run's hints, in order: the #514
+// hint when makepkg reported unknown key IDs ids and the PKGBUILD names
+// keys, then hint, if any.
+func failureHints(ids, keys []string, hint *Hint) []Hint {
+	var hints []Hint
 	// Every key in validpgpkeys is in the keyring (exportKeys), so an
 	// unknown key is a stale copy or another signer: say both (#514).
-	if ids := unknownKeys.IDs(); len(ids) > 0 && len(keys) > 0 {
-		hints = append(hints, staleKeyHint(ids, keys))
+	if len(ids) > 0 && len(keys) > 0 {
+		hints = append(hints, Hint{Full: staleKeyHint(ids, keys), Short: staleKeyShort(ids)})
 	}
-	if hint != "" {
-		hints = append(hints, hint)
+	if hint != nil {
+		hints = append(hints, *hint)
 	}
-	tail := ""
-	for _, h := range hints {
-		writeLog(logFile, "aur-curator: "+h)
-		tail += "; " + h
-	}
-	return fmt.Errorf("%s: %w: %s%s", failed, err, sanitize.ForMessage(stderr.String()), tail)
+	return hints
 }
 
 // networkLogLine is the build log's second line: the network the build
@@ -265,6 +273,15 @@ func offlineBuildLine(pkg domain.PackageName) string {
 // error, and some failures show none (#522).
 func noNetworkHint(pkg domain.PackageName) string {
 	return fmt.Sprintf("this build had no network (#522); if the package needs it, check why in the PKGBUILD, then add %s to buildNetwork in the config", pkg)
+}
+
+// noNetwork is noNetworkHint with its short form, for the one row on
+// screen: the action stays (domain.md § Build, #581).
+func noNetwork(pkg domain.PackageName) Hint {
+	return Hint{
+		Full:  noNetworkHint(pkg),
+		Short: fmt.Sprintf("no network: if it needs it, check why, then add %s to buildNetwork", pkg),
+	}
 }
 
 // run runs name with args in a sandbox built from p, in its own

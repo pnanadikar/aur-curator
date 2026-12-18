@@ -73,23 +73,25 @@ func NewPublisher(
 
 // Publish resolves the last-success confirmed build for pkgName, collects
 // its artifact binaries, and invokes repo-add to register them in the
-// local pacman repository. Returns nil on success.
+// local pacman repository. Returns nil on success. Its errors name
+// neither the package nor "publish": the App's lane and banner name both
+// (messages.md P4, #581). Only the App calls Publish.
 func (p *impl) Publish(ctx context.Context, pkgName string) error {
 	trace.Log(ctx, "publish", "phase", "start", "pkg", pkgName)
 
 	// Resolve the LastSuccess Build record.
 	build, err := p.buildStore.GetLastSuccess(domain.PackageName(pkgName))
 	if err != nil {
-		return fmt.Errorf("publish: get last-success build: %w", err)
+		return fmt.Errorf("get last-success build: %w", err)
 	}
 	if build == nil {
-		return fmt.Errorf("publish: no last-success build record for %s", pkgName)
+		return errors.New("no last-success build record")
 	}
 	trace.Log(ctx, "publish", "phase", "resolved", "id", string(build.ID), "status", string(build.Status), "confirmed", build.Confirmed)
 
 	// Confirmed gate — reject unconfirmed builds.
 	if !build.Confirmed {
-		return fmt.Errorf("publish: last-success build %s not confirmed (status: %s)", string(build.ID), string(build.Status))
+		return fmt.Errorf("last-success build %s not confirmed (status: %s)", string(build.ID), string(build.Status))
 	}
 
 	// Resolve artifact binaries scoped to this build, and check each is
@@ -103,32 +105,32 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 	for _, aid := range build.ArtifactIDs {
 		a, err := p.artifactStore.Get(aid)
 		if err != nil {
-			return fmt.Errorf("publish: get artifact %s: %w", aid, err)
+			return fmt.Errorf("get artifact %s: %w", aid, err)
 		}
 		path := filepath.Join(p.workspaceDir, ".aur-curator", "builds", string(build.ID), a.Filename)
 		if _, err := os.Stat(path); err != nil {
-			return fmt.Errorf("publish: artifact file missing %s: %w", a.Filename, err)
+			return fmt.Errorf("artifact file missing %s: %w", a.Filename, err)
 		}
 		sum, err := checksum.File(path)
 		if err != nil {
-			return fmt.Errorf("publish: %w", err)
+			return err
 		}
 		// A record with no checksum never matches: sum is never empty.
 		if sum != a.Checksum {
 			trace.Log(ctx, "publish", "phase", "verify", "pkg", pkgName, "file", a.Filename, "status", "mismatch", "file_sha256", sum, "record_sha256", a.Checksum)
-			return fmt.Errorf("publish: %s is not the file that was built: its SHA-256 differs from its artifact record; remedy: rebuild, Confirm, Publish", a.Filename)
+			return fmt.Errorf("%s is not the file that was built: its SHA-256 differs from its artifact record; remedy: rebuild, Confirm, Publish", a.Filename)
 		}
 		artifactPaths = append(artifactPaths, path)
 	}
 	if len(artifactPaths) == 0 {
-		return fmt.Errorf("publish: no confirmed build artifacts found for %s", pkgName)
+		return errors.New("no confirmed build artifacts found")
 	}
 	trace.Log(ctx, "publish", "artifacts", "found", "count", len(artifactPaths), "verified", true)
 
 	// Ensure repo.Location exists.
 	repoPath := p.repo.Location
 	if err := os.MkdirAll(repoPath, 0o755); err != nil { //nolint:gosec // pacman and any web server read the repository (#480)
-		return fmt.Errorf("publish: mkdir repo %s: %w", repoPath, err)
+		return fmt.Errorf("mkdir repo %s: %w", repoPath, err)
 	}
 
 	// Put each artifact into repo.Location before invoking repo-add.
@@ -147,7 +149,7 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 		filename := filepath.Base(srcPath)
 		dstPath := filepath.Join(repoPath, filename)
 		if err := files.place(srcPath, dstPath); err != nil {
-			return p.undo(ctx, pkgName, &files, fmt.Errorf("publish: put %s into repo location: %w", filename, err))
+			return p.undo(ctx, pkgName, &files, fmt.Errorf("put %s into repo location: %w", filename, err))
 		}
 		dstPaths = append(dstPaths, dstPath)
 	}
@@ -162,7 +164,7 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 	// names them, so a crash never leaves a db naming a file whose content
 	// is lost (#552).
 	if err := p.syncDir(repoPath); err != nil {
-		return p.undo(ctx, pkgName, &files, fmt.Errorf("publish: sync repository directory %s: %w", repoPath, err))
+		return p.undo(ctx, pkgName, &files, fmt.Errorf("sync repository directory %s: %w", repoPath, err))
 	}
 	trace.Log(ctx, "publish", "phase", "synced", "what", "directory", "path", repoPath)
 
@@ -174,7 +176,7 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 	cmd := exec.CommandContext(ctx, p.repoAdd, append([]string{repoDB}, dstPaths...)...) //nolint:gosec // repo-add itself; the paths are files Publish placed in the repository
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return p.undo(ctx, pkgName, &files, fmt.Errorf("publish: repo-add failed (%s): %s", cmd.String(), string(output)))
+		return p.undo(ctx, pkgName, &files, fmt.Errorf("repo-add failed (%s): %s", cmd.String(), string(output)))
 	}
 
 	// repo-add syncs nothing it writes (the db, the files db, their .old
@@ -185,7 +187,7 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 	var syncErr error
 	if err := p.syncFS(repoPath); err != nil {
 		trace.Log(ctx, "publish", "phase", "synced", "what", "filesystem", "path", repoPath, "status", "failed", "error", err.Error())
-		syncErr = fmt.Errorf("publish: %s is in the repository database, but syncing the repository to disk failed: %w", pkgName, err)
+		syncErr = fmt.Errorf("the package is in the repository database, but syncing the repository to disk failed: %w", err)
 	} else {
 		trace.Log(ctx, "publish", "phase", "synced", "what", "filesystem", "path", repoPath)
 	}

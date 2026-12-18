@@ -177,3 +177,17 @@ func TestLog(t *testing.T) {
 		}
 	})
 }
+
+// TestPath590: the path the Nav Menu opens is the one Log writes (#590).
+func TestPath590(t *testing.T) {
+	if got, want := Path("/w"), "/w/.aur-curator/errors.log"; got != want {
+		t.Errorf("Path = %q, want %q", got, want)
+	}
+	root := t.TempDir()
+	if err := Log(context.Background(), root, "test", "hello"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(Path(root)); err != nil {
+		t.Errorf("Log did not write Path: %v", err)
+	}
+}

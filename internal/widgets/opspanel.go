@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/theme"
@@ -17,6 +18,9 @@ type LaneStatus struct {
 	LastLine string
 	Pkg      domain.PackageName
 	Kind     string // operation kind display label; empty when idle (falls back to Name)
+	// Reason is a failed lane's reason in parts, from FailureReason, cut
+	// by FitLine first to last; nil: LastLine is the reason (#581).
+	Reason []string
 }
 
 // laneVerbs maps an operation kind label to its present-participle verb form
@@ -30,15 +34,18 @@ var laneVerbs = map[string]string{
 	"confirm": "confirming", // #582: a running Confirm read "[pkg] …"
 }
 
-// formatLaneState produces the uniform display text for a lane state:
-// "[<pkg>] <state text>" where state text varies by status.
+// formatLaneState produces the uniform display text for a lane state, at
+// most width cells: "[<pkg>] <state text>" where state text varies by
+// status. A failed lane's reason is cut before its head (FitAfter).
 // Package name appears exactly once, in brackets, at the start of the line.
-// LastLine is used only as the failure reason, not as the full state text.
+// LastLine is a failed lane's reason ("merge failed: <reason>", #581)
+// and a completed lane's result ("fetch: up to date", #580); a lane
+// without one says "<kind> failed" or "<kind> succeeded".
 // When an operation has run on the lane, the display label is derived from
 // that operation's kind (e.g. "merge") rather than the lane's generic name
 // (e.g. "Fetch"), resolving the ambiguity when multiple operation kinds
 // share a lane (OpMerge and OpFetch both map to LaneFetch).
-func formatLaneState(ls LaneStatus) string {
+func formatLaneState(ls LaneStatus, width int) string {
 	if ls.Pkg == "" {
 		return ""
 	}
@@ -46,30 +53,40 @@ func formatLaneState(ls LaneStatus) string {
 	if ls.Kind != "" {
 		label = ls.Kind
 	}
+	head := fmt.Sprintf("[%s] ", ls.Pkg)
 	var stateText string
 	switch ls.Status {
 	case "running":
 		stateText = laneVerbs[label] + "\xe2\x80\xa6"
 	case "completed":
-		stateText = label + " succeeded"
-	case "failed":
 		if ls.LastLine != "" {
-			stateText = ls.LastLine
+			stateText = label + ": " + ls.LastLine
 		} else {
-			stateText = label + " failed"
+			stateText = label + " succeeded"
 		}
+	case "failed":
+		// The lane names the kind; the reason under it does not (P4,
+		// #581).
+		reason := ls.Reason
+		if len(reason) == 0 && ls.LastLine != "" {
+			reason = []string{ls.LastLine}
+		}
+		if len(reason) == 0 {
+			return FitLine(width, head+label+" failed")
+		}
+		return FitAfter(width, head+label+" failed: ", reason...)
 	case "cancelled":
 		stateText = label + " cancelled"
 	default:
 		// idle — no text (caller omits the line)
 		return ""
 	}
-	return fmt.Sprintf("[%s] %s", ls.Pkg, stateText)
+	return FitLine(width, head+stateText)
 }
 
 // RenderOperationsPanel renders a 4-lane operations panel (Fetch/Analyze/
 // Build/Publish). Each row shows one lane with its current status and the
-// most recent log line. Only the most recent Log entry per lane is shown —
+// most recent log line, cut to one row with FitLine (#581). Only the most recent Log entry per lane is shown —
 // scrollable history is a follow-up (CMD-056 follow-up).
 //
 // All four lanes are always rendered, even when Idle. If footer is
@@ -94,7 +111,9 @@ func RenderOperationsPanel(lanes [4]LaneStatus, width int, footer string) string
 		}
 
 		row := fmt.Sprintf("  %-12s", ls.Name)
-		if stateText := formatLaneState(ls); stateText != "" {
+		// One row inside the border and its padding (#581).
+		avail := width - 2 - ansi.StringWidth(row+" — ")
+		if stateText := formatLaneState(ls, max(avail, 1)); stateText != "" {
 			row += " — " + statusColor.Render(stateText)
 		}
 		lines = append(lines, row)

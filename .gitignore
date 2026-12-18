@@ -39,3 +39,7 @@ issues.md
 
 # Vim tag
 tags
+
+# A workspace written by a test into the source tree (#588); make
+# test-writes fails on it all the same, as it uses find, not git.
+.aur-curator/

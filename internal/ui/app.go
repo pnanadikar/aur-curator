@@ -24,6 +24,7 @@ import (
 	"github.com/pramod/aur-curator/internal/overlay"
 	"github.com/pramod/aur-curator/internal/review"
 	"github.com/pramod/aur-curator/internal/sanitize"
+	"github.com/pramod/aur-curator/internal/theme"
 	"github.com/pramod/aur-curator/internal/trace"
 	"github.com/pramod/aur-curator/internal/ui/msgs"
 	"github.com/pramod/aur-curator/internal/ui/screens"
@@ -79,7 +80,6 @@ type App struct {
 	toast         string
 	toastID       int    // incremented each time a.toast is set; guards against stale dismiss timers
 	startupNotice string // one-time toast at startup (#311); see WithStartupNotice
-	err           error
 
 	// quit-confirm state — active only while the modal is shown over
 	// the current screen; cleared on confirm or cancel.
@@ -137,14 +137,19 @@ func (a App) WithStartupNotice(text string) App {
 
 // toolDone reports a diff tool or pager that failed (#488): the toast
 // gives the last line of its stderr, or the error, and the error log the
-// whole of both. A tool that exited cleanly needs nothing.
+// whole of both. A tool that exited cleanly needs nothing. A tool opened
+// for no package (a log from the Nav Menu, #590) is logged without one.
 func (a App) toolDone(msg msgs.ToolDoneMsg) (tea.Model, tea.Cmd) {
 	if msg.Err == nil {
 		return a, nil
 	}
 	stderr := strings.TrimSpace(msg.Stderr)
+	what := msg.What
+	if msg.Pkg != "" {
+		what = fmt.Sprintf("%s for %q", msg.What, msg.Pkg)
+	}
 	_ = errorlog.Log(context.Background(), a.deps.Config.RootPath, "tool",
-		sanitize.ForMessage(fmt.Sprintf("%s for %q: %v: %s", msg.What, msg.Pkg, msg.Err, stderr)))
+		sanitize.ForMessage(fmt.Sprintf("%s: %v: %s", what, msg.Err, stderr)))
 	reason := msg.Err.Error()
 	if i := strings.LastIndex(stderr, "\n"); stderr != "" {
 		reason = stderr[i+1:]
@@ -244,7 +249,7 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return next, cmd
 	}
 	a = next
-	// 2 and 3. Navigation, toasts and errors: they stop every message
+	// 2 and 3. Navigation and toasts: they stop every message
 	// they handle, so they never pass on a changed App.
 	if m, cmd, done := a.handleNavigation(msg); done {
 		return m, cmd
@@ -270,19 +275,14 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // View renders the active screen body, with the Operations Panel and
-// Status Bar below it. Toast and error lines appear above the body.
+// Status Bar below it. The toast line appears above the body.
 // The header is always shown; the dashboard body is wrapped in a box.
 func (a App) View() string {
 	var top []string
 
 	// Toast line is always reserved at a fixed position to prevent
 	// layout shift when a toast appears or clears.
-	top = append(top, a.toast)
-
-	// Error stays as a plain stacked line below the toast.
-	if a.err != nil {
-		top = append(top, "Error: "+a.err.Error())
-	}
+	top = append(top, a.viewToast())
 
 	// Header is always shown above the body.
 	top = append(top, a.viewHeader())
@@ -352,6 +352,7 @@ func (a App) operationsPanelLanes() [4]widgets.LaneStatus {
 		ls := a.ops.LaneState(l)
 		if len(ls.Log) > 0 {
 			lanes[i].LastLine = ls.Log[len(ls.Log)-1].Message
+			lanes[i].Reason = ls.Log[len(ls.Log)-1].Reason
 		}
 		lanes[i].Pkg = ls.Pkg
 		lanes[i].Kind = ls.LastKind
@@ -359,31 +360,35 @@ func (a App) operationsPanelLanes() [4]widgets.LaneStatus {
 	return lanes
 }
 
-// statusBarState builds the data needed to render the Status Bar.
+// statusBarState builds the data needed to render the Status Bar. It
+// has no running operation and no last result: the lanes show both
+// (#580).
 func (a App) statusBarState() widgets.StatusBarState {
-	state := widgets.StatusBarState{Pending: a.ops.LenPending()}
-	if a.ops.active != nil {
-		state.ActiveOp = fmt.Sprintf("%s %s", a.ops.active.Kind, a.ops.active.Pkg)
+	state := widgets.StatusBarState{
+		Running:     a.ops.active != nil,
+		Pending:     a.ops.LenPending(),
+		AURChecking: a.dashboard.AURChecking(),
 	}
-	// Find the most recent log entry across all lanes for LastResult.
-	var lastMsg string
-	for _, l := range []Lane{LaneFetch, LaneAnalyze, LaneBuild, LanePublish} {
-		ls := a.ops.LaneState(l)
-		if len(ls.Log) > 0 {
-			lastMsg = ls.Log[len(ls.Log)-1].Message
-		}
-	}
-	state.LastResult = lastMsg
 	aurWhole, aurFailed := a.dashboard.AURCheckFailures()
 	state.Warning = statusWarning(a.dashboard.Skipped(), a.dashboard.FailedReads(), aurWhole, aurFailed)
+	if state.Warning != "" {
+		state.Pointer = errorLogPointer
+	}
 	return state
 }
+
+// errorLogPointer ends the status bar's warning: every part of it is in
+// the error log, so it says so once, at the end, where the bar's cut
+// keeps it (messages.md P3, #581), naming the Nav Menu entry that opens
+// the log (#590).
+const errorLogPointer = " (see the error log, menu 5)"
 
 // statusWarning is the status bar's warning: packages the last package
 // load left out (#513), packages whose last snapshot had a failed read
 // (#404), and the last AUR check's failures, aurWhole for the whole check
 // or aurFailed for packages (#582), as one line, or "" when there are none
-// (tui-dashboard-wireframe.md § 7).
+// (tui-dashboard-wireframe.md § 7). It has no pointer: statusBarState adds
+// errorLogPointer.
 func statusWarning(skipped, failed []domain.PackageName, aurWhole bool, aurFailed []domain.PackageName) string {
 	parts := make([]string, 0, 3)
 	if w := skippedWarning(skipped); w != "" {
@@ -394,13 +399,13 @@ func statusWarning(skipped, failed []domain.PackageName, aurWhole bool, aurFaile
 		if len(parts) > 0 {
 			label = "could not read: "
 		}
-		parts = append(parts, label+namedPackages(failed)+" (see the error log)")
+		parts = append(parts, label+namedPackages(failed))
 	}
 	switch {
 	case aurWhole:
-		parts = append(parts, "AUR check failed (see the error log)")
+		parts = append(parts, "AUR check failed")
 	case len(aurFailed) > 0:
-		parts = append(parts, "AUR check failed: "+namedPackages(aurFailed)+" (see the error log)")
+		parts = append(parts, "AUR check failed: "+namedPackages(aurFailed))
 	}
 	return strings.Join(parts, "; ")
 }
@@ -434,7 +439,7 @@ func skippedWarning(skipped []domain.PackageName) string {
 	if n == 1 {
 		noun = "package"
 	}
-	return fmt.Sprintf("%d %s not loaded (see the error log): %s", n, noun, namedPackages(skipped))
+	return fmt.Sprintf("%d %s not loaded: %s", n, noun, namedPackages(skipped))
 }
 
 // viewScreen renders the currently active screen only — split out from
@@ -521,7 +526,7 @@ func (a App) handleNavigation(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	return a, nil, false
 }
 
-// handleToasts is update's stage 3 (#529): toasts and errors are
+// handleToasts is update's stage 3 (#529): toasts are
 // consumed by App so they don't reach screens. done reports that the
 // message stops here.
 func (a App) handleToasts(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
@@ -532,6 +537,10 @@ func (a App) handleToasts(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	case msgs.ToolDoneMsg:
 		m, cmd := a.toolDone(msg)
 		return m, cmd, true
+	case msgs.OpenErrorLogMsg:
+		return a, screens.OpenLog("error log", errorlog.Path(a.deps.Config.RootPath)), true
+	case msgs.OpenActivityLogMsg:
+		return a, screens.OpenLog("activity log", a.deps.Config.ActivityLogPath), true
 	case startupNoticeMsg:
 		m, cmd := a.setToastFor(msg.text, startupNoticeDuration)
 		return m, cmd, true
@@ -539,9 +548,6 @@ func (a App) handleToasts(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		if msg.id == a.toastID {
 			a.toast = ""
 		}
-		return a, nil, true
-	case ErrorMsg:
-		a.err = msg.Err
 		return a, nil, true
 	}
 	return a, nil, false
@@ -565,35 +571,26 @@ func (a App) handleOperationResult(msg tea.Msg) (App, tea.Cmd) {
 	return a, nil
 }
 
-// onOperationCompleted completes the active operation, starts the next
-// and shows the result's text, if any, as a toast.
+// onOperationCompleted completes the active operation and starts the
+// next. The result's text, if any, goes to the lane, not a toast
+// (messages.md § 2, #580).
 func (a App) onOperationCompleted(msg msgs.OperationCompletedMsg) (App, tea.Cmd) {
 	var queueCmd tea.Cmd
 	op := *a.ops.active
 	a.ops.Complete()
-	var message string
-	if s, ok := msg.Result.(string); ok && s != "" {
-		message = s
-	} else {
-		message = "Completed"
-	}
-	a.ops.MarkCompleted(op, message)
+	result, _ := msg.Result.(string) // "" when none: "<kind> succeeded"
+	a.ops.MarkCompleted(op, result)
 	var next App
 	next, queueCmd = a.drainQueueCmd()
 	var loadCmd tea.Cmd
 	next, loadCmd = next.endWriter(op.Pkg) // #404
 	queueCmd = tea.Batch(queueCmd, loadCmd)
-	if reason, ok := msg.Result.(string); ok && reason != "" {
-		var toastCmd tea.Cmd
-		next, toastCmd = next.setToast(reason)
-		queueCmd = tea.Batch(queueCmd, toastCmd)
-	}
 	a = next
 	return a, queueCmd
 }
 
-// onOperationFailed logs the failure, completes the active operation,
-// starts the next and shows the error as a toast.
+// onOperationFailed logs the failure, completes the active operation
+// and starts the next. The lane shows the error, not a toast (#580).
 func (a App) onOperationFailed(msg msgs.OperationFailedMsg) (App, tea.Cmd) {
 	var queueCmd tea.Cmd
 	op := *a.ops.active
@@ -610,16 +607,12 @@ func (a App) onOperationFailed(msg msgs.OperationFailedMsg) (App, tea.Cmd) {
 	var loadCmd tea.Cmd
 	next, loadCmd = next.endWriter(op.Pkg) // #404
 	queueCmd = tea.Batch(queueCmd, loadCmd)
-	reason := "Operation failed: " + msg.Err.Error()
-	var toastCmd tea.Cmd
-	next, toastCmd = next.setToast(reason)
-	queueCmd = tea.Batch(queueCmd, toastCmd)
 	a = next
 	return a, queueCmd
 }
 
-// onOperationCancelled records a cancel of the active operation, starts
-// the next and shows a toast.
+// onOperationCancelled records a cancel of the active operation and
+// starts the next. The lane shows the cancel, not a toast (#580).
 func (a App) onOperationCancelled(msg msgs.OperationCancelledMsg) (App, tea.Cmd) {
 	var queueCmd tea.Cmd
 	// A cancel that no longer matches the active operation — none
@@ -647,9 +640,6 @@ func (a App) onOperationCancelled(msg msgs.OperationCancelledMsg) (App, tea.Cmd)
 	var loadCmd tea.Cmd
 	next, loadCmd = next.endWriter(op.Pkg) // #404
 	queueCmd = tea.Batch(queueCmd, loadCmd)
-	var toastCmd tea.Cmd
-	next, toastCmd = next.setToast("Operation cancelled: " + string(op.Pkg))
-	queueCmd = tea.Batch(queueCmd, toastCmd)
 	a = next
 	return a, queueCmd
 }
@@ -874,6 +864,18 @@ func (a App) handleBack(msg msgs.BackMsg) (tea.Model, tea.Cmd) {
 		ctx := trace.Start(context.Background(), "nav_back")
 		trace.Log(ctx, "handoff", "from", "BackMsg", "to", prev, "changed", msg.Changed, "pkg", a.detail.Package())
 	}
+	if prev == msgs.ScreenPackageDetail && !a.detail.Loaded() {
+		// Left while loading, or its load failed: its load messages
+		// reach the active screen only, so one that came while another
+		// screen showed is lost. Load it again, as on arrival; after a
+		// failed load this is a retry (#597).
+		d, cmd := a.detail.Update(screens.PackageSelectedMsg{Pkg: a.detail.Package()})
+		if msg.Changed {
+			d = d.MarkChanged()
+		}
+		a.detail = d
+		return a, cmd
+	}
 	if prev == msgs.ScreenPackageDetail && msg.Changed {
 		a.detail = a.detail.MarkChanged().Refresh()
 		return a, a.detail.Init()
@@ -918,8 +920,7 @@ func (a App) requestQuit() (App, tea.Cmd) {
 
 // handleNavigate pushes the current screen onto history (for a Nav Menu
 // jump, goes back to the target if history holds it: menuHistory) and
-// switches to the target screen. Also clears any lingering toast and
-// errors.
+// switches to the target screen. Also clears any lingering toast.
 func (a App) handleNavigate(msg msgs.NavigateMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case msg.To == a.screen:
@@ -930,7 +931,6 @@ func (a App) handleNavigate(msg msgs.NavigateMsg) (tea.Model, tea.Cmd) {
 	}
 	a.screen = msg.To
 	a.toast = ""
-	a.err = nil
 
 	switch msg.To {
 	case msgs.ScreenDashboard:
@@ -983,15 +983,24 @@ func (a App) screenWindowSizeMsg() tea.WindowSizeMsg {
 	}
 }
 
-// topHeight is the height of the chrome above the screen: the toast line,
-// the error line when there is an error, and the header.
+// topHeight is the height of the chrome above the screen: the toast line
+// and the header.
 func (a App) topHeight() int {
-	lines := []string{a.toast}
-	if a.err != nil {
-		lines = append(lines, "Error: "+a.err.Error())
+	return lipgloss.Height(a.viewToast() + "\n" + a.viewHeader())
+}
+
+// viewToast renders the toast row: the whole row in theme.ToastStyle,
+// one line, cut with "…" when the toast is wider than the row
+// (messages.md P3, P5; #580), a newline in it made a space (#581). Empty when there is no toast. Before the
+// first WindowSizeMsg (width 0) the text is not cut or padded.
+func (a App) viewToast() string {
+	if a.toast == "" {
+		return ""
 	}
-	lines = append(lines, a.viewHeader())
-	return lipgloss.Height(strings.Join(lines, "\n"))
+	if a.width <= 0 {
+		return theme.ToastStyle().Render(widgets.FitLine(0, a.toast))
+	}
+	return theme.ToastStyle().Width(a.width).Render(widgets.FitLine(a.width, a.toast))
 }
 
 // bottomHeight is the height of the chrome below the screen: the
@@ -1022,23 +1031,23 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 		switch op.Kind {
 		case OpBuild:
 			if a.deps.BuildEngine == nil {
-				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("build: build engine not configured"), TraceCtx: ctx}
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: errors.New("build engine not configured"), TraceCtx: ctx}
 			}
 			review, err := a.deps.Reviews.GetReview(ctx, op.Pkg)
 			if err != nil {
-				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("build: failed to get review for %s: %w", op.Pkg, err), TraceCtx: ctx}
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("failed to get review: %w", err), TraceCtx: ctx}
 			}
 			if review.Status != domain.ReviewApproved {
-				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("build: review status is %s, not approved", review.Status), TraceCtx: ctx}
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("review status is %s, not approved", review.Status), TraceCtx: ctx}
 			}
 			// Build needs the reviewed commit in master — not upstream's
 			// tip, which may have moved on since the review (#406).
 			merged, err := a.deps.Git.IsMerged(ctx, op.Pkg, review.UpstreamCommit)
 			if err != nil {
-				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("build: failed to check merge state for %s: %w", op.Pkg, err), TraceCtx: ctx}
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("failed to check merge state: %w", err), TraceCtx: ctx}
 			}
 			if !merged {
-				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("build: %s not yet merged (reviewed commit %s is not in master)", op.Pkg, git.ShortHash(review.UpstreamCommit)), TraceCtx: ctx}
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("not yet merged (reviewed commit %s is not in master)", git.ShortHash(review.UpstreamCommit)), TraceCtx: ctx}
 			}
 			// Recorded in the activity log: the UI asked for confirmation if
 			// there were local commits not on upstream (workflow.md § Local
@@ -1056,7 +1065,7 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: err, TraceCtx: ctx}
 			}
 			_ = aurlog.Log(ctx, a.deps.Config.ActivityLogPath, "build", string(op.Pkg), "status", string(build.Status), "localCommits", localCommits)
-			return msgs.OperationCompletedMsg{OpID: op.ID, Result: fmt.Sprintf("%s: build succeeded", op.Pkg), Build: build, TraceCtx: ctx}
+			return msgs.OperationCompletedMsg{OpID: op.ID, Build: build, TraceCtx: ctx}
 		case OpConfirm:
 			fail := func(err error) tea.Msg { return a.gateFailed(ctx, op, "confirm", err) }
 			ls, err := a.lastSuccess(op.Pkg)
@@ -1110,7 +1119,7 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 			return msgs.OperationCompletedMsg{OpID: op.ID, TraceCtx: ctx}
 		case OpFetch:
 			if a.deps.Git == nil {
-				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("fetch: git provider not configured"), TraceCtx: ctx}
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: errors.New("git provider not configured"), TraceCtx: ctx}
 			}
 			ctx := op.TraceCtx
 			res, err := review.FetchAndReview(ctx, a.deps.Git, a.deps.Reviews, op.Pkg)
@@ -1123,19 +1132,24 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 				}
 				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: err, TraceCtx: ctx}
 			}
+			// The result is the lane's text after "fetch: " (#580).
 			switch {
 			case res.EmptyResult:
-				return msgs.OperationCompletedMsg{OpID: op.ID, TraceCtx: ctx}
+				// The fetch ran, but no review step did: a failure, as
+				// the update command counts it, with the read's cause
+				// (#580).
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(),
+					Err: fmt.Errorf("fetch ran, but the upstream commit could not be read; no review step ran: %w", res.ReadErr), TraceCtx: ctx}
 			case res.ReviewStarted:
-				return msgs.OperationCompletedMsg{OpID: op.ID, Result: fmt.Sprintf("New upstream commit %s — review started", git.ShortHash(res.ReviewCommit)), TraceCtx: ctx}
+				return msgs.OperationCompletedMsg{OpID: op.ID, Result: fmt.Sprintf("new upstream commit %s, review started", git.ShortHash(res.ReviewCommit)), TraceCtx: ctx}
 			case res.Changed:
-				return msgs.OperationCompletedMsg{OpID: op.ID, Result: fmt.Sprintf("Upstream changed (refs: %s → %s)", res.Before, res.After), TraceCtx: ctx}
+				return msgs.OperationCompletedMsg{OpID: op.ID, Result: fmt.Sprintf("upstream changed (%s → %s)", git.ShortHash(res.Before), git.ShortHash(res.After)), TraceCtx: ctx}
 			default:
-				return msgs.OperationCompletedMsg{OpID: op.ID, Result: "Already up to date — no new upstream commits since last fetch", TraceCtx: ctx}
+				return msgs.OperationCompletedMsg{OpID: op.ID, Result: "up to date", TraceCtx: ctx}
 			}
 		case OpAnalyze:
 			if a.deps.Reviews == nil {
-				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("analyze: dependencies not configured"), TraceCtx: ctx}
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: errors.New("dependencies not configured"), TraceCtx: ctx}
 			}
 			ctx := op.TraceCtx
 			gitCtx, gitCancel := git.GitTimeoutCtx(ctx)
@@ -1153,27 +1167,27 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 			return msgs.OperationCompletedMsg{OpID: op.ID, Result: analysis, TraceCtx: ctx}
 		case OpMerge:
 			if a.deps.Git == nil {
-				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("merge: git provider not configured"), TraceCtx: ctx}
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: errors.New("git provider not configured"), TraceCtx: ctx}
 			}
 			ctx := op.TraceCtx
 			gitCtx, gitCancel := git.GitTimeoutCtx(ctx)
 			defer gitCancel()
 			review, err := a.deps.Reviews.GetReview(gitCtx, op.Pkg)
 			if err != nil {
-				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("merge: failed to get review for %s: %w", op.Pkg, err), TraceCtx: ctx}
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("failed to get review: %w", err), TraceCtx: ctx}
 			}
 			if review.Status != domain.ReviewApproved {
-				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("merge: review status is %s, not approved", review.Status), TraceCtx: ctx}
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("review status is %s, not approved", review.Status), TraceCtx: ctx}
 			}
 			if err := a.deps.Git.Merge(gitCtx, op.Pkg, review.UpstreamCommit); err != nil {
 				if errors.Is(err, context.Canceled) {
 					return msgs.OperationCancelledMsg{OpID: op.ID, TraceCtx: ctx}
 				}
 				_ = aurlog.Log(gitCtx, a.deps.Config.ActivityLogPath, "merge", string(op.Pkg), "status", "failed", "error", err.Error())
-				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("merge: %w", err), TraceCtx: ctx}
+				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: err, TraceCtx: ctx}
 			}
 			_ = aurlog.Log(gitCtx, a.deps.Config.ActivityLogPath, "merge", string(op.Pkg))
-			return msgs.OperationCompletedMsg{OpID: op.ID, Result: "Merge completed", Review: review, TraceCtx: ctx}
+			return msgs.OperationCompletedMsg{OpID: op.ID, Review: review, TraceCtx: ctx}
 		}
 		return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("unknown operation kind: %d", int(op.Kind)), TraceCtx: ctx}
 	}
@@ -1221,10 +1235,11 @@ func (a App) requireBuildOfHead(ctx context.Context, pkg domain.PackageName, ls 
 
 // gateFailed records a refused or failed Confirm/Publish in the activity
 // log and returns the operation's failure message. Nothing is written to
-// any build record on this path.
+// any build record on this path. The error is not prefixed with verb:
+// the lane and the banner name the kind (messages.md P4, #581).
 func (a App) gateFailed(ctx context.Context, op Operation, verb string, err error) tea.Msg {
 	_ = aurlog.Log(ctx, a.deps.Config.ActivityLogPath, verb, string(op.Pkg), "status", "failed", "error", err.Error())
-	return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("%s: %w", verb, err), TraceCtx: ctx}
+	return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: err, TraceCtx: ctx}
 }
 
 // drainQueueCmd checks whether the queue has pending work and, if so,

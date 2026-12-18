@@ -49,6 +49,16 @@ func CautionStyle() lipgloss.Style {
 		Bold(true)
 }
 
+// ToastStyle is the toast row: bold cream on deep blue, the whole row,
+// the same for every toast and used for nothing else, so it stands out
+// from the header below it (messages.md P5, #580).
+func ToastStyle() lipgloss.Style {
+	return lipgloss.NewStyle().
+		Foreground(lipgloss.Color("230")).
+		Background(lipgloss.Color("24")).
+		Bold(true)
+}
+
 // ActiveTabStyle highlights the selected tab or summary card.
 func ActiveTabStyle() lipgloss.Style {
 	return lipgloss.NewStyle().

@@ -85,8 +85,12 @@ func TestOperationCancelledForActiveOp(t *testing.T) {
 	if next.ops.active != nil {
 		t.Fatalf("cancelled operation must be completed, still active: %+v", next.ops.active)
 	}
-	if !strings.Contains(next.toast, "Operation cancelled: yay") {
-		t.Fatalf("toast = %q", next.toast)
+	// The lane shows the cancel, not a toast (#580).
+	if next.toast != "" {
+		t.Fatalf("toast = %q, want none", next.toast)
+	}
+	if got := next.ops.LaneState(LaneBuild).Status; got != StatusCancelled {
+		t.Fatalf("Build lane = %q, want cancelled", got)
 	}
 	if !strings.Contains(activityLog(t, logPath), "cancelled") {
 		t.Fatal("cancellation not in the activity log")

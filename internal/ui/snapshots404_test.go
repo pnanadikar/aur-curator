@@ -316,10 +316,10 @@ func TestStatusWarning404(t *testing.T) {
 		want            string
 	}{
 		{"neither", nil, nil, ""},
-		{"skipped only", []domain.PackageName{"x"}, nil, "1 package not loaded (see the error log): x"},
-		{"failed only", nil, []domain.PackageName{"a", "b"}, "Could not read: a, b (see the error log)"},
-		{"failed, more than three", nil, []domain.PackageName{"a", "b", "c", "d"}, "Could not read: a, b, c, +1 more (see the error log)"},
-		{"both", []domain.PackageName{"x"}, []domain.PackageName{"a"}, "1 package not loaded (see the error log): x; could not read: a (see the error log)"},
+		{"skipped only", []domain.PackageName{"x"}, nil, "1 package not loaded: x"},
+		{"failed only", nil, []domain.PackageName{"a", "b"}, "Could not read: a, b"},
+		{"failed, more than three", nil, []domain.PackageName{"a", "b", "c", "d"}, "Could not read: a, b, c, +1 more"},
+		{"both", []domain.PackageName{"x"}, []domain.PackageName{"a"}, "1 package not loaded: x; could not read: a"},
 	}
 	for _, tt := range tests {
 		if got := statusWarning(tt.skipped, tt.failed, false, nil); got != tt.want {
@@ -342,7 +342,7 @@ func TestStatusBarNamesFailedReads404(t *testing.T) {
 		lines := strings.Split(a.View(), "\n")
 		return lines[len(lines)-1]
 	}
-	if got, want := lastLine(), "⚠ Could not read: units (see the error log)"; !strings.Contains(got, want) {
+	if got, want := lastLine(), "⚠ Could not read: units (see the error log, menu 5)"; !strings.Contains(got, want) {
 		t.Errorf("status bar = %q, want %q", got, want)
 	}
 	a = updateApp(t, a, msgs.SnapshotLoadedMsg{Pkg: "units", Snapshot: pkgstate.Snapshot{Pkg: "units"}})

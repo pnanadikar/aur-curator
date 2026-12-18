@@ -252,6 +252,10 @@ func (m RepositoryStatusModel) Update(msg tea.Msg) (RepositoryStatusModel, tea.C
 			return m, nil // Settings — dimmed, doesn't exist
 		case "4":
 			return m, func() tea.Msg { return msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true} }
+		case "5":
+			return m, func() tea.Msg { return msgs.OpenErrorLogMsg{} }
+		case "6":
+			return m, func() tea.Msg { return msgs.OpenActivityLogMsg{} }
 		case "q", "Q":
 			return m, func() tea.Msg { return msgs.QuitRequestedMsg{} }
 		case "r", "R":
@@ -310,7 +314,7 @@ func (m RepositoryStatusModel) View() string {
 		return widgets.WrapScreenBody(m.width, strings.Join([]string{
 			widgets.RenderNavMenu(widgets.DefaultNavItems()),
 			"",
-			theme.ErrorStyle().Render("Error: " + m.status.Err.Error()),
+			theme.ErrorStyle().Render("⚠ " + m.status.Err.Error()),
 		}, "\n"))
 	}
 

@@ -276,7 +276,7 @@ func TestDetailViewFitsAllocatedHeight(t *testing.T) {
 		t.Fatalf("view height = %d, want %d\n%s", got, m.height, m.View())
 	}
 
-	m.opFailure = &opFailure{kind: "Merge", err: fmt.Errorf("boom")}
+	m.opFailure = &opFailure{kind: "merge", err: fmt.Errorf("boom")}
 	m.syncLayout()
 	if got := lipgloss.Height(m.View()); got != m.height {
 		t.Fatalf("view height = %d with failure banner, want %d\n%s", got, m.height, m.View())

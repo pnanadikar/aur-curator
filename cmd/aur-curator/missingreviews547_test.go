@@ -89,7 +89,7 @@ func TestCreateMissingReviews547(t *testing.T) {
 	if len(reviews.ensured) != 2 || !got["missing"] || !got["failing"] {
 		t.Errorf("EnsureReview called for %v, want missing and failing only", reviews.ensured)
 	}
-	for _, want := range []string{"Created the missing review of 1 package(s): missing", "could not create the missing review of failing"} {
+	for _, want := range []string{"Created the missing review of 1 package(s): missing", "could not create the missing review of failing (see the error log, menu 5; Fetch creates it)"} {
 		if !strings.Contains(notice, want) {
 			t.Errorf("notice %q lacks %q", notice, want)
 		}

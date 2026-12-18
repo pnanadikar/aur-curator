@@ -18,11 +18,11 @@ git state and the AUR update check. No dashboard field is stored.
 ## Layout
 
 ```text
-Operation cancelled: duplicati-bin                                        ← toast, only while active
+1 item ahead of you in queue                                              ← toast, only while active
 aur-curator v1.2.0          Workspace: /home/pramod/repos/aur          Last Refresh: 14:24   ← App header
 Packages                                                                                     ← breadcrumb
 ┌────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                 │
+│ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit              │
 │ [ Packages: 6 ]  | AUR: 1 | Fetched: 2 | To review: 1 | Approved: 1 | Merged: 1 | ...                              │
 │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                            │
 │  Package      State                               Next Action  Available      Published  Risk     Local  Behind    │
@@ -62,7 +62,7 @@ The row under the toolbar is the table's header row (§ 4, Header Row).
 The first row of the Dashboard:
 
 ```text
-[1] Packages  [2] Repository  [3] Settings  [4] Help  [q] Quit
+[1] Packages  [2] Repository  [3] Settings  [4] Help  [5] Error Log  [6] Activity Log  [q] Quit
 ```
 
 A single key press jumps to that screen. The jump goes into the Back
@@ -70,6 +70,17 @@ history, so `Esc` returns; a jump to a screen already in it goes back to
 that screen (`developer-guide.md` § Navigation, #533). `[1]` is the
 current screen, so it does nothing here. `[3]` is dimmed until the Settings screen
 exists.
+
+`[5]` and `[6]` open the error log (`<rootPath>/.aur-curator/errors.log`)
+and the activity log (`activityLogPath`) in the pager (`$PAGER`, else
+`less -R`), at the first line; quitting the pager returns to the screen
+as it was. They are not screens: nothing goes into the Back history. The
+pager gets a copy with hidden characters shown as escapes (`\x1b`), as
+for `v` (`tui-review.md` § Your Own Tools). A log that does not exist
+yet or is empty opens no pager: the toast says `The error log is empty`
+(or `The activity log is empty`). A log that cannot be read gives the
+toast `Opening the error log failed: <error>`, also written to the error
+log (#590).
 
 ---
 
@@ -333,7 +344,7 @@ Transitions, #309):
 | Value | Meaning |
 | --- | --- |
 | `Yes` | The last success is published, and it was built from the current local `master` HEAD |
-| `Older` | The last success is published, but for an older commit. A previous version is in the package repository; the merged one is not built and published yet |
+| `Older` | The last success is published, but for an older commit. A previous version is in the package repository; the merged one is not built and published yet. In the caution style (`messages.md` P5, #583) |
 | `No` | No successful build, or the last success is not published |
 
 #### Risk
@@ -349,6 +360,12 @@ Transitions, #309):
 These are always distinct: `Not Run` never stands for "analyzers ran and
 found nothing" (see the FindingsStatus rule in `developer-guide.md`), and a
 review with no findings never shows a severity.
+
+`HIGH` is in the error style, `MEDIUM` in the caution style, `LOW` and
+`NONE` green. The other problem cells take the same two looks
+(`messages.md` P5, #583): the State `Rejected` in the error style;
+`Review Pending`, Published `Older` and the Local count in the caution
+style. Review's Findings use the same looks for `HIGH` and `MEDIUM`.
 
 #### Local
 
@@ -409,7 +426,7 @@ state while retrying; otherwise the rows update in place.
 | Package list loading | `Loading packages...` |
 | Package list failed to load, including git not starting (§ 4) | `Error loading packages: <error>` (press `r` to retry); the error is also written to the error log |
 | No curated packages | `No curated packages found.` |
-| Packages found, but every one left out (§ 4) | `No packages loaded: <N> left out (see the error log).` |
+| Packages found, but every one left out (§ 4) | `No packages loaded: <N> left out (see the error log, menu 5).` |
 | Review data still loading | A plain list of package names, each with its state or `(loading...)`; cards, toolbar and columns appear once every package's data has arrived |
 | Terminal too short for one package row | `Terminal too small: At least <N> lines and <M> columns recommended.` in place of the Dashboard |
 
@@ -446,29 +463,47 @@ Drawn by the App, around every screen, not by the Dashboard:
     the line, it is cut from the left with `…`, so the current screen
     always shows.
 - **Toast row**: the very first line, above the header. Short messages
-  such as `Operation cancelled: duplicati-bin`, a queue position, or a
-  reset selection. Shown only while a toast is active.
+  about something the user just did, such as a queue position, a
+  decision saved, or a reset selection; never an operation's result,
+  which its lane shows (#580). Shown only while a toast is active, as the
+  whole row in bold cream on deep blue (`theme.ToastStyle`); one longer
+  than the row is cut with `…` (`messages.md` P3, P5).
 - **Operations Panel**: a bordered box titled `Operations` with four fixed
   lanes, one per line: Fetch, Analyze, Build and Publish. Each lane shows
   its status (idle, running, completed, failed, cancelled) and keeps its
-  own log. Only one operation runs at a time
+  own log. A completed Fetch says what it found: `[yay] fetch: up to
+  date`, `[yay] fetch: new upstream commit 1234567, review started`, or
+  `[yay] fetch: upstream changed (1234567 → 89abcde)`; a Fetch that
+  could not read the upstream commit has failed, and no review step
+  ran (#580). A failed lane names the package and the kind once, then
+  the reason: `[yay] merge failed: master has 1 local commit(s) not in
+  reviewed commit 1234567; …`; a Build failure ends with `(see the Build
+  Log)` (`domain.md` § Build). Each lane is one row, cut with `…`
+  (`messages.md` P3, #581). Only one operation runs at a time
   (`developer-guide.md` § Operations Queue). `^T` cancels the running
   operation only; queued operations are not affected.
-- **Status bar**: the last line, under the Operations Panel. Shows `Idle`
-  when no operation is running. When the last package-list load left
+- **Status bar**: the last line, under the Operations Panel. It shows
+  `<N> queued` when operations are queued, and `Checking the AUR…`
+  (dimmed) while the AUR check runs, at start and on `r`; the old
+  Available values and the last check's warning stay until the new
+  result (#580). It does not name the running operation: its lane does.
+  `Idle` when nothing is running or queued, no check is running and there
+  is no warning; empty while only an operation runs. The parts are joined
+  with `  |  `: `1 queued  |  Checking the AUR…  |  ⚠ …`. When the last package-list load left
   packages out (§ 4), it also shows
-  `⚠ <N> package(s) not loaded (see the error log): a, b, c`, naming up to
+  `⚠ <N> package(s) not loaded: a, b, c (see the error log, menu 5)`, naming up to
   three and then `+<M> more`, on every screen, until a load leaves none
   out (#513). When a package's last load had a failed read (§ State),
-  it shows `⚠ Could not read: a, b, c (see the error log)`, named the
-  same way, until that package's reads succeed (#404). With both, they
-  are one warning: `⚠ 1 package not loaded (see the error log): x; could
-  not read: a`. When the last AUR check failed (§ Available), it shows
-  `⚠ AUR check failed (see the error log)`; when the AUR commit of some
-  packages could not be read, `⚠ AUR check failed: a, b, c (see the error
-  log)`, named the same way; either until the next check (`r`) succeeds
-  for them (#582). It comes last in the warning: `⚠ Could not read: a
-  (see the error log); AUR check failed (see the error log)`.
+  it shows `⚠ Could not read: a, b, c (see the error log, menu 5)`, named the
+  same way, until that package's reads succeed (#404). When the last AUR
+  check failed (§ Available), it shows `⚠ AUR check failed (see the
+  error log, menu 5)`; when the AUR commit of some packages could not be read,
+  `⚠ AUR check failed: a, b, c (see the error log, menu 5)`, named the same way;
+  either until the next check (`r`) succeeds for them (#582). Several
+  are one warning, in that order, with one pointer at its end: `⚠ 1
+  package not loaded: x; could not read: a; AUR check failed (see the
+  error log, menu 5)`. The bar is one row: a longer warning is cut with `…`
+  before the pointer, which stays (`messages.md` P3, #581).
 
 ---
 

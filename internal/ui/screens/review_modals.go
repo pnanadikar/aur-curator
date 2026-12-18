@@ -161,6 +161,17 @@ func unmappedCategories(p policy.Engine, findings []domain.Finding) []string {
 // inconsistencyLines is the user-facing text for unmapped categories,
 // shown in the modal and at the top of the Findings tab
 // (tui-review.md § Internal Inconsistency).
+// markedInconsistencyLines are inconsistencyLines for the Findings tab:
+// each category's first line starts with ⚠ (messages.md P5, #583). The
+// modal shows them unmarked: it is the message there.
+func markedInconsistencyLines(cats []string) []string {
+	lines := inconsistencyLines(cats)
+	for i := 0; i < len(lines); i += 2 {
+		lines[i] = "⚠ " + lines[i]
+	}
+	return lines
+}
+
 func inconsistencyLines(cats []string) []string {
 	var lines []string
 	for _, c := range cats {

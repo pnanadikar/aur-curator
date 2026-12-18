@@ -199,6 +199,26 @@ type opFailure struct {
 	err  error
 }
 
+// render is the banner, Package Details' and Review's: "⚠ <Kind> failed:
+// <reason>" in the error style, the kind capitalised (#583), one row of
+// at most width cells; the reason, makepkg's short form for a build
+// (widgets.FailureReason), is cut with "…" before the head (messages.md
+// P3, #581).
+func (f opFailure) render(width int) string {
+	return theme.ErrorStyle().Render(widgets.FitAfter(width, "⚠ "+capitalise(f.kind)+" failed: ", widgets.FailureReason(f.err)...))
+}
+
+// capitalise upper-cases the first letter of a kind: the App sends
+// "build", "approve" (msgs.OperationFailedMsg.Kind); the banner is a
+// sentence, "⚠ Build failed: …". The Operations lane keeps the kind as
+// sent (#583).
+func capitalise(kind string) string {
+	if kind == "" {
+		return kind
+	}
+	return strings.ToUpper(kind[:1]) + kind[1:]
+}
+
 // PackageDetailModel represents the full details view for a single
 // package, organized into tabs.
 type detailFocus int
@@ -320,13 +340,20 @@ func (m PackageDetailModel) loadDetailCmd() tea.Cmd {
 	ctx := context.Background()
 	pkg := m.pkgName
 	g := m.deps.Git
+	root := m.deps.Config.RootPath
 	return func() tea.Msg {
+		// A failed load fails the screen; it goes to the error log too,
+		// so Nav Menu 5 shows it (#597).
+		failed := func(err error) tea.Msg {
+			_ = errorlog.Log(ctx, root, "detail", fmt.Sprintf("%s: %v", pkg, err))
+			return detailLoadedMsg{pkg: pkg, err: err}
+		}
 		if g == nil {
-			return detailLoadedMsg{pkg: pkg, err: errors.New("git not configured")}
+			return failed(errors.New("git not configured"))
 		}
 		diff, err := g.Diff(ctx, pkg)
 		if err != nil {
-			return detailLoadedMsg{pkg: pkg, err: err}
+			return failed(err)
 		}
 
 		// Status and metadata are best-effort. A failed check leaves its
@@ -608,17 +635,15 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		return m, nil
 	}
 
-	if m.loading {
-		return m, nil
-	}
-
-	if m.err != nil {
-		return m, nil
-	}
-
 	keyMsg, ok := msg.(tea.KeyMsg)
 	if !ok {
 		return m, nil
+	}
+
+	// Not loaded (loading, or the load failed): only the keys that need
+	// no package act (#597).
+	if m.loading || m.err != nil {
+		return m.unloadedKey(keyMsg)
 	}
 
 	if key.Matches(keyMsg, m.keys.helpKey) || (m.helpOpen && key.Matches(keyMsg, m.keys.backKey)) {
@@ -691,24 +716,8 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		return m, openPager(m.pkgName, pagerName(detailTabLabels[m.tab], false), content)
 	}
 
-	// Nav menu digit keys.
-	switch keyMsg.String() {
-	case "1":
-		return m, func() tea.Msg {
-			return msgs.NavigateMsg{To: msgs.ScreenDashboard, FromMenu: true}
-		}
-	case "2":
-		return m, func() tea.Msg {
-			return msgs.NavigateMsg{To: msgs.ScreenRepositoryStatus, FromMenu: true}
-		}
-	case "3":
-		return m, nil
-	case "4":
-		return m, func() tea.Msg {
-			return msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true}
-		}
-	case "q", "Q":
-		return m, func() tea.Msg { return msgs.QuitRequestedMsg{} }
+	if cmd, ok := navMenuKey(keyMsg); ok {
+		return m, cmd
 	}
 
 	// Tab navigation (ctrl+pgup/ctrl/left and ctrl+pgdown/ctrl/right)
@@ -776,6 +785,47 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 	return m, nil
 }
 
+// unloadedKey handles a key while the screen has not loaded: Esc goes
+// back and the Nav Menu works, as the screen shows; every other key acts
+// on the package, so does nothing yet (#597).
+func (m PackageDetailModel) unloadedKey(keyMsg tea.KeyMsg) (PackageDetailModel, tea.Cmd) {
+	if key.Matches(keyMsg, m.keys.backKey) {
+		changed := m.changed
+		return m, func() tea.Msg { return msgs.BackMsg{Changed: changed} }
+	}
+	cmd, _ := navMenuKey(keyMsg)
+	return m, cmd
+}
+
+// navMenuKey is the Nav Menu's keys on Package Details, loaded or not
+// (#597): the command for the key, and whether the key is the menu's.
+// [3] Settings is the menu's but does nothing yet.
+func navMenuKey(keyMsg tea.KeyMsg) (tea.Cmd, bool) {
+	switch keyMsg.String() {
+	case "1":
+		return func() tea.Msg {
+			return msgs.NavigateMsg{To: msgs.ScreenDashboard, FromMenu: true}
+		}, true
+	case "2":
+		return func() tea.Msg {
+			return msgs.NavigateMsg{To: msgs.ScreenRepositoryStatus, FromMenu: true}
+		}, true
+	case "3":
+		return nil, true
+	case "4":
+		return func() tea.Msg {
+			return msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true}
+		}, true
+	case "5":
+		return func() tea.Msg { return msgs.OpenErrorLogMsg{} }, true
+	case "6":
+		return func() tea.Msg { return msgs.OpenActivityLogMsg{} }, true
+	case "q", "Q":
+		return func() tea.Msg { return msgs.QuitRequestedMsg{} }, true
+	}
+	return nil, false
+}
+
 // loaded finishes the arrival once both the screen's own reads and the
 // snapshot are in, and refreshes the content either way.
 func (m PackageDetailModel) loaded() (PackageDetailModel, tea.Cmd) {
@@ -811,6 +861,13 @@ func (m PackageDetailModel) MarkChanged() PackageDetailModel {
 	return m
 }
 
+// Loaded reports whether the screen has loaded its package: false while
+// it loads and after a failed load. App loads an unloaded screen again
+// when Back returns to it (#597).
+func (m PackageDetailModel) Loaded() bool {
+	return !m.loading && m.err == nil
+}
+
 // refresh clears stale post-load failure state when the Package Details
 // screen is re-entered via Back navigation (no new instance is
 // constructed). This prevents the op-failure banner from persisting
@@ -829,7 +886,7 @@ func (m PackageDetailModel) fixedPartsAboveContent() []string {
 		"",
 	}
 	if m.opFailure != nil {
-		parts = append(parts, theme.ErrorStyle().Render("⚠ "+m.opFailure.kind+" failed: "+m.opFailure.err.Error()))
+		parts = append(parts, m.opFailure.render(max(m.width-8, 20)))
 	}
 	parts = append(parts,
 		m.renderHeader(),
@@ -844,34 +901,47 @@ func (m PackageDetailModel) fixedPartsAboveContent() []string {
 // snapshot's failed reads, in read order, then this screen's own failed
 // checks, then the local-commits notice. The versions are not shown on
 // this screen, so a failed version read is only logged.
-func (m PackageDetailModel) warnings() []string {
-	var out []string
+func (m PackageDetailModel) warnings() []warningRow {
+	var out []warningRow
 	if m.hasSnap {
 		for _, f := range m.snap.Failures() {
 			if text := failedReadText(f.Read); text != "" {
-				out = append(out, text+": "+strings.ReplaceAll(f.Err.Error(), "\n", " "))
+				out = append(out, warningRow{text: text + ": " + strings.ReplaceAll(f.Err.Error(), "\n", " ")})
 			}
 		}
 	}
-	out = append(out, m.extraWarnings...)
+	for _, w := range m.extraWarnings {
+		out = append(out, warningRow{text: w})
+	}
 	if m.hasSnap && m.snap.LocalCommitsErr == nil && m.snap.LocalCommits > 0 {
-		out = append(out, fmt.Sprintf("%d local commit(s) not on upstream", m.snap.LocalCommits))
+		out = append(out, warningRow{text: fmt.Sprintf("%d local commit(s) not on upstream", m.snap.LocalCommits), caution: true})
 	}
 	return out
 }
 
-// renderWarnings returns one row per warning. Rows are single-line and
-// truncated to the pane width, so the measured layout matches what is
-// drawn.
+// warningRow is one of Package Details' warning rows: a failed read or
+// check (the error style), or, with caution, something worth a look
+// (the caution style; messages.md P5, #583).
+type warningRow struct {
+	text    string
+	caution bool
+}
+
+// renderWarnings returns one row per warning, in its look (#583). Rows
+// are single-line and cut to the pane width with "…" (messages.md P3,
+// #581), so the measured layout matches what is drawn.
 func (m PackageDetailModel) renderWarnings() []string {
 	warnings := m.warnings()
 	if len(warnings) == 0 {
 		return nil
 	}
-	style := theme.SubtleStyle().Foreground(lipgloss.Color("220")).MaxWidth(max(m.width-8, 20))
 	rows := make([]string, len(warnings))
 	for i, w := range warnings {
-		rows[i] = style.Render("⚠ " + w)
+		style := theme.ErrorStyle()
+		if w.caution {
+			style = theme.CautionStyle()
+		}
+		rows[i] = style.Render(widgets.FitLine(max(m.width-8, 20), "⚠ "+w.text))
 	}
 	return rows
 }
@@ -906,11 +976,14 @@ func (m PackageDetailModel) View() string {
 	}
 
 	if m.loading {
-		return theme.DocStyle().Render("Loading " + string(m.pkgName) + "…\n\nEsc Back")
+		return m.unloadedView("Loading " + string(m.pkgName) + "…")
 	}
 
 	if m.err != nil {
-		return theme.DocStyle().Render(theme.ErrorStyle().Render(m.err.Error()) + "\n\nEsc Back")
+		// Wrapped to the box: the box cuts a wider line, and the error
+		// is the whole message (#597).
+		w := widgets.ScreenContentWidth(m.width)
+		return m.unloadedView(theme.ErrorStyle().Width(w).Render("⚠ " + m.err.Error()))
 	}
 
 	parts := append(m.fixedPartsAboveContent(), m.renderTabContent())
@@ -924,6 +997,15 @@ func (m PackageDetailModel) View() string {
 		return overlay.Render(body, m.confirmGate.View(), m.width, m.height)
 	}
 	return body
+}
+
+// unloadedView is the screen before its package has loaded, or after the
+// load failed: the Nav Menu, where the loaded screen has it, so it does
+// not move when loading ends; then the message and Esc Back. These are
+// the keys that act (#597).
+func (m PackageDetailModel) unloadedView(message string) string {
+	parts := []string{m.renderNavMenu(), "", message, "", "Esc Back"}
+	return widgets.WrapScreenBody(m.width, strings.Join(parts, "\n"))
 }
 
 func (m PackageDetailModel) renderNavMenu() string {
@@ -1010,7 +1092,7 @@ func (m PackageDetailModel) renderSummaryTab() string {
 	review := m.snap.Review
 	switch {
 	case m.snap.ReviewErr != nil:
-		b.WriteString(theme.SubtleStyle().Render("Could not read the review") + "\n")
+		b.WriteString(theme.ErrorStyle().Render("⚠ Could not read the review") + "\n")
 	case review == nil:
 		b.WriteString(theme.SubtleStyle().Render("No review") + "\n")
 	default:
@@ -1143,7 +1225,7 @@ func renderCommitsContent(commits []git.Commit) string {
 func renderBuildLogView(content, notice string, err error, header string) string {
 	switch {
 	case err != nil:
-		return theme.ErrorStyle().Render("Could not load the build log: " + err.Error())
+		return theme.ErrorStyle().Render("⚠ Could not load the build log: " + err.Error())
 	case notice != "":
 		return theme.SubtleStyle().Render(notice)
 	}
@@ -1196,11 +1278,12 @@ func updateNote(builtCommit, headCommit string, review *domain.Review, mergeKnow
 }
 
 // renderBuildHeader renders a header line, the note under it if any, and
-// a blank line.
+// a blank line. The note (an update not built yet) is worth a look, not a
+// failure: ⚠ and the caution style (messages.md P5, #583).
 func renderBuildHeader(identity, note string) string {
 	s := theme.HeaderStyle().Render(identity) + "\n"
 	if note != "" {
-		s += theme.ErrorStyle().Render(note) + "\n"
+		s += theme.CautionStyle().Render("⚠ "+note) + "\n"
 	}
 	return s + "\n"
 }
@@ -1348,7 +1431,7 @@ func renderArtifactsView(loading bool, artifacts []domain.Artifact, err error, h
 		// Whole-store failure: render only the error.
 		msg := err.Error()
 		msg = strings.ReplaceAll(msg, "\n", "; ")
-		return theme.ErrorStyle().Render("Could not load artifacts: " + msg)
+		return theme.ErrorStyle().Render("⚠ Could not load artifacts: " + msg)
 	}
 	if len(artifacts) == 0 {
 		return theme.SubtleStyle().Render("No artifacts recorded for this package")

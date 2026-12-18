@@ -30,6 +30,12 @@ const (
 	errorsFile = "errors.log"
 )
 
+// Path is the error log's path in the workspace at workspaceRoot:
+// <workspaceRoot>/.aur-curator/errors.log. The Nav Menu opens it (#590).
+func Path(workspaceRoot string) string {
+	return filepath.Join(workspaceRoot, errorsDir, errorsFile)
+}
+
 // Log appends one timestamped line to <workspaceRoot>/.aur-curator/errors.log,
 // creating the file and any missing parent directories if absent.
 //
@@ -48,7 +54,7 @@ func Log(ctx context.Context, workspaceRoot, source, message string) error {
 		return fmt.Errorf("mkdir %s: %w", dir, err)
 	}
 
-	path := filepath.Join(dir, errorsFile)
+	path := Path(workspaceRoot)
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("open %s: %w", path, err)

@@ -28,13 +28,13 @@ func TestRunAnalyzersFailureSavesNothing410(t *testing.T) {
 	}{
 		{name: "analyzer fails, never run", priorStatus: domain.FindingsNotRun,
 			analyzerErr: boom, wantIs: boom,
-			wantErr: `analysis of yay not saved: analyzer "shell" failed: boom`},
+			wantErr: `analysis not saved: analyzer "shell" failed: boom`},
 		{name: "analyzer fails, re-run", priorStatus: domain.FindingsRun, priorFinds: prior,
 			analyzerErr: boom, wantIs: boom,
-			wantErr: `analysis of yay not saved: analyzer "shell" failed: boom`},
+			wantErr: `analysis not saved: analyzer "shell" failed: boom`},
 		{name: "cancelled during run", priorStatus: domain.FindingsNotRun,
 			cancel: true, wantIs: context.Canceled,
-			wantErr: "analysis of yay not saved: context canceled"},
+			wantErr: "analysis not saved: context canceled"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -104,7 +104,7 @@ running aur-curator per workspace.
 
 The TUI is one Bubble Tea model, `ui.App` (`internal/ui/app.go`). It owns
 navigation, the operations queue and the chrome around the screens: toast,
-error line, header, Operations Panel and Status Bar. Each screen is a
+header, Operations Panel and Status Bar. Each screen is a
 sub-model in `internal/ui/screens` that renders only its own area. **Only
 App changes the active screen; no screen reads or writes another screen's
 state.**
@@ -127,14 +127,17 @@ and otherwise the message goes on with the `App` the handler returned
    on to the active screen (step 7).
 2. **Navigation** (`handleNavigation`): `NavigateMsg`, `BackMsg`,
    `ReviewDecisionBackMsg`, `QuitRequestedMsg`.
-3. **Toast and error** (`handleToasts`): `ToastMsg`, `ToolDoneMsg`, the
-   startup notice, toast expiry, `ErrorMsg`.
+3. **Toast** (`handleToasts`): `ToastMsg`, `ToolDoneMsg`,
+   `OpenErrorLogMsg` and `OpenActivityLogMsg` (Nav Menu `5` and `6`:
+   `screens.OpenLog`, #590), the startup notice, toast expiry. (`ErrorMsg` and the `Error:` line under the
+   toast were removed in #585: nothing sent it.)
 4. **Snapshot loads** (`handleSnapshots`): `SnapshotWantedMsg` and
    `SnapshotLoadedMsg` (§ Who Loads, and When; § Where the Check
    Happens).
 5. **Operation results** (`handleOperationResult`;
    `OperationCompleted/Failed/CancelledMsg`): finish
-   the active operation, update its lane, start the next one, show a toast.
+   the active operation, update its lane, start the next one. No toast:
+   the lane shows the result (#580).
    `DecisionSavedMsg` frees the decision slot (§ Review Decisions); a
    `DecisionRefusedMsg` is not a result and leaves it alone (#554).
    Not returned early: the message also continues to step 7.
@@ -171,11 +174,17 @@ and otherwise the message goes on with the `App` the handler returned
     to another package goes through the Dashboard, which cuts both: they
     are in `history` only for the package the App's screens hold.
 
-  Navigating clears the toast and error. The header's breadcrumb shows
-  `history` and the current screen (#533).
+  Opening a screen (`handleNavigate`: Enter, a Nav Menu jump) clears the
+  toast; Back (`handleBack`) keeps the toast, so Review's
+  `Package change approved`, sent with its Back, shows on the screen it
+  returns to (#584, wontfix; `messages.md` P6). The header's breadcrumb
+  shows `history` and the current screen (#533).
 - `BackMsg` pops `history`. `Changed: true` means the screen being left
   changed something: Package Details reloads, and the Dashboard reloads that
-  package's row.
+  package's row. Package Details also reloads when it has not loaded
+  (`Loaded()` false: left while loading, or its load failed): its load
+  messages reach the active screen only, so one that arrived while
+  another screen showed is lost (#597).
 - `ReviewDecisionBackMsg` is the Review screen's Back after Approve/Reject.
   It is handled as a `BackMsg`; the Dashboard reloads the package's
   snapshot, as after any decision (#404).
@@ -187,10 +196,20 @@ and otherwise the message goes on with the `App` the handler returned
 
 ### `View`
 
-Top to bottom: a reserved toast line, the error line (if any), the header,
+Top to bottom: a reserved toast line, the header,
 the active screen's body, the Operations Panel and the Status Bar. The body
 is cut to the rows left for it, so a screen that renders too tall can never
 push the header or toast off the top (#329).
+
+Every message is one row (`messages.md` P3, #581): the toast, the
+Operations Panel's lanes, the Status Bar and the screens' banners and
+warning rows go through `widgets.FitLine`, which cuts with `…` and keeps
+a pointer such as `(see the error log, menu 5)`. A failed lane and a banner add
+the package and the kind; the error under them names neither (P4).
+`widgets.FailureReason` gives the text they show: an error with a
+`Reason()` (makepkg's, `domain.md` § Build) gives its own short form,
+any other its whole text on one line. The error log always gets the
+whole error.
 
 ---
 
@@ -215,9 +234,16 @@ Dashboard ([1])
 | Repository Status | `screens/repostatus.go` | Read-only view of the local pacman repository. |
 | Help | `screens/help.go` | Renders `internal/help` (shared with `--help`). |
 
-The Nav Menu (`1` Packages, `2` Repository, `3` Settings, `4` Help, `q`
-Quit) appears on every screen except Review, which is a focused task that
-ends in a decision and is left with `Esc`. The Build confirmation flow (local commits, dirty tree, rebuild,
+The Nav Menu (`1` Packages, `2` Repository, `3` Settings, `4` Help, `5`
+Error Log, `6` Activity Log, `q` Quit) appears on every screen except
+Review, which is a focused task that ends in a decision and is left with
+`Esc`. `5` and `6` open a log in the pager, not a screen, so they go into
+no history (#590): the screen sends `OpenErrorLogMsg` or
+`OpenActivityLogMsg`, and the App, which has the paths, returns
+`screens.OpenLog`. That command reads the log (missing or empty: a
+toast, no pager), writes it through `sanitize.Escape` to a private temp
+file named `….log` and opens that, as `v` does (`tui-review.md` § Your
+Own Tools). The Build confirmation flow (local commits, dirty tree, rebuild,
 `workflow.md`) is one shared component, `BuildGate`, used by both the
 Dashboard and Package Details.
 
@@ -233,7 +259,7 @@ message semantics get distinct types).
 | Navigation | `NavigateMsg` (`To`, `Package`, `FromMenu`), `BackMsg` (`Changed`), `ReviewDecisionBackMsg`, `QuitRequestedMsg` | `internal/ui/msgs` |
 | Operation requests | `FetchRequestedMsg`, `AnalyzeRequestedMsg`, `MergeRequestedMsg`, `BuildRequestedMsg`, `ConfirmRequestedMsg`, `PublishRequestedMsg` — each `{Pkg, TraceCtx}` | `internal/ui/msgs` |
 | Operation results | `OperationCompletedMsg` (`Result`, optional `Review` / `Build`), `OperationFailedMsg` (`Kind`, `Err`), `OperationCancelledMsg` | `internal/ui/msgs` |
-| App-level | `ToastMsg`, `AURUpdateMsg`; `ErrorMsg`, `clearToastMsg`, `startupNoticeMsg` | `msgs`; the last three in `internal/ui` |
+| App-level | `ToastMsg`, `AURUpdateMsg`, `ToolDoneMsg`, `OpenErrorLogMsg`, `OpenActivityLogMsg`; `clearToastMsg`, `startupNoticeMsg` | `msgs`; the last two in `internal/ui` |
 | Decisions | `DecisionRequestedMsg` (`Pkg`, `ReviewID`, `Status`, …), `DecisionSavedMsg` (`Pkg`, `Review`, `Err`, `Event`), `DecisionRefusedMsg` (`Pkg`, `Err`, `Event`) (#545, #554, #582, § Review Decisions) | `internal/ui/msgs` |
 | Snapshots | `SnapshotWantedMsg` (`Pkg`, `TraceCtx`), `SnapshotLoadedMsg` (`Pkg`, `Gen`, `Snapshot`) (#404, § Package Snapshots and Action Availability) | `internal/ui/msgs` |
 | Screen data | `PackagesLoadedMsg` (routed by App to the Dashboard); `detailLoadedMsg`, `reviewLoadedMsg`, `buildLogLoadedMsg`, `artifactLoadedMsg`, `PackageSelectedMsg`, … | `internal/ui/screens`, beside the screen that uses them |
@@ -336,7 +362,8 @@ The Operations Panel shows four fixed lanes (Fetch, Analyze, Build,
 Publish), each with a status (idle, running, completed, failed, cancelled),
 its last package and its last log line. Lane state is a read-side view of
 the one queue: queue depth is computed from `pending` on every read, never
-stored. The Status Bar shows the active operation and the pending count.
+stored. The Status Bar shows the pending count, not the active
+operation, which its lane shows (#580).
 
 ---
 

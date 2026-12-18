@@ -916,6 +916,9 @@ func TestFetchAndReview(t *testing.T) {
 			if res.EmptyResult != tc.expEmpty {
 				t.Errorf("EmptyResult=%v, want %v", res.EmptyResult, tc.expEmpty)
 			}
+			if (res.ReadErr != nil) != tc.expEmpty {
+				t.Errorf("ReadErr=%v, want one only with EmptyResult (#580)", res.ReadErr)
+			}
 			if res.ReviewStarted != tc.expStarted {
 				t.Errorf("ReviewStarted=%v, want %v", res.ReviewStarted, tc.expStarted)
 			}

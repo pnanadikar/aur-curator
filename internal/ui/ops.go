@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/widgets"
 )
 
 // OperationKind identifies the kind of work an Operation represents.
@@ -100,6 +101,11 @@ const (
 type LogEntry struct {
 	Timestamp time.Time
 	Message   string
+	// Reason is a failure's text for the lane, in parts
+	// (widgets.FailureReason); set by MarkFailed only when the error has
+	// its own short form, such as makepkg's (#581). Message keeps the
+	// whole error.
+	Reason []string
 }
 
 // LaneState is one lane's visible state in the Operations Panel. Only
@@ -246,10 +252,11 @@ func (q *OperationsQueue) MarkFailed(op Operation, err error) {
 	ls := q.ensureLane(op.Kind.Lane())
 	ls.Status = StatusFailed
 	ls.LastKind = op.Kind.String()
-	ls.Log = append(ls.Log, LogEntry{
-		Timestamp: time.Now(),
-		Message:   err.Error(),
-	})
+	entry := LogEntry{Timestamp: time.Now(), Message: err.Error()}
+	if reason := widgets.FailureReason(err); len(reason) != 1 || reason[0] != entry.Message {
+		entry.Reason = reason
+	}
+	ls.Log = append(ls.Log, entry)
 }
 
 // MarkCancelled transitions op's lane to Cancelled and appends a log entry.

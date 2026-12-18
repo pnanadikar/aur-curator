@@ -1,0 +1,99 @@
+package build
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/pramod/aur-curator/internal/sanitize"
+)
+
+// Hint is a line aur-curator adds to a failed build: Full for the build
+// log and the error, Short for the one row the Operations lane and the
+// banner have (domain.md § Build, #581).
+type Hint struct {
+	Full  string
+	Short string
+}
+
+// MakepkgError is a makepkg run that failed. Error is the whole text, for
+// the error log and the activity log: Failed, makepkg's exit, the last
+// 200 characters of its stderr and the full hints, as before #581.
+// Reason is the one row the screen shows: makepkg's last "==> ERROR:"
+// line, the hints' short forms and a pointer to the Build Log.
+type MakepkgError struct {
+	// Failed starts Error: "makepkg failed", "makepkg failed downloading
+	// the sources", "makepkg --printsrcinfo failed".
+	Failed string
+	// Step starts Reason when the failed run is not the build itself:
+	// "downloading the sources", "reading the PKGBUILD". Empty for the
+	// build.
+	Step   string
+	Err    error  // makepkg's exit
+	Stderr string // makepkg's whole stderr
+	Hints  []Hint
+}
+
+// Error is the whole failure, for the logs.
+func (e *MakepkgError) Error() string {
+	var tail strings.Builder
+	for _, h := range e.Hints {
+		tail.WriteString("; " + h.Full)
+	}
+	return fmt.Sprintf("%s: %v: %s%s", e.Failed, e.Err, sanitize.ForMessage(e.Stderr), tail.String())
+}
+
+// Unwrap returns makepkg's exit error.
+func (e *MakepkgError) Unwrap() error { return e.Err }
+
+// buildLogPointer ends a failed build's row: the whole output is in the
+// Build Log (messages.md P3).
+const buildLogPointer = " (see the Build Log)"
+
+// Reason is the failure's row, in parts that widgets.FitLine cuts first
+// to last: the step and makepkg's line, each hint's short form, the
+// pointer (domain.md § Build, #581).
+func (e *MakepkgError) Reason() []string {
+	// One full stop off, so the hints' "; " follows the words:
+	// "A failure occurred in build(); no network: …".
+	line := strings.TrimSuffix(errorLine(e.Stderr), ".")
+	if line == "" {
+		line = e.Err.Error()
+	}
+	if e.Step != "" {
+		line = e.Step + ": " + line
+	}
+	parts := []string{line}
+	for _, h := range e.Hints {
+		parts = append(parts, "; "+h.Short)
+	}
+	return append(parts, buildLogPointer)
+}
+
+// makepkg's own marks: error() prints "==> ERROR: <text>" to stderr, and
+// most failures then print "    Aborting..." last, which says nothing
+// (libmakepkg util/message.sh; makepkg's error_function). Matched in
+// English, like #514's "unknown public key".
+const (
+	errorMark = "==> ERROR: "
+	aborting  = "Aborting..."
+)
+
+// errorLine is the line that says why makepkg failed: its last
+// "==> ERROR:" line without the mark; with none, its last stderr line
+// that is not "Aborting..."; "" when stderr is empty. makepkg colours
+// only a terminal, and its stderr here is a pipe, so there are no
+// colour codes to strip.
+func errorLine(stderr string) string {
+	lines := strings.Split(stderr, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if l := strings.TrimSpace(lines[i]); strings.HasPrefix(l, errorMark) {
+			return strings.TrimSpace(strings.TrimPrefix(l, errorMark))
+		}
+	}
+	for i := len(lines) - 1; i >= 0; i-- {
+		if l := strings.TrimSpace(lines[i]); l != "" && l != aborting {
+			return l
+		}
+	}
+	return ""
+}

@@ -1,7 +1,7 @@
 === 01 window 140x40
 cmd: nil
 screen: 0 history: []
-toast: "" (id 0) err: <nil> quitModal: false
+toast: "" (id 0) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -28,7 +28,7 @@ view:
 === 02 key j
 cmd: nil
 screen: 0 history: []
-toast: "" (id 0) err: <nil> quitModal: false
+toast: "" (id 0) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -55,7 +55,7 @@ view:
 === 03 toast
 cmd: timer(4s → clearToast(1))
 screen: 0 history: []
-toast: "hello" (id 1) err: <nil> quitModal: false
+toast: "hello" (id 1) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -82,7 +82,7 @@ view:
 === 04 clear stale toast
 cmd: nil
 screen: 0 history: []
-toast: "hello" (id 1) err: <nil> quitModal: false
+toast: "hello" (id 1) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -109,7 +109,7 @@ view:
 === 05 clear current toast
 cmd: nil
 screen: 0 history: []
-toast: "" (id 1) err: <nil> quitModal: false
+toast: "" (id 1) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -133,38 +133,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 06 error
-cmd: nil
-screen: 0 history: []
-toast: "" (id 1) err: boom quitModal: false
-active: none
-pending: []
-lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
-view:
-|
-| Error: boom
-| aur-curator dev          Workspace: <root>          Last Refresh: —
-| Packages
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │Loading packages...                                                                                                                   │
-| │                                                                                                                                      │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ Operations                                                                                                                           │
-| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch                                                                                                                              │
-| │   Analyze                                                                                                                            │
-| │   Build                                                                                                                              │
-| │   Publish                                                                                                                            │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 07 startup notice
+=== 06 startup notice
 cmd: timer(15s → clearToast(2))
 screen: 0 history: []
-toast: "Recovered 1 interrupted build" (id 2) err: boom quitModal: false
+toast: "Recovered 1 interrupted build" (id 2) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -173,7 +145,6 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Recovered 1 interrupted build
-| Error: boom
 | aur-curator dev          Workspace: <root>          Last Refresh: —
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -189,10 +160,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 08 tool done ok
+=== 07 tool done ok
 cmd: nil
 screen: 0 history: []
-toast: "Recovered 1 interrupted build" (id 2) err: boom quitModal: false
+toast: "Recovered 1 interrupted build" (id 2) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -201,7 +172,6 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Recovered 1 interrupted build
-| Error: boom
 | aur-curator dev          Workspace: <root>          Last Refresh: —
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -217,10 +187,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 09 tool done failed
+=== 08 tool done failed
 cmd: timer(4s → clearToast(3))
 screen: 0 history: []
-toast: "Diff tool failed: last line" (id 3) err: boom quitModal: false
+toast: "Diff tool failed: last line" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -229,7 +199,6 @@ lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 | Diff tool failed: last line
-| Error: boom
 | aur-curator dev          Workspace: <root>          Last Refresh: —
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -245,10 +214,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 10 navigate 1 pkg-a menu=false
+=== 09 navigate 1 pkg-a menu=false
 cmd: batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg]
 screen: 1 history: [0]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -259,10 +228,13 @@ view:
 |
 | aur-curator dev          Workspace: <root>          Last Refresh: —
 | Packages › pkg-a
-|
-|   Loading pkg-a…
-|
-|   Esc Back
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
+| │                                                                                                                                      │
+| │Loading pkg-a…                                                                                                                        │
+| │                                                                                                                                      │
+| │Esc Back                                                                                                                              │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
@@ -272,10 +244,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 11 key j
+=== 10 key j
 cmd: nil
 screen: 1 history: [0]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -286,10 +258,13 @@ view:
 |
 | aur-curator dev          Workspace: <root>          Last Refresh: —
 | Packages › pkg-a
-|
-|   Loading pkg-a…
-|
-|   Esc Back
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
+| │                                                                                                                                      │
+| │Loading pkg-a…                                                                                                                        │
+| │                                                                                                                                      │
+| │Esc Back                                                                                                                              │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
@@ -299,10 +274,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 12 navigate 3  menu=true
+=== 11 navigate 3  menu=true
 cmd: nil
 screen: 3 history: [0 1]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -324,10 +299,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 13 key j
+=== 12 key j
 cmd: nil
 screen: 3 history: [0 1]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -349,10 +324,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 14 navigate 5  menu=true
+=== 13 navigate 5  menu=true
 cmd: nil
 screen: 5 history: [0 1 3]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -364,7 +339,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: —
 | Packages › pkg-a › Settings › Help
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │   aur-curator                                                                                                                        │
@@ -400,10 +375,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 15 key j
+=== 14 key j
 cmd: nil
 screen: 5 history: [0 1 3]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -415,7 +390,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: —
 | Packages › pkg-a › Settings › Help
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │                                                                                                                                      │
 | │   aur-curator                                                                                                                        │
 | │                                                                                                                                      │
@@ -451,10 +426,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 16 navigate 2  menu=false
+=== 15 navigate 2  menu=false
 cmd: screens.RepoStatusLoadedMsg
 screen: 2 history: [0 1 3 5]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -466,7 +441,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: —
 | Packages › pkg-a › Settings › Help › Repository
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │                                                                                                                                      │
 | │Loading repository status...                                                                                                          │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
@@ -479,10 +454,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 17 key j
+=== 16 key j
 cmd: nil
 screen: 2 history: [0 1 3 5]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -494,7 +469,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: —
 | Packages › pkg-a › Settings › Help › Repository
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │                                                                                                                                      │
 | │Loading repository status...                                                                                                          │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
@@ -507,10 +482,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 18 back changed
+=== 17 back changed
 cmd: nil
 screen: 5 history: [0 1 3]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -522,7 +497,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: —
 | Packages › pkg-a › Settings › Help
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │                                                                                                                                      │
 | │   aur-curator                                                                                                                        │
 | │                                                                                                                                      │
@@ -558,10 +533,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 19 back
+=== 18 back
 cmd: nil
 screen: 3 history: [0 1]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -583,10 +558,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 20 navigate 1 pkg-a menu=false
+=== 19 navigate 1 pkg-a menu=false
 cmd: batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg]
 screen: 1 history: [0 1 3]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -597,10 +572,13 @@ view:
 |
 | aur-curator dev          Workspace: <root>          Last Refresh: —
 | Packages › pkg-a › Settings › pkg-a
-|
-|   Loading pkg-a…
-|
-|   Esc Back
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
+| │                                                                                                                                      │
+| │Loading pkg-a…                                                                                                                        │
+| │                                                                                                                                      │
+| │Esc Back                                                                                                                              │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
@@ -610,10 +588,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 21 review decision back
+=== 20 review decision back
 cmd: nil
 screen: 3 history: [0 1]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -635,10 +613,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 22 navigate 4 pkg-a menu=false
+=== 21 navigate 4 pkg-a menu=false
 cmd: msgs.SnapshotWantedMsg
 screen: 4 history: [0 1 3]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -686,10 +664,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 23 key j
+=== 22 key j
 cmd: nil
 screen: 4 history: [0 1 3]
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -737,10 +715,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 24 navigate 0  menu=true
+=== 23 navigate 0  menu=true
 cmd: nil
 screen: 0 history: []
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -764,10 +742,10 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 25 packages loaded on the Dashboard
+=== 24 packages loaded on the Dashboard
 cmd: batch[msgs.SnapshotWantedMsg, msgs.SnapshotWantedMsg, msgs.AURUpdateMsg]
 screen: 0 history: []
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -792,11 +770,11 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 26 snapshot pkg-a
+| Checking the AUR…
+=== 25 snapshot pkg-a
 cmd: screens.reviewLoadedMsg
 screen: 0 history: []
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -821,10 +799,10 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 27 setup: empty queue
+| Checking the AUR…
+=== 26 setup: empty queue
 screen: 0 history: []
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -849,11 +827,11 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 28 fetch q-1
-cmd: OperationFailed(q-1 fetch: fetch: git provider not configured)
+| Checking the AUR…
+=== 27 fetch q-1
+cmd: OperationFailed(q-1 fetch: git provider not configured)
 screen: 0 history: []
-toast: "" (id 3) err: <nil> quitModal: false
+toast: "" (id 3) quitModal: false
 active: {q-1 fetch pkg=q-1 review="" build="" cancel=true}
 pending: []
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:q-1 Kind:fetch}
@@ -879,11 +857,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch q-1   |  • fetch
-=== 29 fetch q-2
+| Checking the AUR…
+=== 28 fetch q-2
 cmd: timer(4s → clearToast(4))
 screen: 0 history: []
-toast: "1 item ahead of you in queue" (id 4) err: <nil> quitModal: false
+toast: "1 item ahead of you in queue" (id 4) quitModal: false
 active: {q-1 fetch pkg=q-1 review="" build="" cancel=true}
 pending: [{q-2 fetch pkg=q-2 review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:q-1 Kind:fetch}
@@ -909,11 +887,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch q-1   |  1 queued  |  • fetch
-=== 30 fetch q-3
+| 1 queued  |  Checking the AUR…
+=== 29 fetch q-3
 cmd: timer(4s → clearToast(5))
 screen: 0 history: []
-toast: "2 items ahead of you in queue" (id 5) err: <nil> quitModal: false
+toast: "2 items ahead of you in queue" (id 5) quitModal: false
 active: {q-1 fetch pkg=q-1 review="" build="" cancel=true}
 pending: [{q-2 fetch pkg=q-2 review="" build="" cancel=true} {q-3 fetch pkg=q-3 review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:q-1 Kind:fetch}
@@ -939,11 +917,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch q-1   |  2 queued  |  • fetch
-=== 31 fetch q-1
+| 2 queued  |  Checking the AUR…
+=== 30 fetch q-1
 cmd: timer(4s → clearToast(6))
 screen: 0 history: []
-toast: "Already queued: q-1" (id 6) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 6) quitModal: false
 active: {q-1 fetch pkg=q-1 review="" build="" cancel=true}
 pending: [{q-2 fetch pkg=q-2 review="" build="" cancel=true} {q-3 fetch pkg=q-3 review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:q-1 Kind:fetch}
@@ -969,10 +947,10 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch q-1   |  2 queued  |  • fetch
-=== 32 setup: empty queue
+| 2 queued  |  Checking the AUR…
+=== 31 setup: empty queue
 screen: 0 history: []
-toast: "Already queued: q-1" (id 6) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 6) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -997,11 +975,11 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 33 analyze q-1
-cmd: OperationFailed(q-1 analyze: analyze: dependencies not configured)
+| Checking the AUR…
+=== 32 analyze q-1
+cmd: OperationFailed(q-1 analyze: dependencies not configured)
 screen: 0 history: []
-toast: "Already queued: q-1" (id 6) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 6) quitModal: false
 active: {q-1 analyze pkg=q-1 review="r1" build="" cancel=true}
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1027,11 +1005,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ analyze q-1   |  • analyze
-=== 34 analyze q-2
+| Checking the AUR…
+=== 33 analyze q-2
 cmd: timer(4s → clearToast(7))
 screen: 0 history: []
-toast: "1 item ahead of you in queue" (id 7) err: <nil> quitModal: false
+toast: "1 item ahead of you in queue" (id 7) quitModal: false
 active: {q-1 analyze pkg=q-1 review="r1" build="" cancel=true}
 pending: [{q-2 analyze pkg=q-2 review="r1" build="" cancel=true}]
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1057,11 +1035,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ analyze q-1   |  1 queued  |  • analyze
-=== 35 analyze q-3
+| 1 queued  |  Checking the AUR…
+=== 34 analyze q-3
 cmd: timer(4s → clearToast(8))
 screen: 0 history: []
-toast: "2 items ahead of you in queue" (id 8) err: <nil> quitModal: false
+toast: "2 items ahead of you in queue" (id 8) quitModal: false
 active: {q-1 analyze pkg=q-1 review="r1" build="" cancel=true}
 pending: [{q-2 analyze pkg=q-2 review="r1" build="" cancel=true} {q-3 analyze pkg=q-3 review="r1" build="" cancel=true}]
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1087,11 +1065,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ analyze q-1   |  2 queued  |  • analyze
-=== 36 analyze q-1
+| 2 queued  |  Checking the AUR…
+=== 35 analyze q-1
 cmd: timer(4s → clearToast(9))
 screen: 0 history: []
-toast: "Already queued: q-1" (id 9) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 9) quitModal: false
 active: {q-1 analyze pkg=q-1 review="r1" build="" cancel=true}
 pending: [{q-2 analyze pkg=q-2 review="r1" build="" cancel=true} {q-3 analyze pkg=q-3 review="r1" build="" cancel=true}]
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1117,10 +1095,10 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ analyze q-1   |  2 queued  |  • analyze
-=== 37 setup: empty queue
+| 2 queued  |  Checking the AUR…
+=== 36 setup: empty queue
 screen: 0 history: []
-toast: "Already queued: q-1" (id 9) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 9) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1145,11 +1123,11 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 38 build q-1
-cmd: OperationFailed(q-1 build: build: build engine not configured)
+| Checking the AUR…
+=== 37 build q-1
+cmd: OperationFailed(q-1 build: build engine not configured)
 screen: 0 history: []
-toast: "Already queued: q-1" (id 9) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 9) quitModal: false
 active: {q-1 build pkg=q-1 review="" build="" cancel=true}
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1175,11 +1153,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ build q-1   |  • build
-=== 39 build q-2
+| Checking the AUR…
+=== 38 build q-2
 cmd: timer(4s → clearToast(10))
 screen: 0 history: []
-toast: "1 item ahead of you in queue" (id 10) err: <nil> quitModal: false
+toast: "1 item ahead of you in queue" (id 10) quitModal: false
 active: {q-1 build pkg=q-1 review="" build="" cancel=true}
 pending: [{q-2 build pkg=q-2 review="" build="" cancel=true}]
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1205,11 +1183,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ build q-1   |  1 queued  |  • build
-=== 40 build q-3
+| 1 queued  |  Checking the AUR…
+=== 39 build q-3
 cmd: timer(4s → clearToast(11))
 screen: 0 history: []
-toast: "2 items ahead of you in queue" (id 11) err: <nil> quitModal: false
+toast: "2 items ahead of you in queue" (id 11) quitModal: false
 active: {q-1 build pkg=q-1 review="" build="" cancel=true}
 pending: [{q-2 build pkg=q-2 review="" build="" cancel=true} {q-3 build pkg=q-3 review="" build="" cancel=true}]
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1235,11 +1213,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ build q-1   |  2 queued  |  • build
-=== 41 build q-1
+| 2 queued  |  Checking the AUR…
+=== 40 build q-1
 cmd: timer(4s → clearToast(12))
 screen: 0 history: []
-toast: "Already queued: q-1" (id 12) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 12) quitModal: false
 active: {q-1 build pkg=q-1 review="" build="" cancel=true}
 pending: [{q-2 build pkg=q-2 review="" build="" cancel=true} {q-3 build pkg=q-3 review="" build="" cancel=true}]
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1265,10 +1243,10 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ build q-1   |  2 queued  |  • build
-=== 42 setup: empty queue
+| 2 queued  |  Checking the AUR…
+=== 41 setup: empty queue
 screen: 0 history: []
-toast: "Already queued: q-1" (id 12) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 12) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1293,11 +1271,11 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 43 confirm q-1
-cmd: OperationFailed(q-1 confirm: confirm: build store not configured)
+| Checking the AUR…
+=== 42 confirm q-1
+cmd: OperationFailed(q-1 confirm: build store not configured)
 screen: 0 history: []
-toast: "Already queued: q-1" (id 12) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 12) quitModal: false
 active: {q-1 confirm pkg=q-1 review="" build="b1" cancel=true}
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1323,11 +1301,11 @@ view:
 | │   Publish      —  [q-1] confirming…                                                                                                  │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ confirm q-1   |  • confirm
-=== 44 confirm q-2
+| Checking the AUR…
+=== 43 confirm q-2
 cmd: timer(4s → clearToast(13))
 screen: 0 history: []
-toast: "1 item ahead of you in queue" (id 13) err: <nil> quitModal: false
+toast: "1 item ahead of you in queue" (id 13) quitModal: false
 active: {q-1 confirm pkg=q-1 review="" build="b1" cancel=true}
 pending: [{q-2 confirm pkg=q-2 review="" build="b1" cancel=true}]
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1353,11 +1331,11 @@ view:
 | │   Publish      —  [q-1] confirming…                                                                                                  │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ confirm q-1   |  1 queued  |  • confirm
-=== 45 confirm q-3
+| 1 queued  |  Checking the AUR…
+=== 44 confirm q-3
 cmd: timer(4s → clearToast(14))
 screen: 0 history: []
-toast: "2 items ahead of you in queue" (id 14) err: <nil> quitModal: false
+toast: "2 items ahead of you in queue" (id 14) quitModal: false
 active: {q-1 confirm pkg=q-1 review="" build="b1" cancel=true}
 pending: [{q-2 confirm pkg=q-2 review="" build="b1" cancel=true} {q-3 confirm pkg=q-3 review="" build="b1" cancel=true}]
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1383,11 +1361,11 @@ view:
 | │   Publish      —  [q-1] confirming…                                                                                                  │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ confirm q-1   |  2 queued  |  • confirm
-=== 46 confirm q-1
+| 2 queued  |  Checking the AUR…
+=== 45 confirm q-1
 cmd: timer(4s → clearToast(15))
 screen: 0 history: []
-toast: "Already queued: q-1" (id 15) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 15) quitModal: false
 active: {q-1 confirm pkg=q-1 review="" build="b1" cancel=true}
 pending: [{q-2 confirm pkg=q-2 review="" build="b1" cancel=true} {q-3 confirm pkg=q-3 review="" build="b1" cancel=true}]
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1413,10 +1391,10 @@ view:
 | │   Publish      —  [q-1] confirming…                                                                                                  │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ confirm q-1   |  2 queued  |  • confirm
-=== 47 setup: empty queue
+| 2 queued  |  Checking the AUR…
+=== 46 setup: empty queue
 screen: 0 history: []
-toast: "Already queued: q-1" (id 15) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 15) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1441,11 +1419,11 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 48 publish q-1
-cmd: OperationFailed(q-1 publish: publish: not implemented yet)
+| Checking the AUR…
+=== 47 publish q-1
+cmd: OperationFailed(q-1 publish: not implemented yet)
 screen: 0 history: []
-toast: "Already queued: q-1" (id 15) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 15) quitModal: false
 active: {q-1 publish pkg=q-1 review="" build="" cancel=true}
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1471,11 +1449,11 @@ view:
 | │   Publish      —  [q-1] publishing…                                                                                                  │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ publish q-1   |  • publish
-=== 49 publish q-2
+| Checking the AUR…
+=== 48 publish q-2
 cmd: timer(4s → clearToast(16))
 screen: 0 history: []
-toast: "1 item ahead of you in queue" (id 16) err: <nil> quitModal: false
+toast: "1 item ahead of you in queue" (id 16) quitModal: false
 active: {q-1 publish pkg=q-1 review="" build="" cancel=true}
 pending: [{q-2 publish pkg=q-2 review="" build="" cancel=true}]
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1501,11 +1479,11 @@ view:
 | │   Publish      —  [q-1] publishing…                                                                                                  │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ publish q-1   |  1 queued  |  • publish
-=== 50 publish q-3
+| 1 queued  |  Checking the AUR…
+=== 49 publish q-3
 cmd: timer(4s → clearToast(17))
 screen: 0 history: []
-toast: "2 items ahead of you in queue" (id 17) err: <nil> quitModal: false
+toast: "2 items ahead of you in queue" (id 17) quitModal: false
 active: {q-1 publish pkg=q-1 review="" build="" cancel=true}
 pending: [{q-2 publish pkg=q-2 review="" build="" cancel=true} {q-3 publish pkg=q-3 review="" build="" cancel=true}]
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1531,11 +1509,11 @@ view:
 | │   Publish      —  [q-1] publishing…                                                                                                  │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ publish q-1   |  2 queued  |  • publish
-=== 51 publish q-1
+| 2 queued  |  Checking the AUR…
+=== 50 publish q-1
 cmd: timer(4s → clearToast(18))
 screen: 0 history: []
-toast: "Already queued: q-1" (id 18) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 18) quitModal: false
 active: {q-1 publish pkg=q-1 review="" build="" cancel=true}
 pending: [{q-2 publish pkg=q-2 review="" build="" cancel=true} {q-3 publish pkg=q-3 review="" build="" cancel=true}]
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1561,10 +1539,10 @@ view:
 | │   Publish      —  [q-1] publishing…                                                                                                  │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ publish q-1   |  2 queued  |  • publish
-=== 52 setup: empty queue
+| 2 queued  |  Checking the AUR…
+=== 51 setup: empty queue
 screen: 0 history: []
-toast: "Already queued: q-1" (id 18) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 18) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1589,11 +1567,11 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 53 merge q-1
-cmd: OperationFailed(q-1 merge: merge: git provider not configured)
+| Checking the AUR…
+=== 52 merge q-1
+cmd: OperationFailed(q-1 merge: git provider not configured)
 screen: 0 history: []
-toast: "Already queued: q-1" (id 18) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 18) quitModal: false
 active: {q-1 merge pkg=q-1 review="" build="" cancel=true}
 pending: []
 lane: {Name:Fetch Status:running LastLine:merge Pkg:q-1 Kind:merge}
@@ -1619,11 +1597,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ merge q-1   |  • merge
-=== 54 merge q-2
+| Checking the AUR…
+=== 53 merge q-2
 cmd: timer(4s → clearToast(19))
 screen: 0 history: []
-toast: "1 item ahead of you in queue" (id 19) err: <nil> quitModal: false
+toast: "1 item ahead of you in queue" (id 19) quitModal: false
 active: {q-1 merge pkg=q-1 review="" build="" cancel=true}
 pending: [{q-2 merge pkg=q-2 review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:merge Pkg:q-1 Kind:merge}
@@ -1649,11 +1627,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ merge q-1   |  1 queued  |  • merge
-=== 55 merge q-3
+| 1 queued  |  Checking the AUR…
+=== 54 merge q-3
 cmd: timer(4s → clearToast(20))
 screen: 0 history: []
-toast: "2 items ahead of you in queue" (id 20) err: <nil> quitModal: false
+toast: "2 items ahead of you in queue" (id 20) quitModal: false
 active: {q-1 merge pkg=q-1 review="" build="" cancel=true}
 pending: [{q-2 merge pkg=q-2 review="" build="" cancel=true} {q-3 merge pkg=q-3 review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:merge Pkg:q-1 Kind:merge}
@@ -1679,11 +1657,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ merge q-1   |  2 queued  |  • merge
-=== 56 merge q-1
+| 2 queued  |  Checking the AUR…
+=== 55 merge q-1
 cmd: timer(4s → clearToast(21))
 screen: 0 history: []
-toast: "Already queued: q-1" (id 21) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 21) quitModal: false
 active: {q-1 merge pkg=q-1 review="" build="" cancel=true}
 pending: [{q-2 merge pkg=q-2 review="" build="" cancel=true} {q-3 merge pkg=q-3 review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:merge Pkg:q-1 Kind:merge}
@@ -1709,10 +1687,10 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ merge q-1   |  2 queued  |  • merge
-=== 57 setup: empty queue
+| 2 queued  |  Checking the AUR…
+=== 56 setup: empty queue
 screen: 0 history: []
-toast: "Already queued: q-1" (id 21) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 21) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -1737,11 +1715,11 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 58 fetch pkg-a
-cmd: OperationFailed(pkg-a fetch: fetch: git provider not configured)
+| Checking the AUR…
+=== 57 fetch pkg-a
+cmd: OperationFailed(pkg-a fetch: git provider not configured)
 screen: 0 history: []
-toast: "Already queued: q-1" (id 21) err: <nil> quitModal: false
+toast: "Already queued: q-1" (id 21) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: []
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -1767,11 +1745,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  • fetch
-=== 59 analyze pkg-b
+| Checking the AUR…
+=== 58 analyze pkg-b
 cmd: timer(4s → clearToast(22))
 screen: 0 history: []
-toast: "1 item ahead of you in queue" (id 22) err: <nil> quitModal: false
+toast: "1 item ahead of you in queue" (id 22) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: [{pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -1797,11 +1775,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  1 queued  |  • fetch
-=== 60 build pkg-c
+| 1 queued  |  Checking the AUR…
+=== 59 build pkg-c
 cmd: timer(4s → clearToast(23))
 screen: 0 history: []
-toast: "2 items ahead of you in queue" (id 23) err: <nil> quitModal: false
+toast: "2 items ahead of you in queue" (id 23) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: [{pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true} {pkg-c build pkg=pkg-c review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -1827,11 +1805,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  2 queued  |  • fetch
-=== 61 fetch pkg-a again
+| 2 queued  |  Checking the AUR…
+=== 60 fetch pkg-a again
 cmd: timer(4s → clearToast(24))
 screen: 0 history: []
-toast: "Already queued: pkg-a" (id 24) err: <nil> quitModal: false
+toast: "Already queued: pkg-a" (id 24) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: [{pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true} {pkg-c build pkg=pkg-c review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -1857,11 +1835,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  2 queued  |  • fetch
-=== 62 analyze pkg-b again
+| 2 queued  |  Checking the AUR…
+=== 61 analyze pkg-b again
 cmd: timer(4s → clearToast(25))
 screen: 0 history: []
-toast: "Already queued: pkg-b" (id 25) err: <nil> quitModal: false
+toast: "Already queued: pkg-b" (id 25) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: [{pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true} {pkg-c build pkg=pkg-c review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -1887,11 +1865,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  2 queued  |  • fetch
-=== 63 build pkg-c again
+| 2 queued  |  Checking the AUR…
+=== 62 build pkg-c again
 cmd: timer(4s → clearToast(26))
 screen: 0 history: []
-toast: "Already queued: pkg-c" (id 26) err: <nil> quitModal: false
+toast: "Already queued: pkg-c" (id 26) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: [{pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true} {pkg-c build pkg=pkg-c review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -1917,11 +1895,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  2 queued  |  • fetch
-=== 64 confirm pkg-d
+| 2 queued  |  Checking the AUR…
+=== 63 confirm pkg-d
 cmd: timer(4s → clearToast(27))
 screen: 0 history: []
-toast: "3 items ahead of you in queue" (id 27) err: <nil> quitModal: false
+toast: "3 items ahead of you in queue" (id 27) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: [{pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true} {pkg-c build pkg=pkg-c review="" build="" cancel=true} {pkg-d confirm pkg=pkg-d review="" build="b1" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -1947,11 +1925,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  3 queued  |  • fetch
-=== 65 confirm pkg-d again
+| 3 queued  |  Checking the AUR…
+=== 64 confirm pkg-d again
 cmd: timer(4s → clearToast(28))
 screen: 0 history: []
-toast: "Already queued: pkg-d" (id 28) err: <nil> quitModal: false
+toast: "Already queued: pkg-d" (id 28) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: [{pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true} {pkg-c build pkg=pkg-c review="" build="" cancel=true} {pkg-d confirm pkg=pkg-d review="" build="b1" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -1977,11 +1955,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  3 queued  |  • fetch
-=== 66 publish pkg-e
+| 3 queued  |  Checking the AUR…
+=== 65 publish pkg-e
 cmd: timer(4s → clearToast(29))
 screen: 0 history: []
-toast: "4 items ahead of you in queue" (id 29) err: <nil> quitModal: false
+toast: "4 items ahead of you in queue" (id 29) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: [{pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true} {pkg-c build pkg=pkg-c review="" build="" cancel=true} {pkg-d confirm pkg=pkg-d review="" build="b1" cancel=true} {pkg-e publish pkg=pkg-e review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -2007,11 +1985,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  4 queued  |  • fetch
-=== 67 publish pkg-e again
+| 4 queued  |  Checking the AUR…
+=== 66 publish pkg-e again
 cmd: timer(4s → clearToast(30))
 screen: 0 history: []
-toast: "Already queued: pkg-e" (id 30) err: <nil> quitModal: false
+toast: "Already queued: pkg-e" (id 30) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: [{pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true} {pkg-c build pkg=pkg-c review="" build="" cancel=true} {pkg-d confirm pkg=pkg-d review="" build="b1" cancel=true} {pkg-e publish pkg=pkg-e review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -2037,11 +2015,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  4 queued  |  • fetch
-=== 68 merge pkg-f
+| 4 queued  |  Checking the AUR…
+=== 67 merge pkg-f
 cmd: timer(4s → clearToast(31))
 screen: 0 history: []
-toast: "5 items ahead of you in queue" (id 31) err: <nil> quitModal: false
+toast: "5 items ahead of you in queue" (id 31) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: [{pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true} {pkg-c build pkg=pkg-c review="" build="" cancel=true} {pkg-d confirm pkg=pkg-d review="" build="b1" cancel=true} {pkg-e publish pkg=pkg-e review="" build="" cancel=true} {pkg-f merge pkg=pkg-f review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -2067,11 +2045,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  5 queued  |  • fetch
-=== 69 merge pkg-f again
+| 5 queued  |  Checking the AUR…
+=== 68 merge pkg-f again
 cmd: timer(4s → clearToast(32))
 screen: 0 history: []
-toast: "Already queued: pkg-f" (id 32) err: <nil> quitModal: false
+toast: "Already queued: pkg-f" (id 32) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: [{pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true} {pkg-c build pkg=pkg-c review="" build="" cancel=true} {pkg-d confirm pkg=pkg-d review="" build="b1" cancel=true} {pkg-e publish pkg=pkg-e review="" build="" cancel=true} {pkg-f merge pkg=pkg-f review="" build="" cancel=true}]
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -2097,11 +2075,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  5 queued  |  • fetch
-=== 70 pkg-a completed with its review
-cmd: batch[batch[msgs.SnapshotWantedMsg, batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg], msgs.SnapshotWantedMsg], batch[OperationFailed(pkg-b analyze: analyze: dependencies not configured), timer(4s → clearToast(33))]]
+| 5 queued  |  Checking the AUR…
+=== 69 pkg-a completed with its review
+cmd: batch[batch[msgs.SnapshotWantedMsg, batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg], msgs.SnapshotWantedMsg], OperationFailed(pkg-b analyze: dependencies not configured)]
 screen: 0 history: []
-toast: "Fetched pkg-a" (id 33) err: <nil> quitModal: false
+toast: "Already queued: pkg-f" (id 32) quitModal: false
 active: {pkg-b analyze pkg=pkg-b review="r2" build="" cancel=true}
 pending: [{pkg-c build pkg=pkg-c review="" build="" cancel=true} {pkg-d confirm pkg=pkg-d review="" build="b1" cancel=true} {pkg-e publish pkg=pkg-e review="" build="" cancel=true} {pkg-f merge pkg=pkg-f review="" build="" cancel=true}]
 lane: {Name:Fetch Status:completed LastLine:Fetched pkg-a Pkg:pkg-a Kind:fetch}
@@ -2109,7 +2087,7 @@ lane: {Name:Analyze Status:running LastLine:analyze Pkg:pkg-b Kind:analyze}
 lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
-| Fetched pkg-a
+| Already queued: pkg-f
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2121,17 +2099,17 @@ view:
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
+| │   Fetch        — [pkg-a] fetch: Fetched pkg-a                                                                                        │
 | │   Analyze      —  [pkg-b] analyzing…                                                                                                 │
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ analyze pkg-b   |  4 queued  |  • analyze
-=== 71 pkg-b failed
-cmd: batch[msgs.SnapshotWantedMsg, batch[OperationFailed(pkg-c build: build: build engine not configured), timer(4s → clearToast(34))]]
+| 4 queued  |  Checking the AUR…
+=== 70 pkg-b failed
+cmd: batch[msgs.SnapshotWantedMsg, OperationFailed(pkg-c build: build engine not configured)]
 screen: 0 history: []
-toast: "Operation failed: analyzer exploded" (id 34) err: <nil> quitModal: false
+toast: "Already queued: pkg-f" (id 32) quitModal: false
 active: {pkg-c build pkg=pkg-c review="" build="" cancel=true}
 pending: [{pkg-d confirm pkg=pkg-d review="" build="b1" cancel=true} {pkg-e publish pkg=pkg-e review="" build="" cancel=true} {pkg-f merge pkg=pkg-f review="" build="" cancel=true}]
 lane: {Name:Fetch Status:completed LastLine:Fetched pkg-a Pkg:pkg-a Kind:fetch}
@@ -2139,7 +2117,7 @@ lane: {Name:Analyze Status:failed LastLine:analyzer exploded Pkg:pkg-b Kind:anal
 lane: {Name:Build Status:running LastLine:build Pkg:pkg-c Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
-| Operation failed: analyzer exploded
+| Already queued: pkg-f
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2151,17 +2129,17 @@ view:
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
-| │   Analyze      — [pkg-b] analyzer exploded                                                                                           │
+| │   Fetch        — [pkg-a] fetch: Fetched pkg-a                                                                                        │
+| │   Analyze      — [pkg-b] analyze failed: analyzer exploded                                                                           │
 | │   Build        —  [pkg-c] building…                                                                                                  │
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ build pkg-c   |  3 queued  |  • build
-=== 72 stale cancel
+| 3 queued  |  Checking the AUR…
+=== 71 stale cancel
 cmd: nil
 screen: 0 history: []
-toast: "Operation failed: analyzer exploded" (id 34) err: <nil> quitModal: false
+toast: "Already queued: pkg-f" (id 32) quitModal: false
 active: {pkg-c build pkg=pkg-c review="" build="" cancel=true}
 pending: [{pkg-d confirm pkg=pkg-d review="" build="b1" cancel=true} {pkg-e publish pkg=pkg-e review="" build="" cancel=true} {pkg-f merge pkg=pkg-f review="" build="" cancel=true}]
 lane: {Name:Fetch Status:completed LastLine:Fetched pkg-a Pkg:pkg-a Kind:fetch}
@@ -2169,7 +2147,7 @@ lane: {Name:Analyze Status:failed LastLine:analyzer exploded Pkg:pkg-b Kind:anal
 lane: {Name:Build Status:running LastLine:build Pkg:pkg-c Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
-| Operation failed: analyzer exploded
+| Already queued: pkg-f
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2181,17 +2159,17 @@ view:
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
-| │   Analyze      — [pkg-b] analyzer exploded                                                                                           │
+| │   Fetch        — [pkg-a] fetch: Fetched pkg-a                                                                                        │
+| │   Analyze      — [pkg-b] analyze failed: analyzer exploded                                                                           │
 | │   Build        —  [pkg-c] building…                                                                                                  │
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ build pkg-c   |  3 queued  |  • build
-=== 73 stale cancel no ctx
+| 3 queued  |  Checking the AUR…
+=== 72 stale cancel no ctx
 cmd: nil
 screen: 0 history: []
-toast: "Operation failed: analyzer exploded" (id 34) err: <nil> quitModal: false
+toast: "Already queued: pkg-f" (id 32) quitModal: false
 active: {pkg-c build pkg=pkg-c review="" build="" cancel=true}
 pending: [{pkg-d confirm pkg=pkg-d review="" build="b1" cancel=true} {pkg-e publish pkg=pkg-e review="" build="" cancel=true} {pkg-f merge pkg=pkg-f review="" build="" cancel=true}]
 lane: {Name:Fetch Status:completed LastLine:Fetched pkg-a Pkg:pkg-a Kind:fetch}
@@ -2199,7 +2177,7 @@ lane: {Name:Analyze Status:failed LastLine:analyzer exploded Pkg:pkg-b Kind:anal
 lane: {Name:Build Status:running LastLine:build Pkg:pkg-c Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
-| Operation failed: analyzer exploded
+| Already queued: pkg-f
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2211,17 +2189,17 @@ view:
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
-| │   Analyze      — [pkg-b] analyzer exploded                                                                                           │
+| │   Fetch        — [pkg-a] fetch: Fetched pkg-a                                                                                        │
+| │   Analyze      — [pkg-b] analyze failed: analyzer exploded                                                                           │
 | │   Build        —  [pkg-c] building…                                                                                                  │
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ build pkg-c   |  3 queued  |  • build
-=== 74 key ctrl+t
+| 3 queued  |  Checking the AUR…
+=== 73 key ctrl+t
 cmd: nil
 screen: 0 history: []
-toast: "Operation failed: analyzer exploded" (id 34) err: <nil> quitModal: false
+toast: "Already queued: pkg-f" (id 32) quitModal: false
 active: {pkg-c build pkg=pkg-c review="" build="" cancel=true}
 pending: [{pkg-d confirm pkg=pkg-d review="" build="b1" cancel=true} {pkg-e publish pkg=pkg-e review="" build="" cancel=true} {pkg-f merge pkg=pkg-f review="" build="" cancel=true}]
 lane: {Name:Fetch Status:completed LastLine:Fetched pkg-a Pkg:pkg-a Kind:fetch}
@@ -2229,7 +2207,7 @@ lane: {Name:Analyze Status:failed LastLine:analyzer exploded Pkg:pkg-b Kind:anal
 lane: {Name:Build Status:running LastLine:build Pkg:pkg-c Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
-| Operation failed: analyzer exploded
+| Already queued: pkg-f
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2241,17 +2219,17 @@ view:
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
-| │   Analyze      — [pkg-b] analyzer exploded                                                                                           │
+| │   Fetch        — [pkg-a] fetch: Fetched pkg-a                                                                                        │
+| │   Analyze      — [pkg-b] analyze failed: analyzer exploded                                                                           │
 | │   Build        —  [pkg-c] building…                                                                                                  │
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ build pkg-c   |  3 queued  |  • build
-=== 75 pkg-c cancelled
-cmd: batch[OperationFailed(pkg-d confirm: confirm: build store not configured), timer(4s → clearToast(35))]
+| 3 queued  |  Checking the AUR…
+=== 74 pkg-c cancelled
+cmd: OperationFailed(pkg-d confirm: build store not configured)
 screen: 0 history: []
-toast: "Operation cancelled: pkg-c" (id 35) err: <nil> quitModal: false
+toast: "Already queued: pkg-f" (id 32) quitModal: false
 active: {pkg-d confirm pkg=pkg-d review="" build="b1" cancel=true}
 pending: [{pkg-e publish pkg=pkg-e review="" build="" cancel=true} {pkg-f merge pkg=pkg-f review="" build="" cancel=true}]
 lane: {Name:Fetch Status:completed LastLine:Fetched pkg-a Pkg:pkg-a Kind:fetch}
@@ -2259,7 +2237,7 @@ lane: {Name:Analyze Status:failed LastLine:analyzer exploded Pkg:pkg-b Kind:anal
 lane: {Name:Build Status:cancelled LastLine:cancelled by user Pkg:pkg-c Kind:build}
 lane: {Name:Publish Status:running LastLine:confirm Pkg:pkg-d Kind:confirm}
 view:
-| Operation cancelled: pkg-c
+| Already queued: pkg-f
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2271,17 +2249,17 @@ view:
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
-| │   Analyze      — [pkg-b] analyzer exploded                                                                                           │
+| │   Fetch        — [pkg-a] fetch: Fetched pkg-a                                                                                        │
+| │   Analyze      — [pkg-b] analyze failed: analyzer exploded                                                                           │
 | │   Build        — [pkg-c] build cancelled                                                                                             │
 | │   Publish      —  [pkg-d] confirming…                                                                                                │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ confirm pkg-d   |  2 queued  |  • confirm
-=== 76 pkg-d completed (no text)
-cmd: OperationFailed(pkg-e publish: publish: not implemented yet)
+| 2 queued  |  Checking the AUR…
+=== 75 pkg-d completed (no text)
+cmd: OperationFailed(pkg-e publish: not implemented yet)
 screen: 0 history: []
-toast: "Operation cancelled: pkg-c" (id 35) err: <nil> quitModal: false
+toast: "Already queued: pkg-f" (id 32) quitModal: false
 active: {pkg-e publish pkg=pkg-e review="" build="" cancel=true}
 pending: [{pkg-f merge pkg=pkg-f review="" build="" cancel=true}]
 lane: {Name:Fetch Status:completed LastLine:Fetched pkg-a Pkg:pkg-a Kind:fetch}
@@ -2289,7 +2267,7 @@ lane: {Name:Analyze Status:failed LastLine:analyzer exploded Pkg:pkg-b Kind:anal
 lane: {Name:Build Status:cancelled LastLine:cancelled by user Pkg:pkg-c Kind:build}
 lane: {Name:Publish Status:running LastLine:publish Pkg:pkg-e Kind:publish}
 view:
-| Operation cancelled: pkg-c
+| Already queued: pkg-f
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2301,25 +2279,25 @@ view:
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
-| │   Analyze      — [pkg-b] analyzer exploded                                                                                           │
+| │   Fetch        — [pkg-a] fetch: Fetched pkg-a                                                                                        │
+| │   Analyze      — [pkg-b] analyze failed: analyzer exploded                                                                           │
 | │   Build        — [pkg-c] build cancelled                                                                                             │
 | │   Publish      —  [pkg-e] publishing…                                                                                                │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ publish pkg-e   |  1 queued  |  • publish
-=== 77 pkg-e completed (empty text)
-cmd: OperationFailed(pkg-f merge: merge: git provider not configured)
+| 1 queued  |  Checking the AUR…
+=== 76 pkg-e completed (empty text)
+cmd: OperationFailed(pkg-f merge: git provider not configured)
 screen: 0 history: []
-toast: "Operation cancelled: pkg-c" (id 35) err: <nil> quitModal: false
+toast: "Already queued: pkg-f" (id 32) quitModal: false
 active: {pkg-f merge pkg=pkg-f review="" build="" cancel=true}
 pending: []
 lane: {Name:Fetch Status:running LastLine:merge Pkg:pkg-f Kind:merge}
 lane: {Name:Analyze Status:failed LastLine:analyzer exploded Pkg:pkg-b Kind:analyze}
 lane: {Name:Build Status:cancelled LastLine:cancelled by user Pkg:pkg-c Kind:build}
-lane: {Name:Publish Status:completed LastLine:Completed Pkg:pkg-e Kind:publish}
+lane: {Name:Publish Status:completed LastLine: Pkg:pkg-e Kind:publish}
 view:
-| Operation cancelled: pkg-c
+| Already queued: pkg-f
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2332,15 +2310,15 @@ view:
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
 | │   Fetch        —  [pkg-f] merging…                                                                                                   │
-| │   Analyze      — [pkg-b] analyzer exploded                                                                                           │
+| │   Analyze      — [pkg-b] analyze failed: analyzer exploded                                                                           │
 | │   Build        — [pkg-c] build cancelled                                                                                             │
 | │   Publish      — [pkg-e] publish succeeded                                                                                           │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ merge pkg-f   |  • Completed
-=== 78 setup: empty queue
+| Checking the AUR…
+=== 77 setup: empty queue
 screen: 0 history: []
-toast: "Operation cancelled: pkg-c" (id 35) err: <nil> quitModal: false
+toast: "Already queued: pkg-f" (id 32) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -2348,7 +2326,7 @@ lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
-| Operation cancelled: pkg-c
+| Already queued: pkg-f
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -2365,11 +2343,11 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 79 navigate 1 pkg-a menu=false
+| Checking the AUR…
+=== 78 navigate 1 pkg-a menu=false
 cmd: batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg]
 screen: 1 history: [0]
-toast: "" (id 35) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -2380,10 +2358,13 @@ view:
 |
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages › pkg-a
-|
-|   Loading pkg-a…
-|
-|   Esc Back
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
+| │                                                                                                                                      │
+| │Loading pkg-a…                                                                                                                        │
+| │                                                                                                                                      │
+| │Esc Back                                                                                                                              │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
@@ -2392,11 +2373,11 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 80 build pkg-a from Detail
-cmd: OperationFailed(pkg-a build: build: build engine not configured)
+| Checking the AUR…
+=== 79 build pkg-a from Detail
+cmd: OperationFailed(pkg-a build: build engine not configured)
 screen: 1 history: [0]
-toast: "" (id 35) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: {pkg-a build pkg=pkg-a review="" build="" cancel=true}
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -2407,10 +2388,13 @@ view:
 |
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages › pkg-a
-|
-|   Loading pkg-a…
-|
-|   Esc Back
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
+| │                                                                                                                                      │
+| │Loading pkg-a…                                                                                                                        │
+| │                                                                                                                                      │
+| │Esc Back                                                                                                                              │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
@@ -2420,11 +2404,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ build pkg-a   |  • build
-=== 81 pkg-a failed
-cmd: batch[batch[msgs.SnapshotWantedMsg, batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg], msgs.SnapshotWantedMsg], timer(4s → clearToast(36))]
+| Checking the AUR…
+=== 80 pkg-a failed
+cmd: batch[msgs.SnapshotWantedMsg, batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg], msgs.SnapshotWantedMsg]
 screen: 1 history: [0]
-toast: "Operation failed: makepkg exited 4" (id 36) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -2432,26 +2416,29 @@ lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Build Status:failed LastLine:makepkg exited 4 Pkg:pkg-a Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
-| Operation failed: makepkg exited 4
+|
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages › pkg-a
-|
-|   Loading pkg-a…
-|
-|   Esc Back
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
+| │                                                                                                                                      │
+| │Loading pkg-a…                                                                                                                        │
+| │                                                                                                                                      │
+| │Esc Back                                                                                                                              │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
 | │   Fetch                                                                                                                              │
 | │   Analyze                                                                                                                            │
-| │   Build        — [pkg-a] makepkg exited 4                                                                                            │
+| │   Build        — [pkg-a] build failed: makepkg exited 4                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle  |  • makepkg exited 4
-=== 82 fetch pkg-a from Detail
-cmd: OperationFailed(pkg-a fetch: fetch: git provider not configured)
+| Checking the AUR…
+=== 81 fetch pkg-a from Detail
+cmd: OperationFailed(pkg-a fetch: git provider not configured)
 screen: 1 history: [0]
-toast: "Operation failed: makepkg exited 4" (id 36) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: {pkg-a fetch pkg=pkg-a review="" build="" cancel=true}
 pending: []
 lane: {Name:Fetch Status:running LastLine:fetch Pkg:pkg-a Kind:fetch}
@@ -2459,27 +2446,30 @@ lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Build Status:failed LastLine:makepkg exited 4 Pkg:pkg-a Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
-| Operation failed: makepkg exited 4
+|
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages › pkg-a
-|
-|   Loading pkg-a…
-|
-|   Esc Back
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
+| │                                                                                                                                      │
+| │Loading pkg-a…                                                                                                                        │
+| │                                                                                                                                      │
+| │Esc Back                                                                                                                              │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
 | │   Fetch        —  [pkg-a] fetching…                                                                                                  │
 | │   Analyze                                                                                                                            │
-| │   Build        — [pkg-a] makepkg exited 4                                                                                            │
+| │   Build        — [pkg-a] build failed: makepkg exited 4                                                                              │
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-a   |  • makepkg exited 4
-=== 83 pkg-a completed
-cmd: batch[batch[msgs.SnapshotWantedMsg, batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg], msgs.SnapshotWantedMsg], timer(4s → clearToast(37))]
+| Checking the AUR…
+=== 82 pkg-a completed
+cmd: batch[msgs.SnapshotWantedMsg, batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg], msgs.SnapshotWantedMsg]
 screen: 1 history: [0]
-toast: "Fetched pkg-a" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:completed LastLine:Fetched pkg-a Pkg:pkg-a Kind:fetch}
@@ -2487,26 +2477,29 @@ lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
 lane: {Name:Build Status:failed LastLine:makepkg exited 4 Pkg:pkg-a Kind:build}
 lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
-| Fetched pkg-a
+|
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages › pkg-a
-|
-|   Loading pkg-a…
-|
-|   Esc Back
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
+| │                                                                                                                                      │
+| │Loading pkg-a…                                                                                                                        │
+| │                                                                                                                                      │
+| │Esc Back                                                                                                                              │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
+| │   Fetch        — [pkg-a] fetch: Fetched pkg-a                                                                                        │
 | │   Analyze                                                                                                                            │
-| │   Build        — [pkg-a] makepkg exited 4                                                                                            │
+| │   Build        — [pkg-a] build failed: makepkg exited 4                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle  |  • makepkg exited 4
-=== 84 navigate 3  menu=true
+| Checking the AUR…
+=== 83 navigate 3  menu=true
 cmd: nil
 screen: 3 history: [0 1]
-toast: "" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:completed LastLine:Fetched pkg-a Pkg:pkg-a Kind:fetch}
@@ -2522,16 +2515,16 @@ view:
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
+| │   Fetch        — [pkg-a] fetch: Fetched pkg-a                                                                                        │
 | │   Analyze                                                                                                                            │
-| │   Build        — [pkg-a] makepkg exited 4                                                                                            │
+| │   Build        — [pkg-a] build failed: makepkg exited 4                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle  |  • makepkg exited 4
-=== 85 packages loaded
+| Checking the AUR…
+=== 84 packages loaded
 cmd: msgs.AURUpdateMsg
 screen: 3 history: [0 1]
-toast: "" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:completed LastLine:Fetched pkg-a Pkg:pkg-a Kind:fetch}
@@ -2547,16 +2540,16 @@ view:
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
+| │   Fetch        — [pkg-a] fetch: Fetched pkg-a                                                                                        │
 | │   Analyze                                                                                                                            │
-| │   Build        — [pkg-a] makepkg exited 4                                                                                            │
+| │   Build        — [pkg-a] build failed: makepkg exited 4                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle  |  • makepkg exited 4
-=== 86 snapshot loaded
+| Checking the AUR…
+=== 85 snapshot loaded
 cmd: nil
 screen: 3 history: [0 1]
-toast: "" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:completed LastLine:Fetched pkg-a Pkg:pkg-a Kind:fetch}
@@ -2572,16 +2565,16 @@ view:
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
+| │   Fetch        — [pkg-a] fetch: Fetched pkg-a                                                                                        │
 | │   Analyze                                                                                                                            │
-| │   Build        — [pkg-a] makepkg exited 4                                                                                            │
+| │   Build        — [pkg-a] build failed: makepkg exited 4                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle  |  • makepkg exited 4
-=== 87 aur update
+| Checking the AUR…
+=== 86 aur update
 cmd: nil
 screen: 3 history: [0 1]
-toast: "" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: none
 pending: []
 lane: {Name:Fetch Status:completed LastLine:Fetched pkg-a Pkg:pkg-a Kind:fetch}
@@ -2597,15 +2590,15 @@ view:
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
 | │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch        — [pkg-a] fetch succeeded                                                                                             │
+| │   Fetch        — [pkg-a] fetch: Fetched pkg-a                                                                                        │
 | │   Analyze                                                                                                                            │
-| │   Build        — [pkg-a] makepkg exited 4                                                                                            │
+| │   Build        — [pkg-a] build failed: makepkg exited 4                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle  |  • makepkg exited 4
-=== 88 setup: active without cancel, one pending
+| Checking the AUR…
+=== 87 setup: active without cancel, one pending
 screen: 3 history: [0 1]
-toast: "" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: [{pkg-y build pkg=pkg-y review="" build="" cancel=false}]
 lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
@@ -2627,11 +2620,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x   |  1 queued
-=== 89 key ctrl+t
+| 1 queued  |  Checking the AUR…
+=== 88 key ctrl+t
 cmd: nil
 screen: 3 history: [0 1]
-toast: "" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: []
 lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
@@ -2653,11 +2646,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 90 navigate 0  menu=true
+| Checking the AUR…
+=== 89 navigate 0  menu=true
 cmd: nil
 screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: []
 lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
@@ -2681,11 +2674,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 91 packages loaded again
+| Checking the AUR…
+=== 90 packages loaded again
 cmd: batch[msgs.SnapshotWantedMsg, msgs.SnapshotWantedMsg, msgs.AURUpdateMsg]
 screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: []
 lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
@@ -2711,11 +2704,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 92 snapshot pkg-a
+| Checking the AUR…
+=== 91 snapshot pkg-a
 cmd: screens.reviewLoadedMsg
 screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: []
 lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
@@ -2741,11 +2734,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 93 snapshot pkg-b
+| Checking the AUR…
+=== 92 snapshot pkg-b
 cmd: nil
 screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: []
 lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
@@ -2757,7 +2750,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
@@ -2792,11 +2785,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 94 key j
+| Checking the AUR…
+=== 93 key j
 cmd: nil
 screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: false
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: []
 lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
@@ -2808,7 +2801,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
@@ -2843,11 +2836,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 95 key ctrl+q
+| Checking the AUR…
+=== 94 key ctrl+q
 cmd: nil
 screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: true
+toast: "" (id 32) quitModal: true
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: []
 lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
@@ -2859,71 +2852,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
-| │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
-| │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
-| │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
-| │  pkg-a                     Review Pending  Review        ?          No         Not Run                                               │
-| │> pkg-b                     Review Pending  Review        ?          No         Not Run                                               │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-|                                                    ╭────────────────────────────────────╮
-|                                                    │                                    │
-|                                                    │  Operation running (fetch): pkg-x  │
-|                                                    │   [Y]   [n]                        │
-|                                                    │                                    │
-|                                                    ╰────────────────────────────────────╯
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|
-|
-|
-|
-|
-|
-|
-|
-|
-|
-|
-|
-|
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ Operations                                                                                                                           │
-| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch                                                                                                                              │
-| │   Analyze                                                                                                                            │
-| │   Build                                                                                                                              │
-| │   Publish                                                                                                                            │
-| │  ^T Cancel                                                                                                                           │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 96 key k
-cmd: nil
-screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: true
-active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
-pending: []
-lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
-lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
-view:
-|
-| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
-| Packages
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
@@ -2971,11 +2900,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 97 key esc
+| Checking the AUR…
+=== 95 key k
 cmd: nil
 screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: false
+toast: "" (id 32) quitModal: true
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: []
 lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
@@ -2987,58 +2916,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
-| │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
-| │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
-| │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
-| │  pkg-a                     Review Pending  Review        ?          No         Not Run                                               │
-| │> pkg-b                     Review Pending  Review        ?          No         Not Run                                               │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ Operations                                                                                                                           │
-| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch                                                                                                                              │
-| │   Analyze                                                                                                                            │
-| │   Build                                                                                                                              │
-| │   Publish                                                                                                                            │
-| │  ^T Cancel                                                                                                                           │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 98 key ctrl+c
-cmd: nil
-screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: true
-active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
-pending: []
-lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
-lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
-view:
-|
-| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
-| Packages
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
@@ -3086,11 +2964,126 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 99 key y
+| Checking the AUR…
+=== 96 key esc
+cmd: nil
+screen: 0 history: []
+toast: "" (id 32) quitModal: false
+active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
+pending: []
+lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
+lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
+view:
+|
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
+| │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
+| │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
+| │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
+| │  pkg-a                     Review Pending  Review        ?          No         Not Run                                               │
+| │> pkg-b                     Review Pending  Review        ?          No         Not Run                                               │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ Operations                                                                                                                           │
+| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+| │   Fetch                                                                                                                              │
+| │   Analyze                                                                                                                            │
+| │   Build                                                                                                                              │
+| │   Publish                                                                                                                            │
+| │  ^T Cancel                                                                                                                           │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+| Checking the AUR…
+=== 97 key ctrl+c
+cmd: nil
+screen: 0 history: []
+toast: "" (id 32) quitModal: true
+active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
+pending: []
+lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
+lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
+view:
+|
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
+| │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
+| │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
+| │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
+| │  pkg-a                     Review Pending  Review        ?          No         Not Run                                               │
+| │> pkg-b                     Review Pending  Review        ?          No         Not Run                                               │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+|                                                    ╭────────────────────────────────────╮
+|                                                    │                                    │
+|                                                    │  Operation running (fetch): pkg-x  │
+|                                                    │   [Y]   [n]                        │
+|                                                    │                                    │
+|                                                    ╰────────────────────────────────────╯
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ Operations                                                                                                                           │
+| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+| │   Fetch                                                                                                                              │
+| │   Analyze                                                                                                                            │
+| │   Build                                                                                                                              │
+| │   Publish                                                                                                                            │
+| │  ^T Cancel                                                                                                                           │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+| Checking the AUR…
+=== 98 key y
 cmd: tea.QuitMsg
 screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: true
+toast: "" (id 32) quitModal: true
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: []
 lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
@@ -3102,7 +3095,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
@@ -3150,11 +3143,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 100 quit requested with an operation running
+| Checking the AUR…
+=== 99 quit requested with an operation running
 cmd: nil
 screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: true
+toast: "" (id 32) quitModal: true
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: []
 lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
@@ -3166,7 +3159,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
@@ -3214,11 +3207,11 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 101 key enter
+| Checking the AUR…
+=== 100 key enter
 cmd: tea.QuitMsg
 screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: true
+toast: "" (id 32) quitModal: true
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
 pending: []
 lane: {Name:Fetch Status:running LastLine: Pkg: Kind:}
@@ -3230,7 +3223,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
@@ -3278,10 +3271,10 @@ view:
 | │   Publish                                                                                                                            │
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|  ▶ fetch pkg-x
-=== 102 setup: empty queue
+| Checking the AUR…
+=== 101 setup: empty queue
 screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: true
+toast: "" (id 32) quitModal: true
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -3293,7 +3286,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
@@ -3340,11 +3333,11 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 103 quit requested, nothing running
+| Checking the AUR…
+=== 102 quit requested, nothing running
 cmd: tea.QuitMsg
 screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: true
+toast: "" (id 32) quitModal: true
 active: none
 pending: []
 lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
@@ -3356,70 +3349,7 @@ view:
 | aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
 | Packages
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
-| │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
-| │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
-| │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
-| │> pkg-a                     Review Pending  Review        ?          No         Not Run                                               │
-| │  pkg-b                     Review Pending  Review        ?          No         Not Run                                               │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-|                                                    ╭────────────────────────────────────╮
-|                                                    │                                    │
-|                                                    │  Operation running (fetch): pkg-x  │
-|                                                    │   [Y]   [n]                        │
-|                                                    │                                    │
-|                                                    ╰────────────────────────────────────╯
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-|
-|
-|
-|
-|
-|
-|
-|
-|
-|
-|
-|
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ Operations                                                                                                                           │
-| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch                                                                                                                              │
-| │   Analyze                                                                                                                            │
-| │   Build                                                                                                                              │
-| │   Publish                                                                                                                            │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 104 key ctrl+c
-cmd: nil
-screen: 0 history: []
-toast: "" (id 37) err: <nil> quitModal: true
-active: none
-pending: []
-lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
-view:
-|
-| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
-| Packages
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                                                                   │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
@@ -3466,4 +3396,67 @@ view:
 | │   Build                                                                                                                              │
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
+| Checking the AUR…
+=== 103 key ctrl+c
+cmd: nil
+screen: 0 history: []
+toast: "" (id 32) quitModal: true
+active: none
+pending: []
+lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
+view:
+|
+| aur-curator dev          Workspace: <root>          Last Refresh: HH:MM
+| Packages
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
+| │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
+| │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
+| │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
+| │> pkg-a                     Review Pending  Review        ?          No         Not Run                                               │
+| │  pkg-b                     Review Pending  Review        ?          No         Not Run                                               │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+|                                                    ╭────────────────────────────────────╮
+|                                                    │                                    │
+|                                                    │  Operation running (fetch): pkg-x  │
+|                                                    │   [Y]   [n]                        │
+|                                                    │                                    │
+|                                                    ╰────────────────────────────────────╯
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │^PgDn/^PgUp Cards  ^O Sort  ENTER Open  m Merge  f Fetch  r Refresh  b Build  c Confirm  p Publish  ? more                            │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ Operations                                                                                                                           │
+| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+| │   Fetch                                                                                                                              │
+| │   Analyze                                                                                                                            │
+| │   Build                                                                                                                              │
+| │   Publish                                                                                                                            │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+| Checking the AUR…

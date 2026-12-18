@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/pramod/aur-curator/internal/aurinfo"
 	"github.com/pramod/aur-curator/internal/deps"
 	"github.com/pramod/aur-curator/internal/domain"
@@ -52,16 +53,17 @@ func TestViewRendersToastLineAtRealisticWidth(t *testing.T) {
 		t.Fatalf("reserved toast line (no toast) = %q, want empty string", firstLine)
 	}
 
-	// With toast — text should appear at the start of the line.
+	// With toast — text should appear at the start of the line, and the
+	// row is filled to the width (its background, #580).
 	app = App{toast: "hello", width: 80}
 	view = app.View()
 	firstNewline = strings.Index(view, "\n")
 	if firstNewline < 0 {
 		t.Fatalf("expected a newline separator in View output; got %q", view)
 	}
-	firstLine = view[:firstNewline]
-	if firstLine != "hello" {
-		t.Fatalf("reserved toast line (with toast) = %q, want %q (left-aligned)", firstLine, "hello")
+	firstLine = ansi.Strip(view[:firstNewline])
+	if !strings.HasPrefix(firstLine, "hello") || ansi.StringWidth(firstLine) != 80 {
+		t.Fatalf("reserved toast line (with toast) = %q, want %q left-aligned, 80 wide", firstLine, "hello")
 	}
 }
 
@@ -88,7 +90,9 @@ func TestViewToastPrepended(t *testing.T) {
 	}
 }
 
-func TestUpdateOperationFailedSetsToast(t *testing.T) {
+// TestUpdateOperationFailedNoToast580: a failed operation shows in its
+// lane, not as a toast (#580).
+func TestUpdateOperationFailedNoToast580(t *testing.T) {
 	t.Parallel()
 
 	app := App{
@@ -97,7 +101,9 @@ func TestUpdateOperationFailedSetsToast(t *testing.T) {
 
 	// Set up a fake active operation so the OperationFailedMsg handler
 	// doesn't panic on a nil dereference.
+	app.deps.Config.RootPath = t.TempDir() // the error log, not the source tree (#588)
 	app.ops.active = &Operation{ID: "test-op", Kind: OpFetch, Pkg: "pkg"}
+	app.ops.MarkStarted(*app.ops.active)
 
 	updated, _ := app.Update(msgs.OperationFailedMsg{
 		OpID:     "test-op",
@@ -106,8 +112,12 @@ func TestUpdateOperationFailedSetsToast(t *testing.T) {
 	})
 	app = updated.(App)
 
-	if app.toast != "Operation failed: connection refused" {
-		t.Fatalf("toast = %q, want %q", app.toast, "Operation failed: connection refused")
+	if app.toast != "" {
+		t.Fatalf("toast = %q, want none", app.toast)
+	}
+	panel := widgets.RenderOperationsPanel(app.operationsPanelLanes(), 100, "")
+	if !strings.Contains(panel, "[pkg] fetch failed: connection refused") {
+		t.Fatalf("Fetch lane lacks the error:\n%s", panel)
 	}
 }
 
@@ -173,39 +183,9 @@ func TestClearToastMsgIgnoresStaleID(t *testing.T) {
 	}
 }
 
-func TestOperationCompletedMsgWithResultSetsToast(t *testing.T) {
-	// Not parallel: overrides the package-level toastDuration (#313).
-
-	old := toastDuration
-	toastDuration = 0
-	defer func() { toastDuration = old }()
-
-	app := App{
-		ops: OperationsQueue{},
-	}
-
-	// Set up a fake active operation so the OperationCompletedMsg handler
-	// doesn't panic on a nil dereference.
-	app.ops.active = &Operation{ID: "test-op", Kind: OpFetch, Pkg: "pkg"}
-
-	updated, cmd := app.Update(msgs.OperationCompletedMsg{
-		OpID:   "test-op",
-		Result: "Operation completed successfully",
-	})
-	app = updated.(App)
-
-	if app.toast != "Operation completed successfully" {
-		t.Fatalf("toast = %q, want %q", app.toast, "Operation completed successfully")
-	}
-	if app.toastID == 0 {
-		t.Fatal("toastID should be incremented after setting toast")
-	}
-	if cmd == nil {
-		t.Fatal("expected a command for toast dismiss")
-	}
-}
-
-func TestOperationCompletedMsgNoImmediateClear(t *testing.T) {
+// TestOperationCompletedResultInLane580: a completed operation's result
+// goes to its lane, "<kind>: <result>", not to a toast (#580).
+func TestOperationCompletedResultInLane580(t *testing.T) {
 	t.Parallel()
 
 	app := App{
@@ -215,15 +195,30 @@ func TestOperationCompletedMsgNoImmediateClear(t *testing.T) {
 	// Set up a fake active operation so the OperationCompletedMsg handler
 	// doesn't panic on a nil dereference.
 	app.ops.active = &Operation{ID: "test-op", Kind: OpFetch, Pkg: "pkg"}
+	app.ops.MarkStarted(*app.ops.active)
 
 	updated, _ := app.Update(msgs.OperationCompletedMsg{
 		OpID:   "test-op",
-		Result: "Operation completed successfully",
+		Result: "up to date",
 	})
 	app = updated.(App)
 
-	if app.toast != "Operation completed successfully" {
-		t.Fatalf("toast = %q, want 'Operation completed successfully' (should not be self-cleared)", app.toast)
+	if app.toast != "" || app.toastID != 0 {
+		t.Fatalf("toast = %q (id %d), want none", app.toast, app.toastID)
+	}
+	panel := widgets.RenderOperationsPanel(app.operationsPanelLanes(), 100, "")
+	if !strings.Contains(panel, "[pkg] fetch: up to date") {
+		t.Fatalf("Fetch lane lacks the result:\n%s", panel)
+	}
+
+	// Without a result the lane says "<kind> succeeded".
+	app.ops.active = &Operation{ID: "op-2", Kind: OpBuild, Pkg: "fd"}
+	app.ops.MarkStarted(*app.ops.active)
+	updated, _ = app.Update(msgs.OperationCompletedMsg{OpID: "op-2"})
+	app = updated.(App)
+	panel = widgets.RenderOperationsPanel(app.operationsPanelLanes(), 100, "")
+	if !strings.Contains(panel, "[fd] build succeeded") {
+		t.Fatalf("Build lane lacks \"build succeeded\":\n%s", panel)
 	}
 }
 
@@ -294,48 +289,6 @@ func TestSetToastStaleTimerGuard(t *testing.T) {
 	app = updated.(App)
 	if app.toast != "" {
 		t.Fatalf("toast = %q, want empty (current timer should clear)", app.toast)
-	}
-}
-
-func TestOperationCompletedMsgAutoDismissClears(t *testing.T) {
-	// Not parallel: overrides the package-level toastDuration (#313).
-
-	old := toastDuration
-	toastDuration = 0
-	defer func() { toastDuration = old }()
-
-	app := App{
-		ops: OperationsQueue{},
-	}
-
-	// Set up a fake active operation so the OperationCompletedMsg handler
-	// doesn't panic on a nil dereference.
-	app.ops.active = &Operation{ID: "test-op", Kind: OpFetch, Pkg: "pkg"}
-
-	updated, cmd := app.Update(msgs.OperationCompletedMsg{
-		OpID:   "test-op",
-		Result: "done",
-	})
-	app = updated.(App)
-
-	if app.toast != "done" {
-		t.Fatalf("toast = %q, want %q", app.toast, "done")
-	}
-	if cmd == nil {
-		t.Fatal("expected auto-dismiss Cmd from OperationCompletedMsg handler")
-	}
-
-	// Invoke the Cmd to get the clear message.
-	msg := cmd()
-	if msg == nil {
-		t.Fatal("auto-dismiss Cmd returned nil")
-	}
-
-	// Feed it through Update — toast should be cleared.
-	updated, _ = app.Update(msg)
-	app = updated.(App)
-	if app.toast != "" {
-		t.Fatalf("toast = %q, want empty (auto-dismiss should clear)", app.toast)
 	}
 }
 
@@ -539,30 +492,7 @@ func TestViewRendersStatusLines(t *testing.T) {
 			wantMissing: []string{"Error:"},
 		},
 		{
-			name: "error line shows",
-			app: App{
-				err: assertError{msg: "connection refused"},
-			},
-			wantLines:   []string{"Error: connection refused", "Operations"},
-			wantMissing: []string{"operation complete"},
-		},
-		{
-			name: "ops + error",
-			app: App{
-				ops: func() OperationsQueue {
-					q := OperationsQueue{
-						active: &Operation{ID: "1", Kind: OpBuild, Pkg: "myapp"},
-					}
-					q.MarkStarted(*q.active)
-					return q
-				}(),
-				err: assertError{msg: "build failed"},
-			},
-			wantLines:   []string{"Error: build failed", "Operations", "building"},
-			wantMissing: []string{"operation complete"},
-		},
-		{
-			name: "ops + error + toast",
+			name: "ops + toast",
 			app: App{
 				ops: func() OperationsQueue {
 					q := OperationsQueue{
@@ -571,11 +501,10 @@ func TestViewRendersStatusLines(t *testing.T) {
 					q.MarkStarted(*q.active)
 					return q
 				}(),
-				err:   assertError{msg: "timeout"},
 				toast: "operation complete",
 			},
-			wantLines:   []string{"operation complete", "Error: timeout", "Operations", "analyzing"},
-			wantMissing: []string{},
+			wantLines:   []string{"operation complete", "Operations", "analyzing"},
+			wantMissing: []string{"Error:"},
 		},
 		{
 			name: "toast only",
@@ -646,11 +575,10 @@ func TestViewBodyRendersBeforePanelAndStatusBar(t *testing.T) {
 	}
 }
 
-func TestHandleNavigateClearsError(t *testing.T) {
+func TestHandleNavigateClearsToast(t *testing.T) {
 	t.Parallel()
 
 	app := App{
-		err:    assertError{msg: "something failed"},
 		toast:  "some toast",
 		screen: msgs.ScreenDashboard,
 	}
@@ -658,9 +586,6 @@ func TestHandleNavigateClearsError(t *testing.T) {
 	updated, _ := app.Update(msgs.NavigateMsg{To: msgs.ScreenSettings})
 	app = updated.(App)
 
-	if app.err != nil {
-		t.Fatalf("handleNavigate did not clear error; err = %v", app.err)
-	}
 	if app.toast != "" {
 		t.Fatalf("handleNavigate did not clear toast; toast = %q", app.toast)
 	}
@@ -769,9 +694,9 @@ func TestOperationCompletedMsgWithStringResultClearsReviewScreenLoading(t *testi
 	})
 	app = updated.(App)
 
-	// String Result sets a toast — verify it's set.
-	if app.toast != "Analyze skipped — review already decided" {
-		t.Fatalf("toast = %q, want %q", app.toast, "Analyze skipped — review already decided")
+	// A result goes to the lane, not a toast (#580).
+	if app.toast != "" {
+		t.Fatalf("toast = %q, want none", app.toast)
 	}
 
 	// The critical assertion: the ReviewScreen's loading flag must
@@ -854,6 +779,7 @@ func TestOperationFailedMsgBroadcastNoPanic(t *testing.T) {
 		settings:   settings,
 	}
 
+	app.deps.Config.RootPath = t.TempDir() // the error log, not the source tree (#588)
 	app.ops.active = &Operation{ID: "test-pkg", Kind: OpAnalyze, Pkg: "test-pkg"}
 
 	updated, _ := app.Update(msgs.OperationFailedMsg{
@@ -1125,7 +1051,9 @@ func TestHandleBackNoRelayWithoutChanged(t *testing.T) {
 func TestSizeSyncTracksChrome(t *testing.T) {
 	t.Parallel()
 
-	app := NewApp(Dependencies{})
+	var d Dependencies
+	d.Config.RootPath = t.TempDir() // the failed Fetch writes the error log (#588)
+	app := NewApp(d)
 	model, _ := app.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	app = model.(App)
 	base := app.lastSize
@@ -1133,18 +1061,26 @@ func TestSizeSyncTracksChrome(t *testing.T) {
 		t.Fatalf("lastSize = %+v, want current screenWindowSizeMsg %+v", base, app.screenWindowSizeMsg())
 	}
 
-	// An error line adds a row above the screen: the screens must shrink.
-	model, _ = app.Update(ErrorMsg{Err: errors.New("boom")})
+	// A running operation adds the Operations Panel's "^T Cancel" row
+	// below the screen: the screens must shrink. (The App's Error: line
+	// did this before #585.)
+	model, _ = app.Update(msgs.FetchRequestedMsg{Pkg: "pkg", TraceCtx: context.Background()})
 	app = model.(App)
+	if app.ops.active == nil {
+		t.Fatal("the Fetch did not start")
+	}
 	if app.lastSize.Height != base.Height-1 {
-		t.Fatalf("with error: lastSize.Height = %d, want %d", app.lastSize.Height, base.Height-1)
+		t.Fatalf("while running: lastSize.Height = %d, want %d", app.lastSize.Height, base.Height-1)
 	}
 
-	// Navigating clears the error: size must return to base.
-	model, _ = app.Update(msgs.NavigateMsg{To: msgs.ScreenHelp})
+	// The operation ends: size must return to base.
+	model, _ = app.Update(msgs.OperationFailedMsg{OpID: "pkg", Kind: "fetch", Err: errors.New("boom"), TraceCtx: context.Background()})
 	app = model.(App)
+	if app.ops.active != nil {
+		t.Fatal("the Fetch is still active")
+	}
 	if app.lastSize != base {
-		t.Fatalf("after navigate: lastSize = %+v, want %+v", app.lastSize, base)
+		t.Fatalf("after the operation: lastSize = %+v, want %+v", app.lastSize, base)
 	}
 }
 

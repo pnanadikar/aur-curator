@@ -481,6 +481,10 @@ aur-curator keeps two logs all the time, both in `<rootPath>/.aur-curator/`:
 - **`errors.log`**: failures only, with details. Look here first when an
   operation fails.
 
+In the TUI, the Nav Menu opens them in your pager (`$PAGER`, else
+`less -R`): `5` the error log, `6` the activity log. Messages that have
+more in the error log say so: `(see the error log, menu 5)`.
+
 To investigate or report a problem, turn on tracing and reproduce it:
 
 ```sh

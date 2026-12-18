@@ -57,3 +57,22 @@ func TestToolDoneSuccessIsSilent(t *testing.T) {
 		t.Error("errors.log written for a successful tool")
 	}
 }
+
+// A tool opened for no package (a log from the Nav Menu) is logged
+// without `for ""` (#590).
+func TestToolDoneWithoutPackage590(t *testing.T) {
+	root := t.TempDir()
+	a := App{deps: Dependencies{Config: domain.WorkspaceConfig{RootPath: root}}}
+
+	m, _ := a.toolDone(msgs.ToolDoneMsg{What: "Opening the error log", Err: errors.New("read x: is a directory")})
+	if got := m.(App).toast; got != "Opening the error log failed: read x: is a directory" {
+		t.Errorf("toast %q", got)
+	}
+	log, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(log), "[tool] Opening the error log: read x: is a directory") || strings.Contains(string(log), `for ""`) {
+		t.Errorf("errors.log:\n%s", log)
+	}
+}

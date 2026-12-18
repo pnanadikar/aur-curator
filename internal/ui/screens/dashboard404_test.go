@@ -141,7 +141,7 @@ func TestDashboardReloadsAfterEveryResult404(t *testing.T) {
 	results := map[string]func(domain.PackageName) tea.Msg{
 		"completed": func(p domain.PackageName) tea.Msg { return msgs.OperationCompletedMsg{OpID: string(p)} },
 		"failed": func(p domain.PackageName) tea.Msg {
-			return msgs.OperationFailedMsg{OpID: string(p), Kind: "Build", Err: errors.New("x")}
+			return msgs.OperationFailedMsg{OpID: string(p), Kind: "build", Err: errors.New("x")}
 		},
 		"cancelled": func(p domain.PackageName) tea.Msg { return msgs.OperationCancelledMsg{OpID: string(p)} },
 		"decision":  func(p domain.PackageName) tea.Msg { return msgs.DecisionSavedMsg{Pkg: p, Event: "approve"} },

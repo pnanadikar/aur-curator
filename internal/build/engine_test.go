@@ -1377,8 +1377,10 @@ func TestRunBuildSuccessPathErrorRecordsFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error on build 2")
 	}
-	if !strings.Contains(err.Error(), "build failed:") {
-		t.Errorf("error = %q; want it to contain %q", err.Error(), "build failed:")
+	// The cause, not wrapped "build failed:": the lane and the banner
+	// name the kind (messages.md P4, #581).
+	if !strings.HasPrefix(err.Error(), "copy artifact ") {
+		t.Errorf("error = %q; want the cause, starting %q", err.Error(), "copy artifact ")
 	}
 
 	// Verify the stored record.

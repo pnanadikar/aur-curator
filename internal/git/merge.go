@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -20,11 +21,12 @@ type NotFastForwardError struct {
 	LocalCommits int    // commits on master that are not in Commit
 }
 
-// Error names the package, the reviewed commit and the local commits in
-// the way.
+// Error names the reviewed commit and the local commits in the way, not
+// the package or "merge": the lane and the banner name those (messages.md
+// P4, #581). Package is for callers that need it.
 func (e *NotFastForwardError) Error() string {
-	return fmt.Sprintf("merge %s: master has %d local commit(s) not in reviewed commit %s; fast-forward impossible — resolve in git (rebase or reset) and retry",
-		e.Package, e.LocalCommits, ShortHash(e.Commit))
+	return fmt.Sprintf("master has %d local commit(s) not in reviewed commit %s; fast-forward impossible — resolve in git (rebase or reset) and retry",
+		e.LocalCommits, ShortHash(e.Commit))
 }
 
 // Merge moves local master to commit — the reviewed upstream commit
@@ -40,50 +42,53 @@ func (e *NotFastForwardError) Error() string {
 // master already contains commit, nothing is merged; the push is
 // retried only when master is exactly at commit, so Merge never pushes
 // local commits that are not part of the review.
+//
+// Its errors name neither the package nor "merge": the App's lane and
+// banner name both (messages.md P4, #581). Only the App calls Merge.
 func (p *provider) Merge(ctx context.Context, packageName domain.PackageName, commit string) error {
 	if commit == "" {
-		return fmt.Errorf("merge %q: no reviewed commit given", packageName)
+		return errors.New("no reviewed commit given")
 	}
 
 	repo, err := p.repoPath(ctx, packageName)
 	if err != nil {
-		return fmt.Errorf("resolve repository %q: %w", packageName, err)
+		return fmt.Errorf("resolve repository: %w", err)
 	}
 
 	local, err := p.localMasterStrict(ctx, repo)
 	if err != nil {
-		return fmt.Errorf("resolve local master %q: %w", packageName, err)
+		return fmt.Errorf("resolve local master: %w", err)
 	}
 
 	out, err := p.runner.Run(ctx, repo, "rev-parse", "--verify", "--quiet", commit+"^{commit}")
 	if err != nil {
-		return fmt.Errorf("merge %q: reviewed commit %s not found: %w", packageName, commit, err)
+		return fmt.Errorf("reviewed commit %s not found: %w", commit, err)
 	}
 	target := strings.TrimSpace(out)
 	if target == "" {
-		return fmt.Errorf("merge %q: reviewed commit %s not found", packageName, commit)
+		return fmt.Errorf("reviewed commit %s not found", commit)
 	}
 
 	firstMerge, err := p.isEmptyMaster(ctx, repo, local)
 	if err != nil {
-		return fmt.Errorf("check master state %q: %w", packageName, err)
+		return fmt.Errorf("check master state: %w", err)
 	}
 
 	if firstMerge {
 		trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "reset", "pkg", packageName)
 		if _, err := p.runner.Run(ctx, repo, "reset", "--hard", target); err != nil {
-			return fmt.Errorf("create master %q: %w", packageName, err)
+			return fmt.Errorf("create master: %w", err)
 		}
 		trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "push", "pkg", packageName)
 		if _, err := p.runner.Run(ctx, repo, "push", "-u", "origin", "master"); err != nil {
-			return fmt.Errorf("local master updated for %q, but push to origin failed: %w", packageName, err)
+			return fmt.Errorf("local master updated, but push to origin failed: %w", err)
 		}
 		return nil
 	}
 
 	mbOut, err := p.runner.Run(ctx, repo, "merge-base", "master", target)
 	if err != nil {
-		return fmt.Errorf("merge %q: find merge base with %s: %w", packageName, target, err)
+		return fmt.Errorf("find merge base with %s: %w", target, err)
 	}
 	mergeBase := strings.TrimSpace(mbOut)
 
@@ -100,23 +105,23 @@ func (p *provider) Merge(ctx context.Context, packageName domain.PackageName, co
 	case mergeBase == local:
 		trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "merge", "pkg", packageName)
 		if _, err := p.runner.Run(ctx, repo, "merge", "--ff-only", target); err != nil {
-			return fmt.Errorf("merge %q: %w", packageName, err)
+			return err
 		}
 	default:
 		countOut, err := p.runner.Run(ctx, repo, "rev-list", "--count", target+"..master")
 		if err != nil {
-			return fmt.Errorf("merge %q: count local commits: %w", packageName, err)
+			return fmt.Errorf("count local commits: %w", err)
 		}
 		n, err := strconv.Atoi(strings.TrimSpace(countOut))
 		if err != nil {
-			return fmt.Errorf("merge %q: count local commits: unexpected output %q: %w", packageName, countOut, err)
+			return fmt.Errorf("count local commits: unexpected output %q: %w", countOut, err)
 		}
 		return &NotFastForwardError{Package: packageName, Commit: target, LocalCommits: n}
 	}
 
 	trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "push", "pkg", packageName)
 	if _, err := p.runner.Run(ctx, repo, "push", "origin", "master"); err != nil {
-		return fmt.Errorf("local master updated for %q, but push to origin failed: %w", packageName, err)
+		return fmt.Errorf("local master updated, but push to origin failed: %w", err)
 	}
 	return nil
 }

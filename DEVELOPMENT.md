@@ -25,8 +25,9 @@ documentation. For installing and using aur-curator, see the
 | `make debug-build` | Unoptimized binary (`bin/aur-curator-debug`) for a debugger. |
 | `make run CONFIG=<path>` | Run from source against a config file. |
 | `make install` | Build and install to `~/.local/bin` (`PREFIX=` to change), and the fish completion when fish is installed. |
-| `make test` | `go test ./...` |
-| `make test-race` | `go test -race ./...` (needs cgo; slower). |
+| `make test` | `go test ./...`, then `make test-writes` |
+| `make test-race` | `go test -race ./...` (needs cgo; slower), then `make test-writes` |
+| `make test-writes` | Fails when a test has left `.aur-curator/` in the source tree (#588). |
 | `make test-sandbox` | Hostile fixture PKGBUILDs built in the real build sandbox: each attack must fail (#496). Needs bwrap and makepkg; run as a normal user. |
 | `make lint` | `tools/tracecheck` and `tools/doccheck`, then `golangci-lint run ./...` (gosec included) |
 | `make vuln` | `govulncheck` (pinned version) over `./...`; needs the network. |
@@ -39,6 +40,12 @@ those, and they silently drop log fields. It then runs `tools/doccheck`,
 which fails on exported identifiers without a doc comment and on
 packages without a package comment (AGENTS.md § Code Quality, #537,
 #577); its package comment says what it does and does not check.
+
+A test whose code writes to the workspace (the error log, the activity
+log, build records) gives it a `t.TempDir()` root: `Config.RootPath`,
+`store.NewStorePaths(t.TempDir())`, the provider's root. An empty root
+resolves to the test package's own folder, and `make test-writes` fails
+on the `.aur-curator/` it leaves there (#588).
 
 ### The App golden file
 

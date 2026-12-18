@@ -187,6 +187,14 @@ type ToolDoneMsg struct {
 	Stderr string
 }
 
+// OpenErrorLogMsg asks App to open the error log in the pager: Nav Menu
+// entry 5 (#590). It is not a screen, so nothing goes into the history.
+type OpenErrorLogMsg struct{}
+
+// OpenActivityLogMsg asks App to open the activity log in the pager: Nav
+// Menu entry 6 (#590).
+type OpenActivityLogMsg struct{}
+
 // ToastMsg carries a transient notification string dispatched to App.
 type ToastMsg struct {
 	Text string

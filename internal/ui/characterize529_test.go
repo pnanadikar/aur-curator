@@ -101,11 +101,10 @@ func characterizeScript() []step {
 		// Stage 1: window size and keys.
 		{label: "window 140x40", msg: tea.WindowSizeMsg{Width: 140, Height: 40}},
 		key("j"),
-		// Stage 3: toasts and errors.
+		// Stage 3: toasts.
 		{label: "toast", msg: msgs.ToastMsg{Text: "hello"}},
 		{label: "clear stale toast", msg: clearToastMsg{id: 0}},
 		{label: "clear current toast", msgFn: func(a App) tea.Msg { return clearToastMsg{id: a.toastID} }},
-		{label: "error", msg: ErrorMsg{Err: errors.New("boom")}},
 		{label: "startup notice", msg: startupNoticeMsg{text: "Recovered 1 interrupted build"}},
 		{label: "tool done ok", msg: msgs.ToolDoneMsg{What: "Pager", Pkg: "pkg-a"}},
 		{label: "tool done failed", msg: msgs.ToolDoneMsg{What: "Diff tool", Pkg: "pkg-a", Err: errors.New("exit status 1"), Stderr: "first line\nlast line"}},
@@ -287,7 +286,7 @@ func describeOp(op Operation) string {
 func describeApp(a App) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "screen: %v history: %v\n", a.screen, a.history)
-	fmt.Fprintf(&b, "toast: %q (id %d) err: %v quitModal: %v\n", a.toast, a.toastID, a.err, a.quitConfirmActive)
+	fmt.Fprintf(&b, "toast: %q (id %d) quitModal: %v\n", a.toast, a.toastID, a.quitConfirmActive)
 	if a.ops.active != nil {
 		fmt.Fprintf(&b, "active: %s\n", describeOp(*a.ops.active))
 	} else {
@@ -299,7 +298,9 @@ func describeApp(a App) string {
 	}
 	fmt.Fprintf(&b, "pending: %v\n", pending)
 	for _, l := range a.operationsPanelLanes() {
-		fmt.Fprintf(&b, "lane: %+v\n", l)
+		// Reason (#581) only when set, so the lanes without one read as
+		// before it existed.
+		fmt.Fprintf(&b, "lane: %s\n", strings.Replace(fmt.Sprintf("%+v", l), " Reason:[]}", "}", 1))
 	}
 	b.WriteString("view:\n")
 	for _, l := range strings.Split(ansi.Strip(a.View()), "\n") {

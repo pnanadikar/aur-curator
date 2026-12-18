@@ -236,10 +236,10 @@ func (e *Engine) RunAnalyzers(ctx context.Context, pkgName domain.PackageName, e
 	// that found nothing (#410, domain.md § FindingsStatus).
 	findings, err := e.analyzers.Run(ctx, diff)
 	if err != nil {
-		return nil, fmt.Errorf("analysis of %s not saved: %w", pkgName, err)
+		return nil, fmt.Errorf("analysis not saved: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("analysis of %s not saved: %w", pkgName, err)
+		return nil, fmt.Errorf("analysis not saved: %w", err)
 	}
 
 	// The AUR check (#495). A failed read is recorded on the review and
@@ -248,7 +248,7 @@ func (e *Engine) RunAnalyzers(ctx context.Context, pkgName domain.PackageName, e
 	if e.aur != nil {
 		findings = append(findings, e.checkAUR(ctx, r)...)
 		if err := ctx.Err(); err != nil {
-			return nil, fmt.Errorf("analysis of %s not saved: %w", pkgName, err)
+			return nil, fmt.Errorf("analysis not saved: %w", err)
 		}
 	}
 
@@ -349,6 +349,7 @@ type FetchResult struct {
 	Before        string // upstream commit before the fetch (empty if not read)
 	After         string // upstream commit after the fetch (empty if not read)
 	EmptyResult   bool   // a commit read failed; no review step ran
+	ReadErr       error  // with EmptyResult: why the read failed (#580)
 	ReviewStarted bool   // a new review replaced the stored one (or none existed)
 	ReviewCommit  string // upstream commit of the current review after the review step; empty if no review step ran
 }
@@ -390,7 +391,7 @@ func fetchAndReview(ctx context.Context, g git.Provider, reviews *Engine, pkg do
 	// an error the git runner already labelled keeps its label.
 	timedOut := func(err error) error {
 		if parent.Err() == nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return fmt.Errorf("fetch %s: %w", pkg, git.Interrupted(ctx, err))
+			return git.Interrupted(ctx, err)
 		}
 		return err
 	}
@@ -411,7 +412,7 @@ func fetchAndReview(ctx context.Context, g git.Provider, reviews *Engine, pkg do
 
 	if beforeErr != nil || afterErr != nil {
 		trace.Log(ctx, "handoff", "to", "store", "from", "git", "via", "UpstreamCommit", "pkg", pkg)
-		return FetchResult{EmptyResult: true}, nil
+		return FetchResult{EmptyResult: true, ReadErr: errors.Join(beforeErr, afterErr)}, nil
 	}
 
 	res := FetchResult{Changed: before != after, Before: before, After: after}

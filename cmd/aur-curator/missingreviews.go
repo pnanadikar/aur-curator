@@ -71,14 +71,15 @@ func createReview(ctx context.Context, reviews missingReviewCreator, pkg domain.
 }
 
 // missingReviewsNotice is the startup notice for createMissingReviews:
-// what was created, and what could not be.
+// what was created, and what could not be. Only the TUI shows it (a
+// toast), so its pointer names the Nav Menu entry (#590).
 func missingReviewsNotice(created, failed []string) string {
 	var parts []string
 	if len(created) > 0 {
 		parts = append(parts, fmt.Sprintf("Created the missing review of %d package(s): %s", len(created), strings.Join(created, ", ")))
 	}
 	if len(failed) > 0 {
-		parts = append(parts, fmt.Sprintf("could not create the missing review of %s (see the error log; Fetch creates it)", strings.Join(failed, ", ")))
+		parts = append(parts, fmt.Sprintf("could not create the missing review of %s (see the error log, menu 5; Fetch creates it)", strings.Join(failed, ", ")))
 	}
 	return strings.Join(parts, "; ")
 }

@@ -21,7 +21,7 @@ Summary tab, for a package in the Merged state:
 aur-curator v1.2.0          Workspace: /home/pramod/repos/aur          Last Refresh: 19:07   ← App header
 Packages › duplicati-bin                                                                     ← breadcrumb
 ┌────────────────────────────────────────────────────────────────────────────────────────────┐
-│ [1] Packages   [2] Repository   [3] Settings   [4] Help   [q] Quit                         │
+│ [1] Packages [2] Repository [3] Settings [4] Help [5] Error Log [6] Activity Log [q] Quit  │
 │                                                                                            │
 │duplicati-bin  Lifecycle: Merged                                                            │
 │Commits Behind: 0  Status: Clean  Branch: master  Origin: https://gitserver.n/aur/dup...    │
@@ -65,9 +65,12 @@ pane. It holds the selected tab's content and fills the remaining height.
 ### 1. Nav Menu
 
 The same Nav Menu as the Dashboard, followed by a blank line. `[1]` jumps
-to the Dashboard. `[3]` is dimmed until the Settings screen exists. A Nav
+to the Dashboard. `[3]` is dimmed until the Settings screen exists. `[5]`
+and `[6]` open the error and activity logs in the pager
+(`tui-dashboard-wireframe.md` § 1, #590). A Nav
 Menu jump goes into the Back history, so `Esc` returns
-(`developer-guide.md` § Navigation, #533).
+(`developer-guide.md` § Navigation, #533). The Nav Menu is shown, and
+works, while the screen loads and after a failed load too (§ 9, #597).
 
 ### 2. Operation Failure Banner
 
@@ -77,6 +80,12 @@ open (for example a Fetch or Build), above the header:
 ```text
 ⚠ Build failed: <error>
 ```
+
+One row: a longer error is cut with `…`, keeping its pointer
+(`messages.md` P3). The kind is capitalised; the Operations lane's is
+not (`[fd] build failed: …`, #583). A Build failure reads `⚠ Build failed: A failure
+occurred in build(); <short hints> (see the Build Log)`
+(`domain.md` § Build, #581).
 
 It does not replace the screen's content. It clears when an operation on
 the package next succeeds, or when the screen is re-entered.
@@ -114,7 +123,9 @@ A field whose check failed shows `—`, never a guessed value.
 
 ### 5. Warning Rows
 
-One row per warning, under the stats row, each starting with `⚠`:
+One row per warning, under the stats row, each starting with `⚠`, in
+`messages.md` P5's look (#583): a failed check in the error style, local
+commits in the caution style:
 
 - a check that failed, e.g. `⚠ Could not check commits behind: <error>`
   (the field it feeds shows `—`). The build records are checks too: a
@@ -184,7 +195,7 @@ and status, read from the build record each time the log is read
 
 ```text
 a1b2c3d · 6 Nov 2026 20:13 · running · network for downloading only
-An update merged since (2e00dba) is not built yet.
+⚠ An update merged since (2e00dba) is not built yet.
 
 aur-curator: build environment: …
 aur-curator: network: for downloading only
@@ -213,7 +224,7 @@ Otherwise one of these lines, with no header:
 | `Build cancelled` | The requested build was cancelled |
 | `No log recorded for this build` | The build record has no log path |
 | `Build log is empty` | The build finished with an empty log |
-| `Could not load the build log: <error>` | Reading failed. Also written to the error log |
+| `⚠ Could not load the build log: <error>` | Reading failed, in the error style. Also written to the error log |
 
 The log's first line is written by aur-curator, not makepkg:
 `aur-curator: build environment:` followed by the names of the variables
@@ -289,7 +300,7 @@ previous one's records and files (#130, #352). Otherwise one of these lines:
 | --- | --- |
 | `Loading artifacts…` | The tab was just opened; the list is being read |
 | `No artifacts recorded for this package` | The read succeeded and the package has no artifacts |
-| `Could not load artifacts: <error>` | Reading failed. Also written to the error log |
+| `⚠ Could not load artifacts: <error>` | Reading failed, in the error style. Also written to the error log |
 
 If some artifact records cannot be read, the tab lists each unreadable record first, noting it may 
 belong to any package, then this package’s readable records (or the empty state). If the artifact 
@@ -311,8 +322,8 @@ in this order, against the build's commit:
 
 | Shown | When |
 | --- | --- |
-| `An update merged since (<commit>) is not built yet.` | Local `master` (HEAD) is not the build's commit. `<commit>` is HEAD |
-| `An update fetched since (<commit>) is not built yet.` | The review's upstream commit is not merged, and the review is not Rejected. `<commit>` is the upstream commit |
+| `⚠ An update merged since (<commit>) is not built yet.` | In the caution style (#583). Local `master` (HEAD) is not the build's commit. `<commit>` is HEAD |
+| `⚠ An update fetched since (<commit>) is not built yet.` | In the caution style. The review's upstream commit is not merged, and the review is not Rejected. `<commit>` is the upstream commit |
 
 Nothing is shown when the build is current, or for a fetched commit
 whose review is Rejected (the update was turned down, not left to
@@ -364,12 +375,24 @@ the compact bar leaves out: it is not cut to the screen width.
 
 | Situation | Shown |
 | --- | --- |
-| Loading | `Loading <package>…` |
-| The diff could not be loaded | The error, and `Esc Back` |
+| Loading | The Nav Menu, `Loading <package>…` and `Esc Back` |
+| The diff could not be loaded | The Nav Menu, `⚠` and the error, in the error style, and `Esc Back` |
+
+In both, `Esc` goes back and the Nav Menu works (`1`, `2`, `4`, `5`,
+`6`, `q`); no other key acts, `?` included, since the keys it lists act
+on a loaded package (#597). A failed load is also written to the error
+log (source `detail`), so `5` shows it; the screen shows the whole
+error, so it has no pointer.
+
+Going back to a Package Details that has not loaded (left while loading
+or after a failed load) loads it again: App routes its load to the
+active screen only, so a load that arrived while another screen showed
+is gone. For a failed load this is a retry (#597).
 
 Any other failed read does not fail the screen: it shows as `—` in its
 field plus a warning row (§ 5). A failed review read makes the state
-unknown (§ 3); Summary says `Could not read the review`, and Open Review
+unknown (§ 3); Summary says `⚠ Could not read the review` (error style),
+and Open Review
 is unavailable (#404).
 
 ---

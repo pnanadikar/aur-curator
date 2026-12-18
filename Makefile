@@ -15,7 +15,7 @@ FISH_COMPLETION_DIR := $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/fish/completions
 VERSION := $(shell git describe --tags --match 'v[0-9]*' --dirty --always)
 VERSION_LDFLAG := -X 'github.com/pramod/aur-curator/internal/version.Version=$(VERSION)'
 
-.PHONY: help build debug-build install uninstall test-build test-ui test test-race test-sandbox lint tracecheck doccheck vuln vet vet-all run fmt clean release
+.PHONY: help build debug-build install uninstall test-build test-ui test test-race test-writes test-sandbox lint tracecheck doccheck vuln vet vet-all run fmt clean release
 
 help:
 	@printf '%s\n' \
@@ -28,6 +28,7 @@ help:
 		'  test-ui      Run go test ./internal/ui/... -v' \
 		'  test         Run go test ./...' \
 		'  test-race    Run go test -race ./... (needs cgo: gcc from base-devel)' \
+		'  test-writes  Fail if a test left .aur-curator/ in the source tree (run by the test targets)' \
 		'  test-sandbox Build hostile fixture PKGBUILDs in the real sandbox (bwrap, makepkg; not as root)' \
 		'  lint         Run tracecheck and doccheck, then golangci-lint run ./... (gosec included)' \
 		'  tracecheck   Report trace.Log, activitylog.Log and procgroup.Run calls with unpaired key/value args' \
@@ -70,12 +71,27 @@ test-build: debug-build
 
 test-ui:
 	go test ./internal/ui/... -v
+	@$(MAKE) --no-print-directory test-writes
 
 test:
 	go test ./...
+	@$(MAKE) --no-print-directory test-writes
 
 test-race:
 	CGO_ENABLED=1 go test -race ./...
+	@$(MAKE) --no-print-directory test-writes
+
+# A test that runs workspace code with an empty root writes .aur-curator/
+# into its package's folder (#588). Tests give a t.TempDir() root; this
+# catches one that does not, after every test target. It also fails on a
+# folder left by an older run: delete it.
+test-writes:
+	@found=$$(find . -name .aur-curator -not -path './.git/*'); \
+	if [ -n "$$found" ]; then \
+		printf '%s\n' 'A test wrote a workspace into the source tree (#588):' $$found \
+			'Give the test a t.TempDir() root, then delete the folders above.' >&2; \
+		exit 1; \
+	fi
 
 # The adversarial fixtures of P5 (#496): real makepkg in the real bwrap.
 # They fail, never skip, when either is missing.

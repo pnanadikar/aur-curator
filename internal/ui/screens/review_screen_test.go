@@ -225,7 +225,7 @@ func TestReviewScreenSaveErrorStaysWithBanner582(t *testing.T) {
 	if model.Deciding() || model.err != nil {
 		t.Fatalf("deciding=%v err=%v, want neither", model.Deciding(), model.err)
 	}
-	if view := model.View(); !strings.Contains(view, "⚠ approve failed: ") || !strings.Contains(view, "save failed") {
+	if view := model.View(); !strings.Contains(view, "⚠ Approve failed: ") || !strings.Contains(view, "save failed") {
 		t.Fatalf("view lacks the banner:\n%s", view)
 	}
 	updated, _ = model.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -467,7 +467,7 @@ func TestReviewScreenViewFitsAllocatedHeight(t *testing.T) {
 		t.Fatalf("view height = %d, want %d\n%s", got, model.height, model.View())
 	}
 
-	model.opFailure = &opFailure{kind: "Run Analyzers", err: fmt.Errorf("boom")}
+	model.opFailure = &opFailure{kind: "analyze", err: fmt.Errorf("boom")}
 	model.syncLayout()
 	if got := lipgloss.Height(model.View()); got != model.height {
 		t.Fatalf("view height = %d with failure banner, want %d\n%s", got, model.height, model.View())

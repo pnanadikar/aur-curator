@@ -729,7 +729,7 @@ passed, never their values. aur-curator's other lines all start with
   the network. On every such failure, not only on a recognised network
   error: no pattern covers every tool, and some failures (a checksum
   list fetched at the top level) show none. The same text ends the
-  build's error;
+  build's error, for the logs; on screen it is short (below);
 - `aur-curator: unknown public key <key IDs>: either your copy of
   <fingerprints> is out of date …, or the file is signed by a key not in
   validpgpkeys …`, after makepkg's output, when makepkg failed with
@@ -742,8 +742,32 @@ passed, never their values. aur-curator's other lines all start with
   ID is in none of their copies: the copy predates the subkey that
   signed, or the signer is another key. The line names both and how to
   refresh a key; aur-curator never fetches or refreshes one. The same
-  text ends the build's error. It is matched on makepkg's English
-  output: in another language makepkg's own message is all there is.
+  text ends the build's error, for the logs; on screen it is short
+  (below). It is matched on makepkg's English output: in another
+  language makepkg's own message is all there is.
+
+**A failed build's message (#581).** The error log and the activity log
+get the whole error: the step, makepkg's exit, the last 200 characters
+of its stderr and the full hints. The Operations lane and the banner get
+one row: makepkg's last `==> ERROR:` line, without that mark (its last
+stderr line is nearly always `Aborting...`, which says nothing); with no
+such line, its last stderr line that is not `Aborting...`; then each
+hint's short form; then `(see the Build Log)`:
+
+```text
+[fd] build failed: A failure occurred in build(); no network: if it needs it, check why, then add fd to buildNetwork (see the Build Log)
+```
+
+| Hint | Short form |
+| --- | --- |
+| no network (#522) | `no network: if it needs it, check why, then add <name> to buildNetwork` |
+| unknown public key (#514) | `unknown key <key IDs>: stale copy (refresh it) or another signer (check before trusting)` |
+
+A step other than the build names itself first (`downloading the
+sources: One or more PGP signatures could not be verified!`,
+`reading the PKGBUILD: …`). Cut to fit, makepkg's line goes first, then
+the hints; the pointer stays (`messages.md` P3). Like #514's hint, the
+`==> ERROR:` match is on makepkg's English.
 
 **What a build no longer has.**
 

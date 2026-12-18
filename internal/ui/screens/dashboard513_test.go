@@ -200,7 +200,7 @@ func TestDashboardSkippedState513(t *testing.T) {
 	if fmt.Sprint(m.Skipped()) != "[a b]" {
 		t.Errorf("Skipped() = %v, want [a b]", m.Skipped())
 	}
-	if got, want := m.View(), "No packages loaded: 2 left out (see the error log).\n"; got != want {
+	if got, want := m.View(), "No packages loaded: 2 left out (see the error log, menu 5).\n"; got != want {
 		t.Errorf("View() = %q, want %q", got, want)
 	}
 

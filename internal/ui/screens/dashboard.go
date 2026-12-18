@@ -124,6 +124,9 @@ type DashboardModel struct {
 	loading     bool
 	allData     bool
 	lastRefresh time.Time // the last successful package-list load (#532)
+	// aurInFlight counts AUR checks started and not yet answered: two
+	// quick r presses stay "checking" until both are back (#580).
+	aurInFlight int
 	lastHeight  int
 	width       int
 
@@ -418,6 +421,7 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 			cmds = append(cmds, wantSnapshotCmd(traceCtx, pkg))
 		}
 		cmds = append(cmds, m.loadAURUpdatesCmd(traceCtx, msg.Packages))
+		m.aurInFlight++ // #580: every check answers with one AURUpdateMsg
 		return m, tea.Batch(cmds...)
 
 	case msgs.SnapshotLoadedMsg:
@@ -435,6 +439,9 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 
 	case msgs.AURUpdateMsg:
 		trace.Log(msg.TraceCtx, "msg", "type", "AURUpdateMsg", "pairCount", len(msg.Pairs))
+		if m.aurInFlight > 0 {
+			m.aurInFlight--
+		}
 		m.aurChecked = true
 		m.aurCheckErr = msg.Err
 		m.aurUpdates = msg.Pairs
@@ -576,6 +583,10 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 			return m, func() tea.Msg {
 				return msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true}
 			}
+		case "5":
+			return m, func() tea.Msg { return msgs.OpenErrorLogMsg{} }
+		case "6":
+			return m, func() tea.Msg { return msgs.OpenActivityLogMsg{} }
 		case "q", "Q":
 			ctx := trace.Start(context.Background(), "nav_quit")
 			trace.Log(ctx, "key", "action", "nav", "target", "quit")
@@ -669,6 +680,13 @@ func (m DashboardModel) RecommendedSize(terminalHeight int) (lines, cols int) {
 	return lines, cols
 }
 
+// AURChecking reports whether an AUR check is running: started after a
+// package-list load (at start and on r) and not yet answered. The status
+// bar shows "Checking the AUR…" while it is true (#580).
+func (m DashboardModel) AURChecking() bool {
+	return m.aurInFlight > 0
+}
+
 // LastRefresh is when the package list last loaded successfully, at start
 // or on R; zero before the first load (#532).
 func (m DashboardModel) LastRefresh() time.Time {
@@ -685,7 +703,7 @@ func (m DashboardModel) View() string {
 	}
 	if len(m.packages) == 0 {
 		if n := len(m.skipped); n > 0 {
-			return fmt.Sprintf("No packages loaded: %d left out (see the error log).\n", n)
+			return fmt.Sprintf("No packages loaded: %d left out (see the error log, menu 5).\n", n)
 		}
 		return "No curated packages found.\n"
 	}

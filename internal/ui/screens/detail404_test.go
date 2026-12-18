@@ -171,7 +171,10 @@ func TestDetailWarningRows404(t *testing.T) {
 		"Could not check commits behind: x",
 		"2 local commit(s) not on upstream",
 	}
-	got := m.warnings()
+	var got []string
+	for _, w := range m.warnings() {
+		got = append(got, w.text)
+	}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("warnings = %q, want %q", got, want)
 	}
@@ -186,7 +189,7 @@ func TestDetailWarningRows404(t *testing.T) {
 func TestDetailReloadsAfterEveryResult404(t *testing.T) {
 	results := map[string]tea.Msg{
 		"completed": msgs.OperationCompletedMsg{OpID: "yay"},
-		"failed":    msgs.OperationFailedMsg{OpID: "yay", Kind: "Build", Err: errors.New("makepkg exited 4")},
+		"failed":    msgs.OperationFailedMsg{OpID: "yay", Kind: "build", Err: errors.New("makepkg exited 4")},
 		"cancelled": msgs.OperationCancelledMsg{OpID: "yay"},
 		"decision":  msgs.DecisionSavedMsg{Pkg: "yay", Event: "approve"},
 	}
@@ -217,7 +220,7 @@ func TestDetailReloadsAfterEveryResult404(t *testing.T) {
 
 	others := map[string]tea.Msg{
 		"completed": msgs.OperationCompletedMsg{OpID: "paru"},
-		"failed":    msgs.OperationFailedMsg{OpID: "paru", Kind: "Build", Err: errors.New("x")},
+		"failed":    msgs.OperationFailedMsg{OpID: "paru", Kind: "build", Err: errors.New("x")},
 		"cancelled": msgs.OperationCancelledMsg{OpID: "paru"},
 		"decision":  msgs.DecisionSavedMsg{Pkg: "paru", Event: "approve"},
 	}

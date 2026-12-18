@@ -24,13 +24,13 @@ func TestStatusWarningAUR582(t *testing.T) {
 		aurFailed       []domain.PackageName
 		want            string
 	}{
-		{"whole check", nil, nil, true, nil, "AUR check failed (see the error log)"},
-		{"packages", nil, nil, false, pkgs("yay", "paru"), "AUR check failed: yay, paru (see the error log)"},
-		{"packages, more than three", nil, nil, false, pkgs("a", "b", "c", "d", "e"), "AUR check failed: a, b, c, +2 more (see the error log)"},
-		{"whole check wins", nil, nil, true, pkgs("yay"), "AUR check failed (see the error log)"},
-		{"after a failed read", nil, pkgs("units"), true, nil, "Could not read: units (see the error log); AUR check failed (see the error log)"},
+		{"whole check", nil, nil, true, nil, "AUR check failed"},
+		{"packages", nil, nil, false, pkgs("yay", "paru"), "AUR check failed: yay, paru"},
+		{"packages, more than three", nil, nil, false, pkgs("a", "b", "c", "d", "e"), "AUR check failed: a, b, c, +2 more"},
+		{"whole check wins", nil, nil, true, pkgs("yay"), "AUR check failed"},
+		{"after a failed read", nil, pkgs("units"), true, nil, "Could not read: units; AUR check failed"},
 		{"all three", pkgs("x"), pkgs("units"), false, pkgs("yay"),
-			"1 package not loaded (see the error log): x; could not read: units (see the error log); AUR check failed: yay (see the error log)"},
+			"1 package not loaded: x; could not read: units; AUR check failed: yay"},
 	}
 	for _, tt := range tests {
 		if got := statusWarning(tt.skipped, tt.failed, tt.aurWhole, tt.aurFailed); got != tt.want {
@@ -50,14 +50,14 @@ func TestStatusBarNamesAURCheckFailures582(t *testing.T) {
 		lines := strings.Split(a.View(), "\n")
 		return lines[len(lines)-1]
 	}
-	if got := lastLine(); strings.Contains(got, "AUR") {
+	if got := lastLine(); strings.Contains(got, "AUR check failed") {
 		t.Fatalf("status bar = %q before any check", got)
 	}
 
 	a = updateApp(t, a, msgs.AURUpdateMsg{Err: errors.New("aur.archlinux.org: timeout"), TraceCtx: context.Background()})
 	for _, screen := range []msgs.Screen{msgs.ScreenDashboard, msgs.ScreenHelp} {
 		a.screen = screen
-		if got, want := lastLine(), "⚠ AUR check failed (see the error log)"; !strings.Contains(got, want) {
+		if got, want := lastLine(), "⚠ AUR check failed (see the error log, menu 5)"; !strings.Contains(got, want) {
 			t.Errorf("screen %v: status bar = %q, want %q", screen, got, want)
 		}
 	}
@@ -67,7 +67,7 @@ func TestStatusBarNamesAURCheckFailures582(t *testing.T) {
 		{Pkg: "paru", ReviewedCommit: "a", AURCommit: "a"},
 		{Pkg: "yay", ReviewedCommit: "a", AURCommitErr: errors.New("git ls-remote: timed out")},
 	}, TraceCtx: context.Background()})
-	if got, want := lastLine(), "⚠ AUR check failed: yay (see the error log)"; !strings.Contains(got, want) {
+	if got, want := lastLine(), "⚠ AUR check failed: yay (see the error log, menu 5)"; !strings.Contains(got, want) {
 		t.Errorf("status bar = %q, want %q", got, want)
 	}
 
@@ -75,7 +75,7 @@ func TestStatusBarNamesAURCheckFailures582(t *testing.T) {
 		{Pkg: "paru", ReviewedCommit: "a", AURCommit: "a"},
 		{Pkg: "yay", ReviewedCommit: "a", AURCommit: "a"},
 	}, TraceCtx: context.Background()})
-	if got := lastLine(); strings.Contains(got, "AUR") {
+	if got := lastLine(); strings.Contains(got, "AUR check failed") {
 		t.Errorf("status bar = %q after a check that succeeded", got)
 	}
 }

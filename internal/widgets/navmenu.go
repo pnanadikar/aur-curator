@@ -15,13 +15,16 @@ type NavItem struct {
 	Live  bool
 }
 
-// DefaultNavItems returns the standard five navigation menu items.
+// DefaultNavItems returns the standard navigation menu items. 5 and 6 open
+// the logs in the pager rather than a screen (#590).
 func DefaultNavItems() []NavItem {
 	return []NavItem{
 		{Key: "1", Label: "Packages", Live: true},
 		{Key: "2", Label: "Repository", Live: true},
 		{Key: "3", Label: "Settings", Live: false},
 		{Key: "4", Label: "Help", Live: true},
+		{Key: "5", Label: "Error Log", Live: true},
+		{Key: "6", Label: "Activity Log", Live: true},
 		{Key: "q", Label: "Quit", Live: true},
 	}
 }
@@ -49,8 +52,9 @@ func WrapScreenBody(width int, content string) string {
 	return theme.SectionBorderStyle().Width(w).Render(content)
 }
 
-// RenderNavMenu renders the standard 5-item navigation menu bar.
-// The items are: [1] Packages, [2] Repository, [3] Settings, [4] Help, [q] Quit.
+// RenderNavMenu renders the navigation menu bar: [1] Packages,
+// [2] Repository, [3] Settings, [4] Help, [5] Error Log, [6] Activity Log,
+// [q] Quit.
 // The caller determines which chips are live/dimmed based on the current screen.
 func RenderNavMenu(items []NavItem) string {
 	var parts []string

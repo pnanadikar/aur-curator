@@ -59,8 +59,8 @@ func TestReplacedNoticeText399(t *testing.T) {
 
 func TestReviewChangedText399(t *testing.T) {
 	tests := []struct{ version, commit, want string }{
-		{"12.5-1", "2222222bbbb", "The review changed while you were viewing it (now 12.5-1, 2222222). Nothing was recorded. The screen has been reloaded — review the new changes and decide again."},
-		{"", "2222222bbbb", "The review changed while you were viewing it (now 2222222). Nothing was recorded. The screen has been reloaded — review the new changes and decide again."},
+		{"12.5-1", "2222222bbbb", "the review changed (now 12.5-1, 2222222); nothing was recorded — check the new changes"},
+		{"", "2222222bbbb", "the review changed (now 2222222); nothing was recorded — check the new changes"},
 	}
 	for _, tt := range tests {
 		if got := reviewChangedText(tt.version, tt.commit); got != tt.want {
@@ -202,8 +202,8 @@ func TestFirstLoadNoToast399(t *testing.T) {
 // reloads, then shows the banner naming the new version and commit.
 func TestRefusalBanner399(t *testing.T) {
 	tests := []struct{ version, want string }{
-		{"12.5-1", "The review changed while you were viewing it (now 12.5-1, 2222222). Nothing was recorded. The screen has been reloaded — review the new changes and decide again."},
-		{"", "The review changed while you were viewing it (now 2222222). Nothing was recorded. The screen has been reloaded — review the new changes and decide again."},
+		{"12.5-1", "the review changed (now 12.5-1, 2222222); nothing was recorded — check the new changes"},
+		{"", "the review changed (now 2222222); nothing was recorded — check the new changes"},
 	}
 	for _, tt := range tests {
 		m, _ := newScreen399(t, fakeGitProvider{}, review399B(), review399A(), domain.WorkspaceConfig{})

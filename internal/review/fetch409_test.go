@@ -62,10 +62,10 @@ func TestFetchAndReviewTimeout409(t *testing.T) {
 	}{
 		{name: "fetch hangs", timeout: short,
 			parent: func() (context.Context, context.CancelFunc) { return context.WithCancel(context.Background()) },
-			want:   "fetch pkg: timed out after 20ms"},
+			want:   "timed out after 20ms"},
 		{name: "commit read after fetch times out", timeout: short, fetchSucceeds: true,
 			parent: func() (context.Context, context.CancelFunc) { return context.WithCancel(context.Background()) },
-			want:   "fetch pkg: timed out after 20ms"},
+			want:   "timed out after 20ms"},
 		{name: "caller cancels", timeout: time.Hour,
 			parent: func() (context.Context, context.CancelFunc) {
 				ctx, cancel := context.WithCancel(context.Background())

@@ -127,8 +127,7 @@ See: `developer-guide.md` § Operations Queue
 The panel at the bottom of the TUI. Its four lanes (Fetch, Analyze,
 Build, Publish) each show the last Operation of their kinds, its status
 and its last log line; Merge reports in the Fetch lane, Confirm in the
-Publish lane. The Status Bar below it shows the active Operation and
-how many are pending.
+Publish lane. The Status Bar below it shows how many are pending.
 
 See: `tui-dashboard-wireframe.md`
 

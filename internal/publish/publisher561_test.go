@@ -133,7 +133,7 @@ func TestPublish561_Unreadable(t *testing.T) {
 	}
 
 	err := p.Publish(context.Background(), "mypkg")
-	if err == nil || !strings.Contains(err.Error(), "publish: read ") || strings.Contains(err.Error(), "not the file that was built") {
+	if err == nil || !strings.HasPrefix(err.Error(), "read ") || strings.Contains(err.Error(), "not the file that was built") {
 		t.Fatalf("error = %v, want a read error", err)
 	}
 	assertRepoNames(t, repo)

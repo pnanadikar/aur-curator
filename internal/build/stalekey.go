@@ -70,3 +70,10 @@ func staleKeyHint(ids, keys []string) string {
 	return fmt.Sprintf("unknown public key %s: either your copy of %s is out of date (upstream signs with a newer subkey; check the key, then refresh it: gpg --refresh-keys %s, or the upstream's documented method), or the file is signed by a key not in validpgpkeys (check the source before trusting it)",
 		strings.Join(ids, ", "), strings.Join(keys, " or "), strings.Join(keys, " "))
 }
+
+// staleKeyShort is staleKeyHint's short form, for the one row on screen:
+// both causes and the trust warning stay; the fingerprints and the
+// command are in the Build Log (domain.md § Build, #581).
+func staleKeyShort(ids []string) string {
+	return fmt.Sprintf("unknown key %s: stale copy (refresh it) or another signer (check before trusting)", strings.Join(ids, ", "))
+}

@@ -24,6 +24,10 @@ The Nav Menu, on every screen except Review:
 
 - `1` Packages (the Dashboard), `2` Repository (Repository Status),
   `4` Help; `3` Settings is not available yet
+- `5` Error Log (`<rootPath>/.aur-curator/errors.log`) and `6` Activity
+  Log (`activityLogPath`, by default in the same folder): open the log in
+  your pager (`$PAGER`, else `less -R`), at the first line; quit the
+  pager to come back. An empty log opens nothing.
 - `q`: quit, asked first as above
 
 And:
@@ -68,7 +72,7 @@ A version that cannot be read is left out.
 When something about a package could not be read (its clone, its
 review, a build record), State starts with `⚠`, and the status bar
 names the package: `⚠ Could not read: …`. Open the package to see each
-failure; the error log has the errors.
+failure; the error log (menu 5) has the errors.
 
 - `⚠ unknown`: a read the state depends on failed, so the state is not
   known. Merge, Build, Confirm and Publish are unavailable until a

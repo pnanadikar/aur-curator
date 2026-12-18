@@ -84,7 +84,8 @@ func checkHeader507(t *testing.T, content, header, note string) {
 	lines := strings.Split(content, "\n")
 	want := []string{header}
 	if note != "" {
-		want = append(want, note)
+		// Worth a look: ⚠ before the note (messages.md P5, #583).
+		want = append(want, "⚠ "+note)
 	}
 	want = append(want, "")
 	if len(lines) < len(want) {

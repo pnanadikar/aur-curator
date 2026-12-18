@@ -473,7 +473,9 @@ func (e *Engine) recordFailure(ctx context.Context, pkgName domain.PackageName,
 		trace.Log(ctx, "record-failure", "pkg", string(pkgName), "buildID", string(build.ID), "status", "save_failed", "error", err.Error())
 	}
 
-	return build, fmt.Errorf("build failed: %w", cause)
+	// Not wrapped "build failed": the lane and the banner name the kind
+	// (messages.md P4, #581).
+	return build, cause
 }
 
 // failAfterArtifacts records a build as failed when it could not be fully

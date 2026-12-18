@@ -332,7 +332,7 @@ func TestMergeAlreadyContainedWithLocalCommitsDoesNotPush(t *testing.T) {
 
 func TestNotFastForwardErrorMessage(t *testing.T) {
 	e := &NotFastForwardError{Package: "yay", Commit: "0123456789abcdef", LocalCommits: 3}
-	want := "merge yay: master has 3 local commit(s) not in reviewed commit 0123456; fast-forward impossible — resolve in git (rebase or reset) and retry"
+	want := "master has 3 local commit(s) not in reviewed commit 0123456; fast-forward impossible — resolve in git (rebase or reset) and retry"
 	if e.Error() != want {
 		t.Fatalf("got %q\nwant %q", e.Error(), want)
 	}

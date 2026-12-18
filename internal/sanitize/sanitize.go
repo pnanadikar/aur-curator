@@ -50,28 +50,13 @@ func stripControl(s string) string {
 	return b.String()
 }
 
-// ForMessage strips control characters, collapses newlines to spaces, and
-// truncates to the last 200 runes for display in UI components and logs.
-// Truncating from the tail preserves the most diagnostically valuable content,
-// since build and command errors conventionally appear at the end of stderr.
+// ForMessage is OneLine, trimmed and truncated to the last 200 runes,
+// for embedding command output in an error that the logs keep.
+// Truncating from the tail preserves the most diagnostically valuable
+// content, since build and command errors conventionally appear at the
+// end of stderr.
 func ForMessage(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-
-	for _, r := range s {
-		if unicode.IsControl(r) {
-			if r == '\n' || r == '\r' {
-				if b.Len() > 0 && b.String()[b.Len()-1] != ' ' {
-					b.WriteByte(' ')
-				}
-			}
-			continue
-		}
-		b.WriteRune(r)
-	}
-
-	cleaned := strings.TrimSpace(b.String())
-
+	cleaned := strings.TrimSpace(OneLine(s))
 	runes := []rune(cleaned)
 	if len(runes) > 200 {
 		var sb strings.Builder
@@ -82,6 +67,30 @@ func ForMessage(s string) string {
 		return sb.String()
 	}
 	return cleaned
+}
+
+// OneLine strips control characters, tabs included, so s shows on one
+// screen row (messages.md P3, #581): a newline or carriage return becomes
+// a space, unless the text so far ends in one (a leading newline too:
+// FitLine joins parts one line each). Other spaces are kept,
+// leading and trailing ones included.
+func OneLine(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			if r == '\n' || r == '\r' {
+				if b.Len() == 0 || b.String()[b.Len()-1] != ' ' {
+					b.WriteByte(' ')
+				}
+			}
+			continue
+		}
+		b.WriteRune(r)
+	}
+
+	return b.String()
 }
 
 // Segment is a run of text as ForReview splits it. An Escaped segment is

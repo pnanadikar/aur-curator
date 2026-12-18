@@ -92,9 +92,9 @@ func renderAURLines(r *domain.Review) string {
 	if len(lines) == 0 {
 		return ""
 	}
-	style := theme.DimmedStyle()
 	if !ok {
-		style = theme.ErrorStyle()
+		// The read failed: a failure's look (messages.md P5, #583).
+		return theme.ErrorStyle().Render("⚠ " + strings.Join(lines, "\n"))
 	}
-	return style.Render(strings.Join(lines, "\n"))
+	return theme.DimmedStyle().Render(strings.Join(lines, "\n"))
 }
