@@ -1,37 +1,19 @@
-// Package debug is the --debug-log logger: namespaced lines for
-// developers, written only when the flag is given, a no-op otherwise.
-// User-facing failures go to internal/errorlog instead.
+// Package debug writes developers' namespaced notes: DEBUG records in the
+// debug log, only when it is open (internal/applog, #601); a no-op
+// otherwise. User-facing failures go to internal/errorlog instead.
 package debug
 
 import (
 	"fmt"
-	"io"
-	"sync"
+
+	"github.com/pramod/aur-curator/internal/applog"
 )
 
-var logger = &debugLog{}
-
-type debugLog struct {
-	mu      sync.Mutex
-	w       io.Writer
-	enabled bool
-}
-
-// Set enables the logger with the given writer.
-func Set(w io.Writer) {
-	logger.mu.Lock()
-	defer logger.mu.Unlock()
-	logger.w = w
-	logger.enabled = true
-}
-
-// Logf writes a namespaced log line. No-op when disabled.
+// Logf writes one DEBUG record: the formatted message as "msg", with tag
+// as "tag". No-op when the debug log is not open.
 func Logf(tag, format string, args ...any) {
-	logger.mu.Lock()
-	defer logger.mu.Unlock()
-	if !logger.enabled || logger.w == nil {
+	if !applog.DebugEnabled() {
 		return
 	}
-	s := fmt.Sprintf("[%s] "+format, append([]any{tag}, args...)...)
-	_, _ = logger.w.Write([]byte(s + "\n"))
+	applog.Debug(applog.Fields{}, fmt.Sprintf(format, args...), "tag", tag)
 }

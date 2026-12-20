@@ -72,8 +72,8 @@ func GiteaTokenSource(path string) string {
 //     it)
 //   - rootPath, repositoryPath, giteaBaseURL or giteaOrg is absent or
 //     blank
-//   - rootPath, repositoryPath or a set activityLogPath is not absolute
-//     after a leading ~ is expanded
+//   - rootPath or repositoryPath is not absolute after a leading ~ is
+//     expanded
 //   - repositoryPath and rootPath are the same, or one is inside the other
 //   - giteaBaseURL is not an http(s) URL with a host, or giteaOrg has a /
 //   - giteaBaseURL is http:// to a host other than this machine: every
@@ -85,14 +85,14 @@ func GiteaTokenSource(path string) string {
 //   - builderBackend is set to anything but "makepkg"
 //   - a buildNetwork entry is not a valid package name (#522)
 //
-// Load warns on stderr, and carries on, for any other unknown key, and
+// Load warns on stderr, and carries on, for any other unknown key (among
+// them activityLogPath, removed by #602; its value is not checked), and
 // when the token comes from the file and the file is group- or
 // world-readable or its permissions cannot be read.
 //
 // Every string value is trimmed; paths are cleaned. Defaults:
 //   - BuilderBackend: "makepkg"
 //   - RepoDBName: "custom.db.tar.gz"
-//   - ActivityLogPath: <RootPath>/.aur-curator/activity.log
 //   - AutoMerge, AutoAnalyzeAfterImport: false
 //   - BuildNetwork: none; a name listed twice is kept once
 //
@@ -136,7 +136,7 @@ func Load(path string) (domain.WorkspaceConfig, error) {
 
 	for _, v := range []*string{
 		&cfg.RootPath, &cfg.RepositoryPath, &cfg.BuilderBackend, &cfg.RepoDBName,
-		&cfg.GiteaBaseURL, &cfg.GiteaOrg, &cfg.ActivityLogPath,
+		&cfg.GiteaBaseURL, &cfg.GiteaOrg,
 	} {
 		*v = strings.TrimSpace(*v)
 	}
@@ -163,11 +163,7 @@ func Load(path string) (domain.WorkspaceConfig, error) {
 	}{
 		{"rootPath", &cfg.RootPath},
 		{"repositoryPath", &cfg.RepositoryPath},
-		{"activityLogPath", &cfg.ActivityLogPath},
 	} {
-		if *p.v == "" {
-			continue // only activityLogPath can be empty here; defaulted below
-		}
 		abs, err := absPath(*p.v)
 		if err != nil {
 			return domain.WorkspaceConfig{}, fmt.Errorf("config: %s: %w (file: %s)", p.key, err, path)
@@ -210,9 +206,6 @@ func Load(path string) (domain.WorkspaceConfig, error) {
 	}
 	if strings.Contains(cfg.RepoDBName, "/") || !strings.HasSuffix(cfg.RepoDBName, repoDBSuffix) || cfg.RepoDBName == repoDBSuffix {
 		return domain.WorkspaceConfig{}, fmt.Errorf("config: repoDBName must be a file name ending in %s, e.g. custom%s, got %q (file: %s)", repoDBSuffix, repoDBSuffix, cfg.RepoDBName, path)
-	}
-	if cfg.ActivityLogPath == "" {
-		cfg.ActivityLogPath = filepath.Join(cfg.RootPath, ".aur-curator", "activity.log")
 	}
 	nets, err := buildNetwork(cfg.BuildNetwork)
 	if err != nil {

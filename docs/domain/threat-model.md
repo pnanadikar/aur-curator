@@ -186,7 +186,10 @@ for and what they leave open.
 - **What the build sees:** an empty root with only `/usr`, `/etc`,
   `/opt`, `/sys` and `/var/lib/pacman` added read-only; empty tmpfs
   mounts at `/tmp`, `/var/tmp`, `/run` and `$HOME`; its own workspace
-  writable; the config file and `activityLogPath` unreadable;
+  writable; the config file unreadable; the logs absent with the rest
+  of `rootPath`, since they are under its `.aur-curator/` (the self-test
+  proves `rootPath` holds only the path down to the workspace; since
+  #602 the logs have no mask of their own);
   read-only copies of the user's makepkg configuration file and of a
   keybox holding only the PKGBUILD's `validpgpkeys`.
 - **Why `/run` and not only `/run/user/<uid>`:** a read-only bind does
@@ -222,10 +225,11 @@ for and what they leave open.
   `nobody` in the user namespace but still grant access), so inside
   `/usr`, `/etc`, `/opt`, `/sys` and `/var/lib/pacman` it reads
   whatever the user can: world-readable system files, and anything
-  there readable through the user's groups or owned by the user. A
-  `--trace` or `--debug-log` file is readable only if given a path in
-  one of those trees, until both flags write to fixed files under
-  `.aur-curator/` (#510, v2).
+  there readable through the user's groups or owned by the user.
+  Every log is under `.aur-curator/` since v2 (#510), hidden with
+  `rootPath`. An activity log left from before v2 at an
+  `activityLogPath` in one of those trees is readable: the key and its
+  mask are gone (#602), and the release notes say to move or delete it.
 
 ### The network
 
@@ -288,7 +292,7 @@ format, so each can ship as a v1.x minor release.
 | P2 | **Analyzer scope.** The Shell analyzer scans every added PKGBUILD line, not three function bodies: top-level code runs when `makepkg` sources the file, and `pkgver()`, `check()` and `package_*()` run at build time. The Findings tab says that analyzers scan added lines and that the diff is the review (#474) | small | § Analyzer gaps, the first |
 | P3 | **No silent Low.** A test that every category an analyzer emits is in the severity table; an unmapped category resolves to High, is written to the error log and is reported to the user as an internal inconsistency (#475) | small | `risk-analysis.md` § Unmapped categories |
 | P4 | **Signals from the existing PKGBUILD parser,** each Medium: `.install` added or changed; a key added to `validpgpkeys`, with or without one removed; an entry added to `depends`, `makedepends`, `checkdepends` or `optdepends`. Medium becomes reachable (#23) (#476) | small–medium | S1, S5, S7, I1, in part |
-| P5 | **Sandboxed build** (bwrap, #496, v1.4): an empty root with only `/usr`, `/etc`, `/opt`, `/sys` and `/var/lib/pacman` added read-only, so everything else (`/home`, `/mnt`, `/srv`, `/var/log`, `rootPath`, `repositoryPath`, any other mount) is absent; only the build's workspace writable; `$HOME`, `/run`, `/tmp` and `/var/tmp` on empty tmpfs mounts; the config file and activity log hidden; a keybox of the PKGBUILD's `validpgpkeys` read-only; an allowlisted environment; a fresh session keyring; separate namespaces; `no_new_privs`; no nested user namespaces. A self-test before every build and as `check` 4. If the sandbox cannot be set up or the self-test fails, the build fails; there is no unsandboxed fallback. Adversarial fixture builds that try to read a dummy secret, write `rootPath` and `repositoryPath`, read the token, run `sudo -n`, connect to a socket, read the session keyring and create a user namespace, each expected to fail (§ The Sandbox) | medium–high | B1, B2, B3, B6; B5 but abstract sockets |
+| P5 | **Sandboxed build** (bwrap, #496, v1.4): an empty root with only `/usr`, `/etc`, `/opt`, `/sys` and `/var/lib/pacman` added read-only, so everything else (`/home`, `/mnt`, `/srv`, `/var/log`, `rootPath`, `repositoryPath`, any other mount) is absent; only the build's workspace writable; `$HOME`, `/run`, `/tmp` and `/var/tmp` on empty tmpfs mounts; the config file hidden, and the logs with the rest of `rootPath`; a keybox of the PKGBUILD's `validpgpkeys` read-only; an allowlisted environment; a fresh session keyring; separate namespaces; `no_new_privs`; no nested user namespaces. A self-test before every build and as `check` 4. If the sandbox cannot be set up or the self-test fails, the build fails; there is no unsandboxed fallback. Adversarial fixture builds that try to read a dummy secret, write `rootPath` and `repositoryPath`, read the token, run `sudo -n`, connect to a socket, read the session keyring and create a user namespace, each expected to fail (§ The Sandbox) | medium–high | B1, B2, B3, B6; B5 but abstract sockets |
 | P6 | **Network for fetching only** (#522, v1.6.0): the download with the network, the build without; `buildNetwork` for a package that needs it throughout (§ The network). A package that needed the network fails until it is listed; shipped as a minor release with a "before upgrading" note | medium | B4; B5's abstract sockets |
 | P7 | **Confirm inspector** (#525, v1.7): read each artifact without extracting it, in the sandbox; list setuid and setgid files, `.INSTALL`, pacman hooks, systemd units, sudoers, sysusers and tmpfiles, udev and polkit rules, other files under `/etc`, entries not owned by root and unusual entries, with the archive's sha256, on the Artifacts tab and in a modal at Confirm. Informational, never blocking; nothing stored | medium | I2, B8 |
 

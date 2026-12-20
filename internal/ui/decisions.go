@@ -74,7 +74,7 @@ func (a App) requestDecision(req msgs.DecisionRequestedMsg) (App, tea.Cmd) {
 	if a.decision.busy() {
 		// Not started, so nothing ends: a DecisionRefusedMsg, which never
 		// reaches onDecisionSaved (#554).
-		trace.Log(req.TraceCtx, "decision", "status", "refused", "reason", "busy", "pkg", req.Pkg)
+		trace.Log(req.TraceCtx, "decision", "status", "refused", "reason", "busy")
 		err := errors.New("another decision is still being saved; try again")
 		event := decisionEvent(req.Status)
 		return a, func() tea.Msg {
@@ -82,7 +82,7 @@ func (a App) requestDecision(req msgs.DecisionRequestedMsg) (App, tea.Cmd) {
 		}
 	}
 	if kind, busy := a.packageBusy(req.Pkg); busy {
-		trace.Log(req.TraceCtx, "decision", "status", "held", "pkg", req.Pkg, "op", kind.String())
+		trace.Log(req.TraceCtx, "decision", "status", "held", "kind", kind.String())
 		a.decision.held = &req
 		return a.setToast(fmt.Sprintf("Saving your decision when %s finishes", kindTitle(kind)))
 	}
@@ -100,31 +100,30 @@ func (a App) startDecision(req msgs.DecisionRequestedMsg) (App, tea.Cmd) {
 }
 
 // recordDecisionCmd saves req with RecordDecision and logs it: the activity
-// log for a saved decision, and both logs for one that failed, whether
-// refused because the review changed (#399) or not (#582).
+// log for a saved decision, the error log for one that failed, whether
+// refused because the review changed (#399) or not (#582); a failure is
+// not activity (#609).
 func (a App) recordDecisionCmd(req msgs.DecisionRequestedMsg) tea.Cmd {
 	engine := a.deps.Reviews
-	cfg := a.deps.Config
-	ctx := req.TraceCtx
+	ctx := trace.WithPackage(req.TraceCtx, req.Pkg) // its records name the package (#607)
 	event := decisionEvent(req.Status)
 	return func() tea.Msg {
 		// failed logs a save that failed and returns its result. A refusal
 		// because the review changed is logged like a refused
 		// Confirm/Publish (#399); any other failure the same way (#582).
 		failed := func(err error) tea.Msg {
-			_ = aurlog.Log(ctx, cfg.ActivityLogPath, event, string(req.Pkg), "status", "failed", "error", err.Error())
-			_ = errorlog.Log(ctx, cfg.RootPath, event, fmt.Sprintf("%q: %s", req.Pkg, err.Error()))
+			errorlog.Error(ctx, event, event+" not saved", err)
 			return msgs.DecisionSavedMsg{Pkg: req.Pkg, Err: err, Event: event, TraceCtx: ctx}
 		}
 		if engine == nil {
 			return failed(errors.New("review engine unavailable"))
 		}
-		trace.Log(ctx, "store", "op", "RecordDecision", "status", req.Status, "pkg", req.Pkg)
+		trace.Log(ctx, "store", "step", "RecordDecision", "status", req.Status)
 		r, err := engine.RecordDecision(ctx, req.Pkg, req.Status, req.Rationale, req.ReviewerNotes, req.ReviewID)
 		if err != nil {
 			return failed(err)
 		}
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, event, string(req.Pkg), "comment", decisionComment(r))
+		aurlog.Log(ctx, event, string(req.Pkg), "commit", r.UpstreamCommit, "base", r.BaseCommit, "review", string(r.ID), "comment", decisionComment(r))
 		return msgs.DecisionSavedMsg{Pkg: req.Pkg, Review: r, Event: event, TraceCtx: ctx}
 	}
 }

@@ -1,0 +1,46 @@
+{
+    "$schema": "https://lnav.org/schemas/format-v1.schema.json",
+    "aur_curator_log": {
+        "title": "aur-curator log",
+        "description": "aur-curator's log records (aur-curator.log, debug.log): one JSON object per line, written by internal/applog (domain.md § Workspace → Logs).",
+        "json": true,
+        "file-pattern": "(aur-curator|debug)\\.log(\\.[0-9]+\\.gz)?$",
+        "timestamp-field": "time",
+        "level-field": "level",
+        "level": {
+            "error": "ERROR",
+            "warning": "WARN",
+            "info": "INFO",
+            "debug": "DEBUG"
+        },
+        "body-field": "msg",
+        "opid-field": "trace",
+        "hide-extra": false,
+        "value": {
+            "time": { "kind": "string", "hidden": true },
+            "level": { "kind": "string", "hidden": true },
+            "msg": { "kind": "string" },
+            "trace": { "kind": "string", "identifier": true },
+            "op": { "kind": "string", "identifier": true },
+            "pkg": { "kind": "string", "identifier": true },
+            "source": { "kind": "string", "identifier": true },
+            "cause": { "kind": "string" },
+            "err": { "kind": "string" }
+        },
+        "line-format": [
+            { "field": "__timestamp__" },
+            " ",
+            { "field": "__level__", "text-transform": "uppercase", "min-width": 5 },
+            " ",
+            { "field": "trace", "default-value": "-", "min-width": 7 },
+            " ",
+            { "field": "op", "default-value": "-" },
+            " ",
+            { "field": "pkg", "default-value": "-" },
+            " ",
+            { "field": "source", "default-value": "" },
+            " ",
+            { "field": "msg" }
+        ]
+    }
+}

@@ -24,10 +24,11 @@ The Nav Menu, on every screen except Review:
 
 - `1` Packages (the Dashboard), `2` Repository (Repository Status),
   `4` Help; `3` Settings is not available yet
-- `5` Error Log (`<rootPath>/.aur-curator/errors.log`) and `6` Activity
-  Log (`activityLogPath`, by default in the same folder): open the log in
-  your pager (`$PAGER`, else `less -R`), at the first line; quit the
-  pager to come back. An empty log opens nothing.
+- `5` Error Log and `6` Activity Log: open the log,
+  `<rootPath>/.aur-curator/aur-curator.log` (one JSON record per line:
+  the errors and the activity), in your pager (`$PAGER`, else `less -R`),
+  at the first line; quit the pager to come back. An empty log opens
+  nothing.
 - `q`: quit, asked first as above
 
 And:
@@ -237,8 +238,7 @@ it is installed, the summary says so and how to remove it
 
 | Flag | Description |
 | --- | --- |
-| `--debug-log <path>`, `-debug-log <path>` | Write debug logs to the given file. |
-| `--trace <path>`, `-trace <path>` | Enable trace logging to the given file. |
+| `--debug`, `-debug` | Write the debug log, `<workspace>/.aur-curator/debug.log`: every record, the step-by-step trace of each operation included. |
 | `--help`, `-h` | Show a short summary of the commands, flags and environment variables, and exit. |
 | `--help=full` | Show this guide and exit. |
 | `--version`, `-version` | Print version and exit. |
@@ -249,9 +249,4 @@ commands, and curated packages for `remove`) when fish is installed.
 ## Environment variables
 
 **`AUR_CURATOR_DEBUG`**
-When set and `--debug-log` is not given, debug logs go to stderr. The flag
-takes precedence.
-
-**`AUR_CURATOR_TRACE`**
-When set and `--trace` is not given, trace logs go to
-`<workspace>/.aur-curator/trace.log`. The flag takes precedence.
+Set to `1` (anything but empty or `0`): the same as `--debug`.

@@ -153,9 +153,9 @@ func (g BuildGate) Reset() BuildGate {
 // the next key press.
 func (g BuildGate) Start(pkg domain.PackageName) (BuildGate, tea.Cmd) {
 	g = g.Reset()
-	ctx := trace.Start(context.Background(), "build")
+	ctx := trace.WithPackage(trace.Start(context.Background(), "build"), pkg) // #605
 	if g.deps.Git == nil {
-		trace.Log(ctx, "key", "action", "refused", "op", "build", "pkg", pkg, "reason", "no-git")
+		trace.Log(ctx, "key", "action", "refused", "reason", "no-git")
 		return g, nil
 	}
 	g.pkg = pkg
@@ -170,7 +170,7 @@ func (g BuildGate) Update(msg tea.Msg) (BuildGate, tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case buildGateCheckedMsg:
 		if !g.owns(msg.pkg, msg.run, buildGateChecking) {
-			trace.Log(msg.TraceCtx, "buildGate", "msg", "checked", "pkg", msg.pkg, "result", "dropped-stale")
+			trace.Log(msg.TraceCtx, "buildGate", "kind", "checked", "result", "dropped-stale")
 			return g, nil, true
 		}
 		g.localCommits = msg.localCommits
@@ -191,7 +191,7 @@ func (g BuildGate) Update(msg tea.Msg) (BuildGate, tea.Cmd, bool) {
 
 	case buildGateRebuildMsg:
 		if !g.owns(msg.pkg, msg.run, buildGateRebuildChecking) {
-			trace.Log(msg.TraceCtx, "buildGate", "msg", "rebuild", "pkg", msg.pkg, "result", "dropped-stale")
+			trace.Log(msg.TraceCtx, "buildGate", "kind", "rebuild", "result", "dropped-stale")
 			return g, nil, true
 		}
 		if msg.build == nil || msg.build.ReviewedCommit != msg.headCommit {
@@ -231,16 +231,16 @@ func (g BuildGate) Update(msg tea.Msg) (BuildGate, tea.Cmd, bool) {
 		case buildGateUncommitted:
 			return withHandled(g.localCommitsStage())
 		case buildGateLocalCommits:
-			trace.Log(g.ctx, "key", "action", "fired", "op", "build", "pkg", g.pkg, "localCommits", g.localCommitsTrace())
+			trace.Log(g.ctx, "key", "action", "fired", "localCommits", g.localCommitsTrace())
 			return withHandled(g.rebuildStage())
 		case buildGateRebuild:
 			return withHandled(g.request(true))
 		}
 		// A modal in an unexpected stage: abandon rather than build.
-		trace.Log(g.ctx, "buildGate", "confirm", "unexpected-stage", "pkg", g.pkg, "stage", stage.String())
+		trace.Log(g.ctx, "buildGate", "confirm", "unexpected-stage", "stage", stage.String())
 		return g.Reset(), nil, true
 	case result.Cancelled:
-		trace.Log(g.ctx, "key", "action", "cancelled", "op", "build", "pkg", g.pkg, "stage", g.stage.String())
+		trace.Log(g.ctx, "key", "action", "cancelled", "stage", g.stage.String())
 		return g.Reset(), cmd, true
 	}
 	// Every key belongs to the modal while it is open.
@@ -282,7 +282,7 @@ func (g BuildGate) localCommitsStage() (BuildGate, tea.Cmd) {
 			"not on upstream. Build anyway?",
 		)
 	}
-	trace.Log(g.ctx, "key", "action", "fired", "op", "build", "pkg", g.pkg)
+	trace.Log(g.ctx, "key", "action", "fired")
 	return g.rebuildStage()
 }
 
@@ -295,7 +295,7 @@ func (g BuildGate) rebuildStage() (BuildGate, tea.Cmd) {
 func (g BuildGate) request(logFired bool) (BuildGate, tea.Cmd) {
 	ctx, pkg := g.ctx, g.pkg
 	if logFired {
-		trace.Log(ctx, "key", "action", "fired", "op", "build", "pkg", pkg)
+		trace.Log(ctx, "key", "action", "fired")
 	}
 	g = g.Reset()
 	g.requested = true
@@ -313,8 +313,8 @@ func (g BuildGate) localCommitsTrace() any {
 
 // checkCmd runs the live status and local-commits checks.
 func (g BuildGate) checkCmd() tea.Cmd {
-	gp, pkg, run, ctx := g.deps.Git, g.pkg, g.run, g.ctx
-	root := g.deps.Config.RootPath
+	gp, pkg, run := g.deps.Git, g.pkg, g.run
+	ctx := trace.WithPackage(g.ctx, pkg) // its records name the package (#607)
 	return func() tea.Msg {
 		checkCtx, cancel := git.GitTimeoutCtx(ctx)
 		defer cancel() // checkCtx never escapes; ctx does
@@ -329,13 +329,13 @@ func (g BuildGate) checkCmd() tea.Cmd {
 			out.status = *status
 		}
 		if out.statusErr != nil {
-			trace.Log(ctx, "buildCheck", "check", "Status", "pkg", pkg, "error", out.statusErr.Error())
+			trace.Log(ctx, "buildCheck", "check", "Status", "error", out.statusErr.Error())
 			// Not only the trace: failures reach the error log (#582).
-			_ = errorlog.Logf(ctx, root, "build", "%s: git status before Build failed; uncommitted changes not checked: %v", pkg, out.statusErr)
+			errorlog.Error(ctx, "build", "git status before Build failed; uncommitted changes not checked", out.statusErr)
 		}
 		out.localCommits, out.localCommitsErr = gp.LocalOnlyCommits(checkCtx, pkg)
 		if out.localCommitsErr != nil {
-			trace.Log(ctx, "buildCheck", "check", "LocalOnlyCommits", "pkg", pkg, "error", out.localCommitsErr.Error())
+			trace.Log(ctx, "buildCheck", "check", "LocalOnlyCommits", "error", out.localCommitsErr.Error())
 		}
 		return out
 	}
@@ -346,16 +346,17 @@ func (g BuildGate) checkCmd() tea.Cmd {
 // Every case where that cannot be established falls through to an
 // ordinary build, as before #320; each is now traced.
 func (g BuildGate) rebuildCheckCmd() tea.Cmd {
-	d, pkg, run, ctx := g.deps, g.pkg, g.run, g.ctx
+	d, pkg, run := g.deps, g.pkg, g.run
+	ctx := trace.WithPackage(g.ctx, pkg) // its records name the package (#607)
 	return func() tea.Msg {
 		out := buildGateRebuildMsg{pkg: pkg, run: run, TraceCtx: ctx}
 		if d.BuildEngine == nil {
-			trace.Log(ctx, "buildCheck", "check", "rebuild", "pkg", pkg, "result", "skipped", "reason", "no-build-engine")
+			trace.Log(ctx, "buildCheck", "check", "rebuild", "result", "skipped", "reason", "no-build-engine")
 			return out
 		}
 		bs := d.BuildEngine.BuildStore()
 		if bs == nil {
-			trace.Log(ctx, "buildCheck", "check", "rebuild", "pkg", pkg, "result", "skipped", "reason", "no-build-store")
+			trace.Log(ctx, "buildCheck", "check", "rebuild", "result", "skipped", "reason", "no-build-store")
 			return out
 		}
 
@@ -365,8 +366,8 @@ func (g BuildGate) rebuildCheckCmd() tea.Cmd {
 		case errors.Is(err, domain.ErrNotFound), err == nil && build == nil:
 			return out // never built successfully: an ordinary build
 		case err != nil:
-			trace.Log(ctx, "buildCheck", "check", "GetLastSuccess", "pkg", pkg, "error", err.Error())
-			_ = errorlog.Logf(ctx, d.Config.RootPath, "build", "%s: last successful build not read before Build; rebuild not checked: %v", pkg, err) // #582
+			trace.Log(ctx, "buildCheck", "check", "GetLastSuccess", "error", err.Error())
+			errorlog.Error(ctx, "build", "last successful build not read before Build; rebuild not checked", err) // #582
 			return out
 		}
 
@@ -374,8 +375,8 @@ func (g BuildGate) rebuildCheckCmd() tea.Cmd {
 		defer gitCancel() // gitCtx never escapes; ctx does
 		headCommit, err := d.Git.LocalHeadCommit(gitCtx, pkg)
 		if err != nil {
-			trace.Log(ctx, "buildCheck", "check", "LocalHeadCommit", "pkg", pkg, "error", err.Error())
-			_ = errorlog.Logf(ctx, d.Config.RootPath, "build", "%s: local HEAD not read before Build; rebuild not checked: %v", pkg, err) // #582
+			trace.Log(ctx, "buildCheck", "check", "LocalHeadCommit", "error", err.Error())
+			errorlog.Error(ctx, "build", "local HEAD not read before Build; rebuild not checked", err) // #582
 			return out
 		}
 		out.build = build

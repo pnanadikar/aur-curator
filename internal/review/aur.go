@@ -29,11 +29,12 @@ var now = time.Now
 // AURError on failure) and returns the maintainer_changed findings from
 // comparing it with r.PriorAUR (domain.md § AUR Record, #495).
 func (e *Engine) checkAUR(ctx context.Context, r *domain.Review) []domain.Finding {
+	ctx = trace.WithPackage(ctx, r.PackageName) // #605
 	rec, err := e.aur.Lookup(ctx, r.PackageName)
 	if err != nil {
 		r.AUR, r.AURInfo = nil, nil
 		r.AURError = aurErrorText(r.PackageName, err)
-		trace.Log(ctx, "aur-check", "pkg", string(r.PackageName), "status", "not_read", "error", err.Error())
+		trace.Log(ctx, "aur-check", "status", "not_read", "error", err.Error())
 		return nil
 	}
 
@@ -51,7 +52,7 @@ func (e *Engine) checkAUR(ctx context.Context, r *domain.Review) []domain.Findin
 		Popularity:     rec.Popularity,
 	}
 	findings := compareAUR(r.PriorAUR, *r.AUR)
-	trace.Log(ctx, "aur-check", "pkg", string(r.PackageName), "status", "read", "findings", len(findings))
+	trace.Log(ctx, "aur-check", "status", "read", "findings", len(findings))
 	return findings
 }
 

@@ -320,32 +320,34 @@ func NewPackageDetailModel(deps deps.Dependencies) PackageDetailModel {
 }
 
 // Init loads the package: this screen's own reads, and its snapshot,
-// which it asks the App for (#404). Every reload goes through here.
+// which it asks the App for (#404). Every reload goes through here. The
+// two are one "load" trace, so their records share its ID (#605).
 func (m PackageDetailModel) Init() tea.Cmd {
-	return tea.Batch(m.loadDetailCmd(), m.wantSnapshotCmd())
+	ctx := trace.WithPackage(trace.Start(context.Background(), "load"), m.pkgName)
+	return tea.Batch(m.loadDetailCmd(ctx), m.wantSnapshotCmd(ctx))
 }
 
-// wantSnapshotCmd asks the App for this package's snapshot.
-func (m PackageDetailModel) wantSnapshotCmd() tea.Cmd {
+// wantSnapshotCmd asks the App for this package's snapshot, under ctx's
+// trace (the App starts one when ctx has none).
+func (m PackageDetailModel) wantSnapshotCmd(ctx context.Context) tea.Cmd {
 	pkg := m.pkgName
 	if pkg == "" {
 		return nil
 	}
-	return func() tea.Msg { return msgs.SnapshotWantedMsg{Pkg: pkg} }
+	return func() tea.Msg { return msgs.SnapshotWantedMsg{Pkg: pkg, TraceCtx: ctx} }
 }
 
 // loadDetailCmd loads this screen's own reads: the diff, status and
-// metadata. The rest comes in the snapshot.
-func (m PackageDetailModel) loadDetailCmd() tea.Cmd {
-	ctx := context.Background()
+// metadata, under ctx's trace (#605). The rest comes in the snapshot.
+func (m PackageDetailModel) loadDetailCmd(ctx context.Context) tea.Cmd {
 	pkg := m.pkgName
+	ctx = trace.WithPackage(ctx, pkg) // its records name the package (#607)
 	g := m.deps.Git
-	root := m.deps.Config.RootPath
 	return func() tea.Msg {
 		// A failed load fails the screen; it goes to the error log too,
 		// so Nav Menu 5 shows it (#597).
 		failed := func(err error) tea.Msg {
-			_ = errorlog.Log(ctx, root, "detail", fmt.Sprintf("%s: %v", pkg, err))
+			errorlog.Error(ctx, "detail", "package details not read", err)
 			return detailLoadedMsg{pkg: pkg, err: err}
 		}
 		if g == nil {
@@ -362,7 +364,7 @@ func (m PackageDetailModel) loadDetailCmd() tea.Cmd {
 		// value.
 		var warnings []string
 		warn := func(check, what string, err error) {
-			trace.Log(ctx, "loadDetailCmd", "check", check, "pkg", pkg, "error", err.Error())
+			trace.Log(ctx, "loadDetailCmd", "check", check, "error", err.Error())
 			warnings = append(warnings, "Could not check "+what+": "+strings.ReplaceAll(err.Error(), "\n", " "))
 		}
 
@@ -397,11 +399,11 @@ func (m PackageDetailModel) loadBuildLogCmd() tea.Cmd {
 		out := buildLogLoadedMsg{pkg: pkg}
 		fail := func(ctx context.Context, err error) tea.Msg {
 			out.err = err
-			trace.Log(ctx, "buildLog", "pkg", pkg, "error", err.Error())
-			_ = errorlog.Log(ctx, d.Config.RootPath, "build_log", fmt.Sprintf("%s: %v", pkg, err))
+			trace.Log(ctx, "buildLog", "error", err.Error())
+			errorlog.Error(ctx, "build_log", "build log not read", err)
 			return out
 		}
-		ctx := trace.Start(context.Background(), "build_log_load")
+		ctx := trace.WithPackage(trace.Start(context.Background(), "build_log_load"), pkg) // #605
 
 		if d.BuildEngine == nil || d.BuildEngine.BuildStore() == nil {
 			return fail(ctx, errors.New("build store not configured"))
@@ -526,7 +528,7 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		if m.pkgName == "" || msg.Pkg != m.pkgName {
 			return m, nil
 		}
-		return m, m.wantSnapshotCmd()
+		return m, m.wantSnapshotCmd(msg.TraceCtx)
 	case msgs.OperationCompletedMsg:
 		if m.pkgName == "" {
 			return m, nil
@@ -671,16 +673,16 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 
 	if key.Matches(keyMsg, m.keys.fetchKey) && m.deps.Git != nil {
 		return m, func() tea.Msg {
-			ctx := trace.Start(context.Background(), "fetch")
-			trace.Log(ctx, "key", "action", "fired", "op", "fetch", "pkg", m.pkgName)
+			ctx := trace.WithPackage(trace.Start(context.Background(), "fetch"), m.pkgName) // #605
+			trace.Log(ctx, "key", "action", "fired")
 			return msgs.FetchRequestedMsg{Pkg: m.pkgName, TraceCtx: ctx}
 		}
 	}
 
 	if key.Matches(keyMsg, m.keys.mergeKey) && av.Merge.Enabled {
 		return m, func() tea.Msg {
-			ctx := trace.Start(context.Background(), "merge")
-			trace.Log(ctx, "key", "action", "fired", "op", "merge", "pkg", m.pkgName)
+			ctx := trace.WithPackage(trace.Start(context.Background(), "merge"), m.pkgName) // #605
+			trace.Log(ctx, "key", "action", "fired")
 			return msgs.MergeRequestedMsg{Pkg: m.pkgName, TraceCtx: ctx}
 		}
 	}
@@ -694,8 +696,8 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 	if key.Matches(keyMsg, m.keys.publishKey) && av.Publish.Enabled {
 		pkg := m.pkgName
 		return m, func() tea.Msg {
-			ctx := trace.Start(context.Background(), "publish")
-			trace.Log(ctx, "key", "action", "fired", "op", "publish", "pkg", pkg)
+			ctx := trace.WithPackage(trace.Start(context.Background(), "publish"), pkg) // #605
+			trace.Log(ctx, "key", "action", "fired")
 			return msgs.PublishRequestedMsg{Pkg: pkg, TraceCtx: ctx}
 		}
 	}
@@ -1141,11 +1143,11 @@ func (m PackageDetailModel) loadArtifactHistoryCmd() tea.Cmd {
 		out := artifactLoadedMsg{pkg: pkg}
 		fail := func(ctx context.Context, err error) tea.Msg {
 			out.err = err
-			trace.Log(ctx, "artifacts_load", "pkg", pkg, "error", err.Error())
-			_ = errorlog.Log(ctx, d.Config.RootPath, "artifacts", fmt.Sprintf("%s: %v", pkg, err))
+			trace.Log(ctx, "artifacts_load", "error", err.Error())
+			errorlog.Error(ctx, "artifacts", "artifacts not read", err)
 			return out
 		}
-		ctx := trace.Start(context.Background(), "artifacts_load")
+		ctx := trace.WithPackage(trace.Start(context.Background(), "artifacts_load"), pkg) // #605
 
 		if d.BuildEngine == nil {
 			return fail(ctx, errors.New("artifact store not configured"))
@@ -1162,8 +1164,8 @@ func (m PackageDetailModel) loadArtifactHistoryCmd() tea.Cmd {
 		}
 
 		if err != nil {
-			trace.Log(ctx, "artifacts_load", "pkg", pkg, "error", err.Error())
-			_ = errorlog.Log(ctx, d.Config.RootPath, "artifacts", fmt.Sprintf("%s: %v", pkg, err))
+			trace.Log(ctx, "artifacts_load", "error", err.Error())
+			errorlog.Error(ctx, "artifacts", "artifacts not read", err)
 		}
 		out = artifactLoadedMsg{pkg: pkg, artifacts: arts, err: err}
 		out.inspections = inspectArtifacts(ctx, d, pkg, arts)
@@ -1175,8 +1177,8 @@ func (m PackageDetailModel) loadArtifactHistoryCmd() tea.Cmd {
 			case errors.Is(berr, domain.ErrNotFound):
 			case berr != nil:
 				out.buildErr = berr
-				trace.Log(ctx, "artifacts_load", "pkg", pkg, "lastSuccess", "unreadable", "error", berr.Error())
-				_ = errorlog.Log(ctx, d.Config.RootPath, "artifacts", fmt.Sprintf("%s: read last successful build: %v", pkg, berr))
+				trace.Log(ctx, "artifacts_load", "lastSuccess", "unreadable", "error", berr.Error())
+				errorlog.Error(ctx, "artifacts", "last successful build not read", berr)
 			default:
 				out.build = b
 			}

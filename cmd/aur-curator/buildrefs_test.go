@@ -139,13 +139,12 @@ func TestPackageBuildRefs(t *testing.T) {
 	}
 }
 
-// sweepStores returns a temp workspace with real JSON build and artifact
-// stores rooted in it.
-func sweepStores(t *testing.T) (string, *store.StorePaths, *jsonstore.BuildStore, *jsonstore.ArtifactStore) {
+// sweepStores returns the paths of a temp workspace with real JSON build
+// and artifact stores rooted in it.
+func sweepStores(t *testing.T) (*store.StorePaths, *jsonstore.BuildStore, *jsonstore.ArtifactStore) {
 	t.Helper()
-	dir := t.TempDir()
-	paths := store.NewStorePaths(dir)
-	return dir, paths, jsonstore.NewBuildStore(paths), jsonstore.NewArtifactStore(paths)
+	paths := store.NewStorePaths(t.TempDir())
+	return paths, jsonstore.NewBuildStore(paths), jsonstore.NewArtifactStore(paths)
 }
 
 func mustSaveBuild(t *testing.T, bs *jsonstore.BuildStore, pkg domain.PackageName, b *domain.Build) {
@@ -202,7 +201,7 @@ func TestCollectBuildRefs(t *testing.T) {
 
 	t.Run("build records and artifacts", func(t *testing.T) {
 		t.Parallel()
-		_, _, bs, as := sweepStores(t)
+		_, bs, as := sweepStores(t)
 		mustSaveBuild(t, bs, "foo", &domain.Build{ID: "f2", Status: domain.BuildFailed, LastSuccessBuildID: "f1", LastFailureBuildID: "f2"})
 		mustSaveBuild(t, bs, "bar", &domain.Build{ID: "r1", Status: domain.BuildSuccess, LastSuccessBuildID: "r1"})
 		mustSaveArtifact(t, as, "art-x", "bx", "foo")
@@ -223,7 +222,7 @@ func TestCollectBuildRefs(t *testing.T) {
 
 	t.Run("corrupt build record", func(t *testing.T) {
 		t.Parallel()
-		_, paths, bs, as := sweepStores(t)
+		paths, bs, as := sweepStores(t)
 		mustWrite(t, mustPath(paths.BuildPath("foo")), "{bad")
 
 		_, err := collectBuildRefs(bs, as, []domain.PackageName{"foo"})
@@ -234,7 +233,7 @@ func TestCollectBuildRefs(t *testing.T) {
 
 	t.Run("corrupt artifact record", func(t *testing.T) {
 		t.Parallel()
-		_, paths, bs, as := sweepStores(t)
+		paths, bs, as := sweepStores(t)
 		mustSaveArtifact(t, as, "good", "b1", "foo")
 		mustWrite(t, paths.ArtifactPath("bad"), "{bad")
 
@@ -250,7 +249,7 @@ func TestSweepOrphanBuildDirs(t *testing.T) {
 
 	t.Run("removes only unreferenced dirs", func(t *testing.T) {
 		t.Parallel()
-		dir, paths, bs, as := sweepStores(t)
+		paths, bs, as := sweepStores(t)
 		mustSaveBuild(t, bs, "foo", &domain.Build{ID: "b1", Status: domain.BuildSuccess, LastSuccessBuildID: "b1"})
 		mustSaveArtifact(t, as, "art-2", "b2", "foo")
 		for _, name := range []string{"b1", "b2", "orphan"} {
@@ -259,7 +258,7 @@ func TestSweepOrphanBuildDirs(t *testing.T) {
 		stray := filepath.Join(paths.BuildsDir(), "stray.txt")
 		mustWrite(t, stray, "x")
 
-		removed, findings := sweepOrphanBuildDirs(context.Background(), filepath.Join(dir, "activity.log"), paths, bs, as, []domain.PackageName{"foo"})
+		removed, findings := sweepOrphanBuildDirs(context.Background(), paths, bs, as, []domain.PackageName{"foo"})
 		if removed != 1 || len(findings) != 0 {
 			t.Fatalf("removed=%d findings=%v, want 1 and none", removed, findings)
 		}
@@ -275,11 +274,11 @@ func TestSweepOrphanBuildDirs(t *testing.T) {
 
 	t.Run("unreadable record deletes nothing", func(t *testing.T) {
 		t.Parallel()
-		dir, paths, bs, as := sweepStores(t)
+		paths, bs, as := sweepStores(t)
 		mustWrite(t, mustPath(paths.BuildPath("foo")), "{bad")
 		mustWrite(t, filepath.Join(paths.BuildArtifactsDir("orphan"), "build.log"), "log")
 
-		removed, findings := sweepOrphanBuildDirs(context.Background(), filepath.Join(dir, "activity.log"), paths, bs, as, []domain.PackageName{"foo"})
+		removed, findings := sweepOrphanBuildDirs(context.Background(), paths, bs, as, []domain.PackageName{"foo"})
 		if removed != 0 || len(findings) != 1 || !strings.Contains(findings[0], "build directory sweep skipped") {
 			t.Fatalf("removed=%d findings=%v, want 0 and one skip finding", removed, findings)
 		}
@@ -290,8 +289,8 @@ func TestSweepOrphanBuildDirs(t *testing.T) {
 
 	t.Run("no builds dir", func(t *testing.T) {
 		t.Parallel()
-		dir, paths, bs, as := sweepStores(t)
-		removed, findings := sweepOrphanBuildDirs(context.Background(), filepath.Join(dir, "activity.log"), paths, bs, as, nil)
+		paths, bs, as := sweepStores(t)
+		removed, findings := sweepOrphanBuildDirs(context.Background(), paths, bs, as, nil)
 		if removed != 0 || findings != nil {
 			t.Fatalf("removed=%d findings=%v, want 0 and nil", removed, findings)
 		}

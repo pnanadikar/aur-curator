@@ -1,21 +1,28 @@
-// Command tracecheck reports function calls whose key/value arguments
-// don't pair up (an odd number of arguments after the fixed parameters).
+// Command tracecheck reports log calls that would write a wrong record:
+// key/value arguments that don't pair up (an odd number of arguments after
+// the fixed parameters), a literal key that is one of the record's own
+// fields (internal/applog's ReservedKeys, op and pkg among them since
+// #605: slog would write the key twice, #601), and an import of log/slog outside internal/applog, the one log
+// writer (#601).
 //
 // Usage: go run ./tools/tracecheck [dir]   (default ".")
 //
 // Checks the following rules:
 //
 //	/internal/trace       Log     (2 fixed params: ctx, event)
-//	/internal/activitylog Log     (4 fixed params: ctx, activityLogPath, event, pkgName)
-//	/internal/procgroup   Run     (2 fixed params: ctx, cmd)
+//	/internal/activitylog Log     (3 fixed params: ctx, event, pkgName)
+//	/internal/procgroup   Run     (2 fixed params: ctx, cmd; its key/values go to trace.Log)
+//	/internal/errorlog    Error   (4 fixed params: ctx, source, msg, err; "cause" and "err" reserved, #607)
+//	/internal/errorlog    Warn    (4 fixed params: ctx, source, msg, err; "cause" and "err" reserved, #607)
 //
 // Import path suffixes are matched so aliased imports are handled. Calls
 // spreading a slice (kv...) are skipped, since their argument count isn't
 // known statically. vendor/, testdata/ and hidden directories are not
 // scanned. Exits 1 if any malformed call is found, 2 on a scan error.
 //
-// Limitation: catches arity errors only. A call that pairs correctly but
-// uses a label as a key (e.g. "build", "cache-hit") is not detected.
+// Limitation: a call that pairs correctly but uses a label as a key (e.g.
+// "build", "cache-hit") is not detected, and only literal keys are
+// checked against the reserved ones.
 package main
 
 import (
@@ -29,8 +36,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/pramod/aur-curator/internal/applog"
 )
 
 // Rule defines a checkable function call pattern: an import path suffix,
@@ -41,12 +51,16 @@ type Rule struct {
 	ImportPathSuffix string
 	FuncName         string
 	FixedParams      int
+	Reserved         []string // keys a caller may not pass, beyond applog.ReservedKeys
 }
 
 var rules = []Rule{
 	{Label: "trace.Log", ImportPathSuffix: "/internal/trace", FuncName: "Log", FixedParams: 2},
-	{Label: "activitylog.Log", ImportPathSuffix: "/internal/activitylog", FuncName: "Log", FixedParams: 4},
+	{Label: "activitylog.Log", ImportPathSuffix: "/internal/activitylog", FuncName: "Log", FixedParams: 3},
 	{Label: "procgroup.Run", ImportPathSuffix: "/internal/procgroup", FuncName: "Run", FixedParams: 2},
+	// An error record's cause and err are its own (#607).
+	{Label: "errorlog.Error", ImportPathSuffix: "/internal/errorlog", FuncName: "Error", FixedParams: 4, Reserved: []string{"cause", "err"}},
+	{Label: "errorlog.Warn", ImportPathSuffix: "/internal/errorlog", FuncName: "Warn", FixedParams: 4, Reserved: []string{"cause", "err"}},
 }
 
 type ruleCounts map[string]int
@@ -95,6 +109,12 @@ func scan(root string, w io.Writer) (total, bad int, counts ruleCounts, err erro
 		if err != nil {
 			return fmt.Errorf("parse %s: %w", path, err)
 		}
+		if importsSlog(f) && filepath.ToSlash(filepath.Dir(path)) != slogOwner && !strings.HasSuffix(filepath.ToSlash(filepath.Dir(path)), "/"+slogOwner) {
+			bad++
+			if _, werr := fmt.Fprintf(w, "%s: imports log/slog: only %s writes logs (#601)\n", path, slogOwner); werr != nil {
+				return fmt.Errorf("write report: %w", werr)
+			}
+		}
 		t, b, rc, err := scanFile(fset, f, w)
 		total += t
 		bad += b
@@ -104,6 +124,19 @@ func scan(root string, w io.Writer) (total, bad int, counts ruleCounts, err erro
 		return err
 	})
 	return total, bad, counts, err
+}
+
+// slogOwner is the one package that may import log/slog (#601).
+const slogOwner = "internal/applog"
+
+// importsSlog reports whether f imports log/slog.
+func importsSlog(f *ast.File) bool {
+	for _, imp := range f.Imports {
+		if p, err := strconv.Unquote(imp.Path.Value); err == nil && p == "log/slog" {
+			return true
+		}
+	}
+	return false
 }
 
 // skipDir reports whether a directory should be excluded from the scan.
@@ -146,13 +179,32 @@ func scanFile(fset *token.FileSet, f *ast.File, w io.Writer) (total, bad int, co
 			if ce.Ellipsis.IsValid() {
 				return true
 			}
-			if kv := len(ce.Args) - rule.FixedParams; kv < 0 || kv%2 != 0 {
+			report := func(what string) bool {
 				bad++
 				var src strings.Builder
 				_ = printer.Fprint(&src, fset, ce)
-				if _, werr := fmt.Fprintf(w, "%s: %s: %d kv args\n\t%s\n", fset.Position(ce.Pos()), rule.Label, kv, src.String()); werr != nil {
+				if _, werr := fmt.Fprintf(w, "%s: %s: %s\n\t%s\n", fset.Position(ce.Pos()), rule.Label, what, src.String()); werr != nil {
 					err = fmt.Errorf("write report: %w", werr)
 					return false
+				}
+				return true
+			}
+			if kv := len(ce.Args) - rule.FixedParams; kv < 0 || kv%2 != 0 {
+				return report(fmt.Sprintf("%d kv args", kv))
+			}
+			for i := rule.FixedParams; i < len(ce.Args); i += 2 {
+				lit, ok := ce.Args[i].(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING {
+					continue
+				}
+				key, uerr := strconv.Unquote(lit.Value)
+				if uerr != nil {
+					continue
+				}
+				if slices.Contains(applog.ReservedKeys, key) || slices.Contains(rule.Reserved, key) {
+					if !report(fmt.Sprintf("key %q is a record field", key)) {
+						return false
+					}
 				}
 			}
 			return true

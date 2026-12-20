@@ -45,23 +45,20 @@ type httpDoer interface {
 
 // provider is the concrete Provider implementation.
 type provider struct {
-	catalog  catalog.PackageCatalog
-	runner   Runner
-	forge    Forge
-	client   httpDoer
-	rootPath string
+	catalog catalog.PackageCatalog
+	runner  Runner
+	forge   Forge
+	client  httpDoer
 }
 
 // New returns the git Provider: runner runs git, in the package
-// repositories catalog resolves; forge is the Gitea remote; rootPath is
-// the workspace, for the error log.
-func New(catalog catalog.PackageCatalog, runner Runner, forge Forge, rootPath string) Provider {
+// repositories catalog resolves; forge is the Gitea remote.
+func New(catalog catalog.PackageCatalog, runner Runner, forge Forge) Provider {
 	return &provider{
-		catalog:  catalog,
-		runner:   runner,
-		forge:    forge,
-		client:   http.DefaultClient,
-		rootPath: rootPath,
+		catalog: catalog,
+		runner:  runner,
+		forge:   forge,
+		client:  http.DefaultClient,
 	}
 }
 

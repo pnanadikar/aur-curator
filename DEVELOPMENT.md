@@ -9,7 +9,7 @@ documentation. For installing and using aur-curator, see the
 - Go 1.26.10 or newer (`go.mod` requires it: earlier 1.26 releases
   have known vulnerabilities in code aur-curator calls, #493).
 - [`golangci-lint`](https://golangci-lint.run/), for `make lint`.
-- Python 3, for `scripts/movecheck.py` (below).
+- Python 3, for `scripts/movecheck.py` and `scripts/scenario/` (below).
 - To run the app against real packages: Arch Linux with `base-devel`,
   `git` and `pacman`, plus a Gitea instance and organization you can
   create and delete test repositories in. The [README](README.md#configure)
@@ -101,6 +101,14 @@ run against `HEAD` in a temporary worktree, so the working tree is never
 touched. Each is reported as killed, or as SURVIVED, WRONG TESTS, NO
 CHANGE or NO BUILD, and the script exits non-zero unless every one is
 killed. The header of `scripts/mutate.sh` has the details.
+
+### The log scenario
+
+A change to what the logs say is checked by a manual run whose logs are
+normalized and compared with a baseline run. `scripts/scenario/` holds
+the comparison (normalize, compare, the v2 projection and its tests);
+its `README.md` says how to read a diff and what stays outside the
+repository (#601).
 
 ### Before a change is merged
 
@@ -285,10 +293,8 @@ copy of your real config rather than the config you use.
 
 | Mechanism | Enable with | Purpose |
 | --- | --- | --- |
-| Debug log | `--debug-log <path>`, or `AUR_CURATOR_DEBUG` (stderr) | Developer debugging output. |
-| Trace log | `--trace <path>`, or `AUR_CURATOR_TRACE` (`<rootPath>/.aur-curator/trace.log`) | Correlated, per-operation tracing; each operation's lines share an ID. |
-| Error log | always on (`<rootPath>/.aur-curator/errors.log`, not configurable) | Failures only, machine-parseable. |
-| Activity log | always on (`activityLogPath`, default `<rootPath>/.aur-curator/activity.log`) | One human-readable line per lifecycle event. |
+| Error log and activity record | always on (`<rootPath>/.aur-curator/aur-curator.log`, not configurable; #601) | JSON lines: ERROR and WARN for failures and degraded work, INFO for each change (`domain.md` § Workspace → Logs). Menus 5 and 6 are its views. |
+| Debug log | `--debug`, or `AUR_CURATOR_DEBUG=1` (`<rootPath>/.aur-curator/debug.log`, #510) | Every record, DEBUG included: the per-operation trace (`trace.Log`, records of one operation share a `trace` ID) and `debug.Logf` notes. `contrib/lnav/aur-curator.json` reads it in lnav. |
 
 ## Code layout
 
@@ -329,8 +335,8 @@ internal/checksum/      SHA-256 of a package file (artifact records, check, Publ
 internal/durable/       directory sync for writes that must survive a power loss
 internal/activitylog/   always-on activity log
 internal/errorlog/      always-on error log
-internal/trace/         opt-in structured trace log
-internal/debug/         debug log (--debug-log)
+internal/trace/         trace IDs and the per-operation trace (debug log)
+internal/debug/         debug notes (debug log)
 internal/version/       version string, set at build time
 
 tools/tracecheck/       key/value argument checker for logging calls

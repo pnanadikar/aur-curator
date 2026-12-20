@@ -20,7 +20,8 @@ type Targets struct {
 	RootPath       string
 	RepositoryPath string
 	// Hidden are files that must not be readable inside: the config
-	// file, activityLogPath.
+	// file. The logs are under RootPath, which the chain check covers
+	// (#602).
 	Hidden []string
 	// SkipSockets are sockets allowed to accept: the DNS bind-back.
 	SkipSockets []string

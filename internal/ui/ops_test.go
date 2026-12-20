@@ -4,13 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/pramod/aur-curator/internal/applog/applogtest"
 	"github.com/pramod/aur-curator/internal/build"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/git"
@@ -1380,8 +1379,7 @@ func TestPublishUsesLastSuccess(t *testing.T) {
 // without a git provider, so both operations refuse, write nothing, and
 // log the refusal (#309 R4 — refuse, never skip).
 func TestConfirmPublishRefuseWithoutGit(t *testing.T) {
-	t.Parallel()
-
+	// Not parallel: it opens the log writer, which is global (#601).
 	for _, tc := range []struct {
 		kind OperationKind
 		ls   domain.Build
@@ -1390,16 +1388,14 @@ func TestConfirmPublishRefuseWithoutGit(t *testing.T) {
 		{OpPublish, domain.Build{ID: "build-1", Status: domain.BuildSuccess, Confirmed: true, ReviewedCommit: "abc123"}},
 	} {
 		t.Run(tc.kind.String(), func(t *testing.T) {
-			t.Parallel()
-
 			ls := tc.ls
 			store := &mirrorTrackingBuildStore{lastSuccess: &ls}
 			pub := &fakePublisher{}
-			logPath := filepath.Join(t.TempDir(), "activity.log")
+			root := openLog601(t)
 			app := App{deps: Dependencies{
 				BuildDB:   store,
 				Publisher: pub,
-				Config:    domain.WorkspaceConfig{ActivityLogPath: logPath},
+				Config:    domain.WorkspaceConfig{RootPath: root},
 			}}
 
 			msg := app.executeOperation(Operation{Kind: tc.kind, Pkg: "pkg"})()
@@ -1418,9 +1414,10 @@ func TestConfirmPublishRefuseWithoutGit(t *testing.T) {
 			if pub.calls.Load() != 0 {
 				t.Errorf("publisher called %d times on refusal", pub.calls.Load())
 			}
-			data, err := os.ReadFile(logPath)
-			if err != nil || !strings.Contains(string(data), `status="failed"`) {
-				t.Errorf("activity log should record the refusal, got %q (err %v)", data, err)
+			// The refusal is onOperationFailed's error record; it is not
+			// activity (#609).
+			if act := applogtest.Activity(t, root); len(act) != 0 {
+				t.Errorf("activity log = %v, want none for a refusal (#609)", act)
 			}
 		})
 	}
@@ -1520,7 +1517,7 @@ func TestLastSuccessAlreadyPublished(t *testing.T) {
 		BuildDB:   store,
 		Publisher: pub,
 		Git:       &fakeGitProviderOps{}, // #309 R4: guard needs HEAD (abc123)
-		Config:    domain.WorkspaceConfig{ActivityLogPath: t.TempDir() + "/activity.log"},
+		Config:    domain.WorkspaceConfig{},
 	}}
 
 	msg := app.executeOperation(Operation{Kind: OpPublish, Pkg: "pkg"})()
@@ -1554,7 +1551,7 @@ func TestCommitMismatchConfirm(t *testing.T) {
 	app := App{deps: Dependencies{
 		BuildDB: store,
 		Git:     git,
-		Config:  domain.WorkspaceConfig{ActivityLogPath: t.TempDir() + "/activity.log"},
+		Config:  domain.WorkspaceConfig{},
 	}}
 
 	msg := app.executeOperation(Operation{Kind: OpConfirm, Pkg: "pkg"})()
@@ -1592,7 +1589,7 @@ func TestCommitMismatchPublish(t *testing.T) {
 		BuildDB:   store,
 		Git:       git,
 		Publisher: pub,
-		Config:    domain.WorkspaceConfig{ActivityLogPath: t.TempDir() + "/activity.log"},
+		Config:    domain.WorkspaceConfig{},
 	}}
 
 	msg := app.executeOperation(Operation{Kind: OpPublish, Pkg: "pkg"})()

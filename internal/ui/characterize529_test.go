@@ -216,7 +216,6 @@ func TestCharacterizeUpdate529(t *testing.T) {
 	root := t.TempDir()
 	d := Dependencies{}
 	d.Config.RootPath = root
-	d.Config.ActivityLogPath = filepath.Join(root, "activity.log")
 	app := NewApp(d)
 	app.after = func(d time.Duration, fn func(time.Time) tea.Msg) tea.Cmd {
 		return func() tea.Msg { return timerMsg{d: d, msg: fn(time.Time{})} }

@@ -345,13 +345,28 @@ func (e *Engine) Policy() policy.Engine {
 
 // FetchResult captures what FetchAndReview observed and did.
 type FetchResult struct {
-	Changed       bool   // upstream/master moved during this fetch
-	Before        string // upstream commit before the fetch (empty if not read)
-	After         string // upstream commit after the fetch (empty if not read)
-	EmptyResult   bool   // a commit read failed; no review step ran
-	ReadErr       error  // with EmptyResult: why the read failed (#580)
-	ReviewStarted bool   // a new review replaced the stored one (or none existed)
-	ReviewCommit  string // upstream commit of the current review after the review step; empty if no review step ran
+	Changed       bool            // upstream/master moved during this fetch
+	Before        string          // upstream commit before the fetch (empty if not read)
+	After         string          // upstream commit after the fetch (empty if not read)
+	EmptyResult   bool            // a commit read failed; no review step ran
+	ReadErr       error           // with EmptyResult: why the read failed (#580)
+	ReviewStarted bool            // a new review replaced the stored one (or none existed)
+	ReviewCommit  string          // upstream commit of the current review after the review step; empty if no review step ran
+	ReviewID      domain.ReviewID // the current review's ID after the review step; empty if no review step ran
+}
+
+// ActivityFields returns the fetch's activity-record fields: from and to,
+// and the review's ID when one started; nil when nothing changed, which
+// is not activity (domain.md § Workspace → Logs, #609).
+func (r FetchResult) ActivityFields() []string {
+	if !r.Changed && !r.ReviewStarted {
+		return nil
+	}
+	kv := []string{"from", r.Before, "to", r.After}
+	if r.ReviewStarted {
+		kv = append(kv, "review", string(r.ReviewID))
+	}
+	return kv
 }
 
 // FetchAndReview fetches upstream for pkg and, when reviews is non-nil,
@@ -378,9 +393,7 @@ func FetchAndReview(ctx context.Context, g git.Provider, reviews *Engine, pkg do
 // fetchAndReview is FetchAndReview with the timeout as a parameter, so
 // tests can use a short one.
 func fetchAndReview(ctx context.Context, g git.Provider, reviews *Engine, pkg domain.PackageName, timeout time.Duration) (FetchResult, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
+	ctx = trace.WithPackage(ctx, pkg) // a nil ctx becomes Background; #605
 	parent := ctx
 	ctx, cancel := git.WithTimeout(parent, timeout)
 	defer cancel()
@@ -411,14 +424,14 @@ func fetchAndReview(ctx context.Context, g git.Provider, reviews *Engine, pkg do
 	}
 
 	if beforeErr != nil || afterErr != nil {
-		trace.Log(ctx, "handoff", "to", "store", "from", "git", "via", "UpstreamCommit", "pkg", pkg)
+		trace.Log(ctx, "handoff", "to", "store", "from", "git", "via", "UpstreamCommit")
 		return FetchResult{EmptyResult: true, ReadErr: errors.Join(beforeErr, afterErr)}, nil
 	}
 
 	res := FetchResult{Changed: before != after, Before: before, After: after}
 
 	if reviews == nil {
-		trace.Log(ctx, "handoff", "to", "store", "from", "git", "via", "Fetch", "pkg", pkg,
+		trace.Log(ctx, "handoff", "to", "store", "from", "git", "via", "Fetch",
 			"before", before, "after", after, "result", "no review step")
 		return res, nil
 	}
@@ -440,12 +453,13 @@ func fetchAndReview(ctx context.Context, g git.Provider, reviews *Engine, pkg do
 	}
 	res.ReviewStarted = r.ID != priorID
 	res.ReviewCommit = r.UpstreamCommit
+	res.ReviewID = r.ID
 
 	result := "review unchanged"
 	if res.ReviewStarted {
 		result = "review started"
 	}
-	trace.Log(ctx, "handoff", "to", "store", "from", "git+reviews", "via", "Fetch", "pkg", pkg,
+	trace.Log(ctx, "handoff", "to", "store", "from", "git+reviews", "via", "Fetch",
 		"before", before, "after", after, "result", result)
 	return res, nil
 }

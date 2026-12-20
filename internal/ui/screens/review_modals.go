@@ -82,7 +82,7 @@ func (m *ReviewScreen) openRejectReasonModal() tea.Cmd {
 func (m *ReviewScreen) handleModalConfirmed(value string) tea.Cmd {
 	switch m.modalFlow {
 	case modalApprove:
-		trace.Log(m.traceCtx, "handoff", "to", "RecordDecision", "from", "approve_confirm", "pkg", m.pkgName)
+		trace.Log(m.traceCtx, "handoff", "to", "RecordDecision", "from", "approve_confirm")
 		decision := &domain.Review{
 			Status:        domain.ReviewApproved,
 			ReviewerNotes: value,
@@ -91,7 +91,7 @@ func (m *ReviewScreen) handleModalConfirmed(value string) tea.Cmd {
 		m.deciding = true
 		return m.saveReviewCmd(decision)
 	case modalRejectConfirm:
-		trace.Log(m.traceCtx, "handoff", "to", "reject_reason_modal", "pkg", m.pkgName)
+		trace.Log(m.traceCtx, "handoff", "to", "reject_reason_modal")
 		return m.openRejectReasonModal()
 	case modalInconsistency:
 		m.closeModal()
@@ -105,7 +105,7 @@ func (m *ReviewScreen) handleModalConfirmed(value string) tea.Cmd {
 func (m *ReviewScreen) handleModalSubmitted(value string) tea.Cmd {
 	switch m.modalFlow {
 	case modalRejectReason:
-		trace.Log(m.traceCtx, "handoff", "to", "RecordDecision", "from", "reject_reason_modal", "pkg", m.pkgName)
+		trace.Log(m.traceCtx, "handoff", "to", "RecordDecision", "from", "reject_reason_modal")
 		decision := &domain.Review{
 			Status:        domain.ReviewRejected,
 			ReviewerNotes: "",
@@ -123,7 +123,7 @@ func (m *ReviewScreen) handleModalSubmitted(value string) tea.Cmd {
 func (m *ReviewScreen) handleModalSkipped() tea.Cmd {
 	switch m.modalFlow {
 	case modalRejectReason:
-		trace.Log(m.traceCtx, "handoff", "to", "RecordDecision", "from", "reject_reason_skipped", "pkg", m.pkgName)
+		trace.Log(m.traceCtx, "handoff", "to", "RecordDecision", "from", "reject_reason_skipped")
 		decision := &domain.Review{
 			Status:        domain.ReviewRejected,
 			ReviewerNotes: "",

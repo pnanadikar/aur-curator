@@ -63,18 +63,16 @@ var commands = []command{
 }
 
 // cliFlag is one flag. Every flag is accepted with two dashes or one
-// (--trace, -trace), and a value either as the next argument or after "=".
+// (--debug, -debug). No flag takes a value but --help's "=full" (#510).
 type cliFlag struct {
 	name    string
 	short   string // one-letter alias, "" if none
-	value   string // the value's placeholder, e.g. "<path>"; "" for a switch
 	summary string
 }
 
 // flags lists every flag, in the order help shows them.
 var flags = []cliFlag{
-	{name: "debug-log", value: "<path>", summary: "write debug logs to <path>"},
-	{name: "trace", value: "<path>", summary: "write trace logs to <path>"},
+	{name: "debug", summary: "write the debug log, <workspace>/.aur-curator/debug.log"},
 	{name: "help", short: "h", summary: "show this summary; --help=full shows the full guide"},
 	{name: "version", summary: "print the version"},
 }
@@ -90,8 +88,7 @@ type envVar struct {
 
 // envVars lists the environment variables, in the order help shows them.
 var envVars = []envVar{
-	{name: "AUR_CURATOR_DEBUG", summary: "debug logs to stderr when --debug-log is not given"},
-	{name: "AUR_CURATOR_TRACE", summary: "trace logs to <workspace>/.aur-curator/trace.log when --trace is not given"},
+	{name: "AUR_CURATOR_DEBUG", summary: "set to 1: the same as --debug"},
 }
 
 // helpMode is what --help asked for.
@@ -107,8 +104,7 @@ const (
 type invocation struct {
 	help       helpMode
 	version    bool
-	debugLog   string
-	trace      string
+	debug      bool // --debug: the workspace's debug log (#510)
 	configPath string
 	cmd        *command // nil: the TUI
 	arg        string
@@ -173,23 +169,12 @@ func parseArgs(args []string) (invocation, error) {
 			}
 			continue
 		}
-		// A flag with a value.
-		if !hasValue {
-			if i+1 < len(args) {
-				i++
-				value = args[i]
-			}
-		}
-		if value == "" {
-			fail(usageErrorf("--%s needs %s", f.name, f.value))
+		// --debug, the one other flag: a switch (#510).
+		if hasValue {
+			fail(usageErrorf("--%s takes no value", f.name))
 			continue
 		}
-		switch f.name {
-		case "debug-log":
-			inv.debugLog = value
-		case "trace":
-			inv.trace = value
-		}
+		inv.debug = true
 	}
 	if inv.help != helpNone || inv.version {
 		return inv, nil
@@ -316,16 +301,13 @@ func synopsis() string {
 	rows = rows[:0]
 	for _, f := range flags {
 		left := "--" + f.name
-		if f.value != "" {
-			left += " " + f.value
-		}
 		if f.short != "" {
 			left = "-" + f.short + ", " + left
 		}
 		rows = append(rows, [2]string{left, f.summary})
 	}
 	writeRows(&b, rows)
-	b.WriteString("  A single dash works too: -trace <path>.\n")
+	b.WriteString("  A single dash works too: -debug.\n")
 
 	b.WriteString("\nEnvironment:\n")
 	rows = rows[:0]

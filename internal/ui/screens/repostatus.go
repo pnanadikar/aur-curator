@@ -85,7 +85,7 @@ func loadRepoStatusCmd(deps deps.Dependencies) tea.Cmd {
 		if err != nil {
 			if os.IsNotExist(err) {
 				msg := fmt.Sprintf("repo location does not exist: %s", loc)
-				_ = errorlog.Log(ctx, deps.Config.RootPath, "repo_status", msg)
+				errorlog.Log(ctx, "repo_status", msg)
 				trace.Log(ctx, "repo_status", "reason", "location_missing", "location", loc)
 				return RepoStatusLoadedMsg{Err: errors.New(msg)}
 			}
@@ -96,7 +96,7 @@ func loadRepoStatusCmd(deps deps.Dependencies) tea.Cmd {
 		s.Initialized = dirInfo.IsDir()
 		if !s.Initialized {
 			msg := fmt.Sprintf("repo location %s is not a directory", loc)
-			_ = errorlog.Log(ctx, deps.Config.RootPath, "repo_status", msg)
+			errorlog.Log(ctx, "repo_status", msg)
 			trace.Log(ctx, "repo_status", "reason", "not_a_directory", "location", loc)
 			return RepoStatusLoadedMsg{Err: errors.New(msg)}
 		}
@@ -104,7 +104,7 @@ func loadRepoStatusCmd(deps deps.Dependencies) tea.Cmd {
 		diskUsageBytes, err := dirSize(loc)
 		if err != nil {
 			trace.Log(ctx, "repo_status", "reason", "disk_usage_failed", "err", err.Error())
-			_ = errorlog.Log(ctx, deps.Config.RootPath, "repo_status", "disk usage calculation failed: "+err.Error())
+			errorlog.Error(ctx, "repo_status", "disk usage not calculated", err)
 			return RepoStatusLoadedMsg{Initialized: true, Err: fmt.Errorf("calculate disk usage: %w", err)}
 		}
 		s.DiskUsageBytes = diskUsageBytes
@@ -118,7 +118,7 @@ func loadRepoStatusCmd(deps deps.Dependencies) tea.Cmd {
 		snap, err := repodb.Read(dbPath)
 		if err != nil {
 			trace.Log(ctx, "repo_status", "reason", "read_failed", "err", err.Error())
-			_ = errorlog.Log(ctx, deps.Config.RootPath, "repo_status", "repo db read failed: "+err.Error())
+			errorlog.Error(ctx, "repo_status", "repo db not read", err)
 			return RepoStatusLoadedMsg{
 				Initialized:    true,
 				DiskUsageBytes: diskUsageBytes,

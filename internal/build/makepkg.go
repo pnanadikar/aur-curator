@@ -32,9 +32,9 @@ type SandboxPaths struct {
 	// path down to the workspace; SelfTest proves it.
 	RootPath       string
 	RepositoryPath string
-	// ConfigFile and ActivityLog must not be readable inside.
-	ConfigFile  string
-	ActivityLog string
+	// ConfigFile must not be readable inside. The logs need no field:
+	// they are under RootPath's .aur-curator/ (#602).
+	ConfigFile string
 	// Helper is the aur-curator binary, which starts the command
 	// inside (sandbox.ExecArg).
 	Helper string
@@ -303,14 +303,10 @@ func (b MakepkgBuilder) policy(workspace string, env []string, network bool) san
 		Workspace:         workspace,
 		WorkspaceWritable: true,
 		Home:              b.Paths.Home,
-		Masks: []sandbox.Mask{
-			{Path: b.Paths.ConfigFile},
-			{Path: b.Paths.ActivityLog},
-			{Path: b.Paths.RepositoryPath, Dir: true},
-		},
-		Helper:  b.Paths.Helper,
-		Env:     env,
-		Network: network,
+		Masks:             b.Paths.masks(),
+		Helper:            b.Paths.Helper,
+		Env:               env,
+		Network:           network,
 	}
 	if conf, dest := userMakepkgConf(os.Getenv("XDG_CONFIG_HOME"), b.Paths.Home); conf != "" {
 		p.ReadOnly = append(p.ReadOnly, sandbox.Bind{Src: conf, Dest: dest})
@@ -321,12 +317,22 @@ func (b MakepkgBuilder) policy(workspace string, env []string, network bool) san
 	return p
 }
 
+// masks are the paths a build and the Confirm inspector cover when
+// they lie in a system tree: the config file and repositoryPath. One
+// list for both (#602). The logs need none: they are under RootPath.
+func (p SandboxPaths) masks() []sandbox.Mask {
+	return []sandbox.Mask{
+		{Path: p.ConfigFile},
+		{Path: p.RepositoryPath, Dir: true},
+	}
+}
+
 // targets are what the self-test proves hidden.
 func (b MakepkgBuilder) targets() sandbox.Targets {
 	return sandbox.Targets{
 		RootPath:       b.Paths.RootPath,
 		RepositoryPath: b.Paths.RepositoryPath,
-		Hidden:         []string{b.Paths.ConfigFile, b.Paths.ActivityLog},
+		Hidden:         []string{b.Paths.ConfigFile},
 	}
 }
 

@@ -13,29 +13,16 @@ const fishCompletionPath = "contrib/completions/" + appName + ".fish"
 // flags in cli.go. contrib/completions/aur-curator.fish is its output; a
 // test fails when the two differ.
 func fishCompletion() string {
-	var valueFlags []string
-	for _, f := range flags {
-		if f.value != "" {
-			valueFlags = append(valueFlags, "--"+f.name, "-"+f.name)
-		}
-	}
-
 	var b strings.Builder
 	fmt.Fprintf(&b, `# fish completion for %[1]s (#511).
 # Generated from cmd/%[1]s/cli.go: do not edit. To regenerate:
 #   go test ./cmd/%[1]s -run TestFishCompletion -update
 
-# The arguments typed before the current word, without flags and their values.
+# The arguments typed before the current word, without flags (no flag
+# takes a value of its own, #510).
 function __%[2]s_args
-    set -l skip 0
     for t in (commandline -opc)[2..-1]
-        if test $skip = 1
-            set skip 0
-            continue
-        end
         switch $t
-            case %[3]s
-                set skip 1
             case '-*'
             case '*'
                 echo $t
@@ -77,7 +64,7 @@ function __%[2]s_packages
 end
 
 complete -c %[1]s -f
-`, appName, fishIdent(appName), strings.Join(valueFlags, " "))
+`, appName, fishIdent(appName))
 
 	b.WriteString("\n# Flags\n")
 	for _, f := range flags {
@@ -86,10 +73,7 @@ complete -c %[1]s -f
 			line += " -s " + f.short
 		}
 		line += " -l " + f.name
-		switch {
-		case f.value != "":
-			line += " -r -F"
-		case f.name == "help":
+		if f.name == "help" {
 			line += " -f -a " + helpFullValue
 		}
 		b.WriteString(line + " -d " + fishQuote(f.summary) + "\n")

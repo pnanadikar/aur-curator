@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -33,12 +32,12 @@ func TestRemoveDanglingArtifactRefs(t *testing.T) {
 
 	t.Run("nothing dangling", func(t *testing.T) {
 		t.Parallel()
-		dir, _, bs, as := sweepStores(t)
+		_, bs, as := sweepStores(t)
 		mustSaveArtifact(t, as, "a1", "b1", "foo")
 		b := &domain.Build{ID: "b1", ArtifactIDs: []domain.ArtifactID{"a1"}}
 		mustSaveBuild(t, bs, "foo", b)
 
-		removed, findings := removeDanglingArtifactRefs(context.Background(), filepath.Join(dir, "activity.log"), bs, as, "foo", b)
+		removed, findings := removeDanglingArtifactRefs(context.Background(), bs, as, "foo", b)
 		if removed != 0 || len(findings) != 0 {
 			t.Fatalf("removed=%d findings=%v, want 0 and none", removed, findings)
 		}
@@ -46,12 +45,12 @@ func TestRemoveDanglingArtifactRefs(t *testing.T) {
 
 	t.Run("missing record removed and saved", func(t *testing.T) {
 		t.Parallel()
-		dir, _, bs, as := sweepStores(t)
+		_, bs, as := sweepStores(t)
 		mustSaveArtifact(t, as, "a1", "b1", "foo")
 		b := &domain.Build{ID: "b1", ArtifactIDs: []domain.ArtifactID{"a1", "gone"}}
 		mustSaveBuild(t, bs, "foo", b)
 
-		removed, findings := removeDanglingArtifactRefs(context.Background(), filepath.Join(dir, "activity.log"), bs, as, "foo", b)
+		removed, findings := removeDanglingArtifactRefs(context.Background(), bs, as, "foo", b)
 		if removed != 1 || len(findings) != 0 {
 			t.Fatalf("removed=%d findings=%v, want 1 and none", removed, findings)
 		}
@@ -69,7 +68,7 @@ func TestRemoveDanglingArtifactRefs(t *testing.T) {
 		if os.Geteuid() == 0 {
 			t.Skip("running as root: permissions are not enforced")
 		}
-		dir, paths, bs, as := sweepStores(t)
+		paths, bs, as := sweepStores(t)
 		mustSaveArtifact(t, as, "a1", "b1", "foo")
 		mustSaveArtifact(t, as, "bad", "b1", "foo")
 		badPath := paths.ArtifactPath("bad")
@@ -80,7 +79,7 @@ func TestRemoveDanglingArtifactRefs(t *testing.T) {
 		b := &domain.Build{ID: "b1", ArtifactIDs: []domain.ArtifactID{"a1", "bad"}}
 		mustSaveBuild(t, bs, "foo", b)
 
-		removed, findings := removeDanglingArtifactRefs(context.Background(), filepath.Join(dir, "activity.log"), bs, as, "foo", b)
+		removed, findings := removeDanglingArtifactRefs(context.Background(), bs, as, "foo", b)
 		if removed != 0 || len(findings) != 1 || !strings.Contains(findings[0], "unreadable, reference kept") {
 			t.Fatalf("removed=%d findings=%v, want 0 and one 'reference kept' finding", removed, findings)
 		}
@@ -98,7 +97,7 @@ func TestRemoveDanglingArtifactRefs(t *testing.T) {
 		if os.Geteuid() == 0 {
 			t.Skip("running as root: permissions are not enforced")
 		}
-		dir, paths, bs, as := sweepStores(t)
+		paths, bs, as := sweepStores(t)
 		mustSaveArtifact(t, as, "bad", "b1", "foo")
 		badPath := paths.ArtifactPath("bad")
 		if err := os.Chmod(badPath, 0o000); err != nil {
@@ -108,7 +107,7 @@ func TestRemoveDanglingArtifactRefs(t *testing.T) {
 		b := &domain.Build{ID: "b1", ArtifactIDs: []domain.ArtifactID{"gone", "bad"}}
 		mustSaveBuild(t, bs, "foo", b)
 
-		removed, findings := removeDanglingArtifactRefs(context.Background(), filepath.Join(dir, "activity.log"), bs, as, "foo", b)
+		removed, findings := removeDanglingArtifactRefs(context.Background(), bs, as, "foo", b)
 		if removed != 1 || len(findings) != 1 {
 			t.Fatalf("removed=%d findings=%v, want 1 and one finding", removed, findings)
 		}
@@ -123,12 +122,12 @@ func TestRemoveDanglingArtifactRefs(t *testing.T) {
 
 	t.Run("save failure reported, nothing counted", func(t *testing.T) {
 		t.Parallel()
-		dir, _, _, as := sweepStores(t)
+		_, _, as := sweepStores(t)
 		mustSaveArtifact(t, as, "a1", "b1", "foo")
 		orig := []domain.ArtifactID{"a1", "gone"}
 		b := &domain.Build{ID: "b1", ArtifactIDs: append([]domain.ArtifactID(nil), orig...)}
 
-		removed, findings := removeDanglingArtifactRefs(context.Background(), filepath.Join(dir, "activity.log"), failingSaver{}, as, "foo", b)
+		removed, findings := removeDanglingArtifactRefs(context.Background(), failingSaver{}, as, "foo", b)
 		if removed != 0 || len(findings) != 1 || !strings.Contains(findings[0], "could not remove 1 dangling") {
 			t.Fatalf("removed=%d findings=%v, want 0 and one save-failure finding", removed, findings)
 		}

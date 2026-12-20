@@ -5,19 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/pramod/aur-curator/internal/applog/applogtest"
 	"github.com/pramod/aur-curator/internal/domain"
 )
 
 // TestImportFailureGuidance401: every Import failure and timeout names
 // what it left behind — the Gitea repository once it was created, the
 // local directory once the clone ran (or may have, if interrupted) — and
-// is written to errors.log (#401).
+// is written to the error log (#401; one ERROR record since #601).
 func TestImportFailureGuidance401(t *testing.T) {
 	const gitea = "delete the Gitea repository https://gitea.example.com/aur/yay.git"
 	const dir = "remove the local directory /ws/yay"
@@ -62,6 +61,7 @@ func TestImportFailureGuidance401(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
+			applogtest.Open(t, root, false)
 			client := mockAUROk()
 			if tc.aurErr != nil {
 				client = &http.Client{Transport: &roundTripper{fn: func(*http.Request) (*http.Response, error) {
@@ -69,11 +69,10 @@ func TestImportFailureGuidance401(t *testing.T) {
 				}}}
 			}
 			p := &provider{
-				catalog:  &fakeCatalog{repoPath: "/ws/yay", err: tc.catalogErr},
-				runner:   &fakeRunner{errs: tc.runnerErrs},
-				forge:    &fakeForge{err: tc.forgeErr},
-				client:   client,
-				rootPath: root,
+				catalog: &fakeCatalog{repoPath: "/ws/yay", err: tc.catalogErr},
+				runner:  &fakeRunner{errs: tc.runnerErrs},
+				forge:   &fakeForge{err: tc.forgeErr},
+				client:  client,
 			}
 
 			err := p.Import(context.Background(), domain.PackageName("yay"))
@@ -96,19 +95,20 @@ func TestImportFailureGuidance401(t *testing.T) {
 				t.Fatalf("message does not end with the guidance\n got: %q\nwant suffix: %q", msg, "\n\n"+tc.want)
 			}
 
-			log, readErr := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-			if readErr != nil {
-				t.Fatalf("errors.log not written: %v", readErr)
+			// One record: the failure in err, the guidance as cleanup and
+			// the steps done as completed, the package from the context
+			// (#605, #607).
+			recs := applogtest.Errors(t, root)
+			if len(recs) != 1 || recs[0].Str("source") != "import" || recs[0].Str("msg") != "import failed" ||
+				recs[0].Str("pkg") != "yay" {
+				t.Fatalf("error log = %v, want one import failure record for yay", recs)
 			}
-			lines := strings.Split(strings.TrimSpace(string(log)), "\n")
-			if len(lines) != 1 || !strings.Contains(lines[0], `import "yay" failed: `) {
-				t.Fatalf("errors.log = %q, want one import failure line", string(log))
+			r := recs[0]
+			if got := r.Str("cleanup"); got != tc.want {
+				t.Fatalf("cleanup = %q, want %q", got, tc.want)
 			}
-			if tc.want != "" && !strings.HasSuffix(lines[0], "; "+tc.want) {
-				t.Fatalf("errors.log line lacks the guidance: %q", lines[0])
-			}
-			if tc.wantTimeout && strings.Count(lines[0], "timed out") != 1 {
-				t.Fatalf("errors.log line should say it timed out exactly once: %q", lines[0])
+			if tc.wantTimeout && strings.Count(r.Str("err"), "timed out") != 1 {
+				t.Fatalf("err should say it timed out exactly once: %q", r.Str("err"))
 			}
 		})
 	}

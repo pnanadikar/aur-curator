@@ -8,6 +8,7 @@ import (
 
 	aurlog "github.com/pramod/aur-curator/internal/activitylog"
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/trace"
 )
 
 // buildSaver is the part of domain.BuildStore that
@@ -23,7 +24,7 @@ type buildSaver interface {
 // after the save succeeds; a failed save is logged and reported instead,
 // and build.ArtifactIDs is left as it was. It returns the number of
 // references removed and the findings to report.
-func removeDanglingArtifactRefs(ctx context.Context, activityLogPath string, bs buildSaver, as domain.ArtifactStore,
+func removeDanglingArtifactRefs(ctx context.Context, bs buildSaver, as domain.ArtifactStore,
 	pkg domain.PackageName, build *domain.Build) (int, []string) {
 
 	var kept, dangling []domain.ArtifactID
@@ -49,12 +50,12 @@ func removeDanglingArtifactRefs(ctx context.Context, activityLogPath string, bs 
 	build.ArtifactIDs = kept
 	if err := bs.Save(pkg, build); err != nil {
 		build.ArtifactIDs = original
-		_ = aurlog.Log(ctx, activityLogPath, "check", string(pkg), "check2", "dangling_artifact_ref", "status", "failed", "error", err.Error())
+		trace.Log(ctx, "check", "kind", "dangling_artifact_ref", "status", "failed") // a finding (#609)
 		findings = append(findings, fmt.Sprintf("package %q: could not remove %d dangling artifact ref(s): %v", pkg, len(dangling), err))
 		return 0, findings
 	}
 	for _, artID := range dangling {
-		_ = aurlog.Log(ctx, activityLogPath, "check", string(pkg), "check2", "dangling_artifact_ref", "artifact_id", string(artID), "status", "auto_fixed")
+		aurlog.Log(ctx, "check", string(pkg), "deleted", "dangling_artifact_ref", "artifact_id", string(artID)) // #609
 		fmt.Fprintf(os.Stderr, "check 2: removed dangling artifact ref %q from build of %q\n", artID, pkg)
 	}
 	return len(dangling), findings

@@ -64,16 +64,17 @@ func TestNavMenuLogKeys590(t *testing.T) {
 	}
 }
 
-// App opens the error log at <rootPath>/.aur-curator/errors.log and the
-// activity log at activityLogPath; the screen and history stay (#590).
+// App opens the log for menu 5 and menu 6; the screen and history stay
+// (#590). Until step 6 of the v2 logs makes them filtered views, both
+// open <rootPath>/.aur-curator/aur-curator.log as it is (#601).
 func TestOpenLogPaths590(t *testing.T) {
 	root := t.TempDir()
 	d := Dependencies{}
-	d.Config = domain.WorkspaceConfig{RootPath: root, ActivityLogPath: filepath.Join(t.TempDir(), "act.log")}
+	d.Config = domain.WorkspaceConfig{RootPath: root}
 	a := NewApp(d)
 	a = update532(t, a, msgs.NavigateMsg{To: msgs.ScreenRepositoryStatus, FromMenu: true})
 
-	// Neither log exists yet: each toast names its log.
+	// The log does not exist yet: each toast names its log.
 	for msg, want := range map[tea.Msg]string{
 		msgs.OpenErrorLogMsg{}:    "The error log is empty",
 		msgs.OpenActivityLogMsg{}: "The activity log is empty",
@@ -88,36 +89,20 @@ func TestOpenLogPaths590(t *testing.T) {
 		}
 	}
 
-	// The error log cannot be read (a directory), the activity log is
-	// still missing: each message shows which path was read.
-	if err := os.MkdirAll(filepath.Join(root, ".aur-curator", "errors.log"), 0o750); err != nil {
+	// aur-curator.log cannot be read (a directory): both menus fail on it,
+	// so both read that path.
+	if err := os.MkdirAll(filepath.Join(root, ".aur-curator", "aur-curator.log"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	_, cmd := a.Update(msgs.OpenErrorLogMsg{})
-	out := drain590(cmd)
-	if done, ok := one590(t, out).(msgs.ToolDoneMsg); !ok || done.What != "Opening the error log" || done.Err == nil {
-		t.Errorf("error log: %#v, want a failed \"Opening the error log\"", out)
-	}
-	_, cmd = a.Update(msgs.OpenActivityLogMsg{})
-	if out := drain590(cmd); one590(t, out) != (msgs.ToastMsg{Text: "The activity log is empty"}) {
-		t.Errorf("activity log: %#v, want its empty toast", out)
-	}
-
-	// And the other way round.
-	if err := os.Remove(filepath.Join(root, ".aur-curator", "errors.log")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(d.Config.ActivityLogPath, 0o750); err != nil {
-		t.Fatal(err)
-	}
-	_, cmd = a.Update(msgs.OpenErrorLogMsg{})
-	if out := drain590(cmd); one590(t, out) != (msgs.ToastMsg{Text: "The error log is empty"}) {
-		t.Errorf("error log: %#v, want its empty toast", out)
-	}
-	_, cmd = a.Update(msgs.OpenActivityLogMsg{})
-	out = drain590(cmd)
-	if done, ok := one590(t, out).(msgs.ToolDoneMsg); !ok || done.What != "Opening the activity log" || done.Err == nil {
-		t.Errorf("activity log: %#v, want a failed \"Opening the activity log\"", out)
+	for msg, what := range map[tea.Msg]string{
+		msgs.OpenErrorLogMsg{}:    "Opening the error log",
+		msgs.OpenActivityLogMsg{}: "Opening the activity log",
+	} {
+		_, cmd := a.Update(msg)
+		out := drain590(cmd)
+		if done, ok := one590(t, out).(msgs.ToolDoneMsg); !ok || done.What != what || done.Err == nil {
+			t.Errorf("%T: %#v, want a failed %q", msg, out, what)
+		}
 	}
 }
 

@@ -31,9 +31,8 @@ func TestFishCompletion(t *testing.T) {
 func TestFishCompletionLiteral(t *testing.T) {
 	s := fishCompletion()
 	for _, want := range []string{
-		"            case --debug-log -debug-log --trace -trace\n",
 		"complete -c aur-curator -s h -l help -f -a full -d 'show this summary; --help=full shows the full guide'\n",
-		"complete -c aur-curator -l trace -r -F -d 'write trace logs to <path>'\n",
+		"complete -c aur-curator -l debug -d 'write the debug log, <workspace>/.aur-curator/debug.log'\n",
 		"complete -c aur-curator -n '__aur_curator_at 2' -a import -d 'curate a new package'\n",
 		"complete -c aur-curator -n '__aur_curator_arg_of remove' -a '(__aur_curator_packages)'\n",
 	} {

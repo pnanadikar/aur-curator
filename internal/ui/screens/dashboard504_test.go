@@ -2,9 +2,7 @@ package screens
 
 import (
 	"context"
-	"errors"
-	"os"
-	"path/filepath"
+	"github.com/pramod/aur-curator/internal/applog/applogtest"
 	"strings"
 	"testing"
 
@@ -19,8 +17,8 @@ import (
 // A directory the catalog rejects is skipped and logged like a package
 // with bad remotes, so the status bar names it (#504, #513).
 func TestLoadPackagesRejectedNames504(t *testing.T) {
-	t.Parallel()
-	root := t.TempDir()
+	// Not parallel: it opens the log writer, which is global (#601).
+	root := openLog601(t)
 	g := metadataGit513{}
 	store := &fakeReviewStore{review: &domain.Review{ID: "r1", Status: domain.ReviewPending}}
 	m := NewDashboardModel(deps.Dependencies{
@@ -45,11 +43,10 @@ func TestLoadPackagesRejectedNames504(t *testing.T) {
 	if len(msg.Skipped) != 1 || msg.Skipped[0] != "Foo" {
 		t.Errorf("Skipped = %v, want [Foo]", msg.Skipped)
 	}
-	logged, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		t.Fatal(err)
-	}
-	if want := `skipped "Foo": invalid package name "Foo": the AUR allows`; !strings.Contains(string(logged), want) {
-		t.Errorf("error log lacks %q:\n%s", want, logged)
+	// A skipped package is a warning: the rest load (#607).
+	logged := applogtest.Text(applogtest.Warnings(t, root))
+	if want := `WARN [catalog] package skipped cause=invalid package name "Foo": the AUR allows`; !strings.Contains(logged, want) ||
+		!strings.Contains(logged, " pkg=Foo") {
+		t.Errorf("warnings lack %q for Foo:\n%s", want, logged)
 	}
 }

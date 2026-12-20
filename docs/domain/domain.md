@@ -604,7 +604,8 @@ fails and nothing runs.
 | `/tmp`, `/var/tmp`, `/run`, `$HOME` | Empty tmpfs mounts; writes are discarded with the build |
 | The build's workspace (`builds/<id>/work/src`) | Writable, at its host path; the only writable host path |
 | Everything else: `/home`, `/root`, `/mnt`, `/media`, `/srv`, the rest of `/var`, `rootPath` and `repositoryPath` apart from the workspace, any other mount | Absent. The root is empty, and only the paths in this table are added |
-| The config file, `activityLogPath`, `repositoryPath` | Absent; when one is under a read-only tree above, `/dev/null` (a file) or an empty tmpfs (a directory) is put over it |
+| The config file, `repositoryPath` | Absent; when one is under a read-only tree above, `/dev/null` (a file) or an empty tmpfs (a directory) is put over it |
+| The logs (`aur-curator.log`, `debug.log`, their rotated copies) | Absent: they are under `rootPath`'s `.aur-curator/`, of which only the path down to the workspace is there (the `hidden` check below proves it). They have no mask of their own since #602 |
 | The user's makepkg configuration file | Read-only, at the path makepkg reads it from inside (below) |
 | The PKGBUILD's keys | Read-only, as `$HOME/.gnupg/pubring.kbx` (below) |
 | The aur-curator binary | Read-only; it starts the build inside (below) |
@@ -661,9 +662,9 @@ the host's network in every run, as builds did before #522.
    empty (`keyring`); `no_new_privs` is set (`nnp`); a user namespace
    cannot be created (`userns`); the environment is exactly the
    allowlist (`env`); `/` holds only the entries in the table above,
-   `rootPath` only the path down to the workspace, and the config file,
-   `activityLogPath` and `repositoryPath` cannot be read (`hidden`);
-   unless the package is in `buildNetwork`, no network interface but
+   `rootPath` only the path down to the workspace (which hides the
+   logs), and the config file and `repositoryPath` cannot be read
+   (`hidden`); unless the package is in `buildNetwork`, no network interface but
    `lo` exists and no abstract Unix socket is reachable (`network`).
    On the host: marker files written inside into `rootPath` and
    `repositoryPath` are absent (`writes`). A failure fails the build,
@@ -742,13 +743,16 @@ passed, never their values. aur-curator's other lines all start with
   ID is in none of their copies: the copy predates the subkey that
   signed, or the signer is another key. The line names both and how to
   refresh a key; aur-curator never fetches or refreshes one. The same
-  text ends the build's error, for the logs; on screen it is short
-  (below). It is matched on makepkg's English output: in another
+  text is the build's error record's `hint`, for the logs (#607); on
+  screen it is short (below). It is matched on makepkg's English output: in another
   language makepkg's own message is all there is.
 
-**A failed build's message (#581).** The error log and the activity log
-get the whole error: the step, makepkg's exit, the last 200 characters
-of its stderr and the full hints. The Operations lane and the banner get
+**A failed build's message (#581).** The error log gets the whole
+error (a failure is not activity, #609): the step, makepkg's exit and the last 200
+characters of its stderr. The hints are not part of it, since a hint is
+a possibility and not the cause (#607): the error record carries their
+full forms as `hint`, and its `cause` is makepkg's last `==> ERROR:`
+line. The Operations lane and the banner get
 one row: makepkg's last `==> ERROR:` line, without that mark (its last
 stderr line is nearly always `Aborting...`, which says nothing); with no
 such line, its last stderr line that is not `Aborting...`; then each
@@ -838,8 +842,8 @@ The JSON implementation stores the two records as `build.json` and
 
 A cancelled build is not recorded. Cancelling produces no artifacts and no
 outcome, so there is nothing irreducible to store ("Store Only Irreducible
-State"); the fact that the user cancelled is recorded in the activity log
-instead. Concretely, the build engine restores the package's previous
+State"); the cancel is in the debug log only, since nothing changed
+(#609). Concretely, the build engine restores the package's previous
 latest-attempt record (or removes it if this was the first build), deletes
 the cancelled build's own directory (log and workspace included), and
 leaves the previous failed build's directory and `lastFailureBuildID`
@@ -861,7 +865,8 @@ as an ordinary failure: it becomes the package's last failure (its log and
 workspace stay inspectable, and its directory is referenced and purged by
 the next failure), and the previous failed build's directory is purged. A
 closing line is appended to its log saying it was interrupted, and the
-activity log records it (`build <pkg> status interrupted`). The
+activity log records it (a `build` record with `status=interrupted`
+and its `build_id`, #609). The
 last-success record is never touched, so an interrupted rebuild leaves the
 derived lifecycle state as it was. Recovery is idempotent.
 
@@ -875,7 +880,8 @@ A build runs in a workspace inside its own build directory,
 `work/src`), never in the system temp directory (#307). Successful and
 cancelled builds remove their workspace. When a build fails after its
 pending record is saved, the workspace is kept for inspection, and its path
-is appended to the build log and written to the error log. It stays until
+is appended to the build log and named by the failed build's error record
+(`kept`, #607). It stays until
 the package's next failed build purges the previous failure's directory,
 workspace included, or until `remove` deletes the package's build
 directories. An interrupted build's workspace follows the same rule, since
@@ -1139,15 +1145,13 @@ Code: `workspace.go`; loading in `internal/config`.
 | giteaToken | Gitea API token | **Mandatory, precedence-aware** — see § Secret Handling |
 | autoMerge | Merge automatically after a successful Approve, with no prompt; otherwise the review stays Approved until the user merges | Optional — defaults to false |
 | autoAnalyzeAfterImport | Run analyzers automatically after a successful Import (Import's clone already establishes `upstream/master`, so no Fetch is needed). A failed auto-analyze is reported but does not undo Import | Optional — defaults to false |
-| activityLogPath | The always-on, append-only activity log | Optional — defaults to `<rootPath>/.aur-curator/activity.log` |
 | buildNetwork | Packages whose builds have the network in every run, not only while the sources are downloaded (§ Build → Build Environment, #522). For a package that needs it after downloading, such as one that fetches its dependencies in `build()`. Not part of the review: it holds across PKGBUILD updates | Optional — defaults to none |
 | builderBackend | Builder implementation. `makepkg` is the only one, and it always runs in the bubblewrap sandbox (§ Build → Build Environment, #496); there is no unsandboxed value | Optional — defaults to `makepkg`; any other value is an error (#408) |
 
-The activity log (one human-readable line per lifecycle event — import,
-approve, reject, merge, build, confirm, publish — success and failure
-alike) is distinct from the error log (`internal/errorlog`: always on,
-failures only, machine-parseable) and the trace (`internal/trace`: opt-in
-developer diagnostics).
+The activity record, the error log and the trace are one log since #601
+(§ Workspace → Logs). `activityLogPath`, which placed the activity log,
+was removed by #602: an old config that has it loads with the
+unknown-key warning (§ Validation).
 
 ### Loading
 
@@ -1190,7 +1194,8 @@ it would quietly fall back to their defaults.
   applied, not ignored; the user is made to fix the spelling instead.
 - Any other unknown key is a **warning**, naming the key. A misspelling
   is caught without breaking a config that carries a key from another
-  version.
+  version, such as `activityLogPath` (removed by #602); its value is not
+  checked.
 
 **Values.** Every string value has leading and trailing whitespace removed
 before it is checked or used.
@@ -1198,7 +1203,6 @@ before it is checked or used.
 | Key | Rule |
 | --- | --- |
 | rootPath, repositoryPath | Not empty. A leading `~` or `~/` is expanded to the home directory; the result must be absolute, and is cleaned (`filepath.Clean`) |
-| activityLogPath | When set: as above |
 | repositoryPath | Not the same as `rootPath`, and neither inside the other. The catalog treats every subdirectory of `rootPath` as a package |
 | giteaBaseURL | Not empty; parses as a URL with scheme `http` or `https` and a host. `http` only when the host is `localhost` or a loopback address (`127.0.0.0/8`, `::1`): every API request carries the token (§ Secret Handling, #505) |
 | giteaOrg | Not empty; no `/` |
@@ -1287,12 +1291,108 @@ Catalog) — including immediately after Import, since Import's clone puts
 the package's directory on disk (`workflow.md` § Import). "Contains many
 Packages" is a true relationship, just not a stored one.
 
+### Logs
+
+One writer (`internal/applog`, #601) writes every log record as one JSON
+object per line, with `log/slog`. Two files:
+
+| File | Records | When |
+| --- | --- | --- |
+| `<rootPath>/.aur-curator/aur-curator.log` | INFO (the activity record), WARN and ERROR (the error log) | Always |
+| The debug log, `<rootPath>/.aur-curator/debug.log` by default | Every level, DEBUG included, so it reads alone | Only when asked (below) |
+
+The writer opens once per run, after the workspace lock (a process the
+lock refuses touches no log), and in that order. Both files are appended
+to, across runs: a session is several processes (an import, TUI
+sessions, CLI commands), and its log reads as one. Each is rotated when
+over 5 MiB at startup (`<file>.1.gz` to `.3.gz` are kept).
+Before the writer opens, a record goes to stderr: none is dropped
+silently. A log that cannot be opened ends the run with its error
+(#518).
+
+**A record** holds `time` (RFC 3339, local time with its offset),
+`level`, `msg`, then what its context carries (#605): `trace` (the
+trace ID), `op` (the action the trace started with: `fetch`, `build`,
+`load`, `check1`, …) and `pkg` (the package, set where an operation,
+load or check for one starts). A field the context does not carry is
+left out, not written empty. Then the writer's fields, in the order the
+caller gave them:
+
+| Writer | Level | `msg` | Fields |
+| --- | --- | --- | --- |
+| `errorlog.Error` | ERROR | what failed | `source`, `cause`, `err`, the key/values, then the fields the error carries (a build's `hint`, `kept`), #607 |
+| `errorlog.Warn` | WARN | what was degraded: carried on, nothing failed for the user | `source`; `cause` and `err` when there is an error; the key/values (#607) |
+| `errorlog.Log`, `Logf` | ERROR | the message | `source` (the subsystem): a failure with no error value |
+| `activitylog.Log` | INFO | the event (`import`, `approve`, `merge`, `build`, …): a material change only (below) | the event's fields (below); `pkg` is always there, the package it is given (over the context's); a `comment` over 200 runes is cut with `...` |
+| `trace.Start` | DEBUG | `start` | none: the action is the record's `op` |
+| `trace.Log` | DEBUG | the event | the key/values |
+| `debug.Logf` | DEBUG | the formatted note | `tag` |
+
+A value is written as JSON, except that a `time.Duration` and any
+`fmt.Stringer` that is not an error are written as their `String()`,
+and an error as its `Error()`: a record says what `%v` said. A caller's
+key may not be one of the record's own fields (`time`, `level`, `msg`,
+`trace`, `op`, `pkg`, `source`): `tools/tracecheck` refuses it, and only
+`internal/applog` may import `log/slog`. A value that is not the
+context's package or action takes another key (`step`, `kind`, `name`,
+…).
+
+**An error record** keeps the summary and the chain apart (#607): `msg`
+says what failed (`state not read`), `cause` is the first `Cause()` in
+the error's chain (git's stderr, makepkg's `==> ERROR:` line), else its
+innermost error, and `err` is the whole chain as `Error()` gives it. A
+caller that logs an error passes the error, never its text: the writer
+cannot unwrap a string. `cause` and `err` are the record's own:
+`tools/tracecheck` refuses them as a caller's keys. Each failure is logged once, where it is
+handled; WARN means degraded and carried on, ERROR means failed.
+
+**An activity record** is a material change, with what changed (#609).
+A failure, a finding, a cancel, an abort, a fetch that found nothing new
+and a step of a larger change are not activity: they are error records
+(WARN, ERROR) or debug records. Keys are snake_case.
+
+| Event | Fields |
+| --- | --- |
+| `import` | `source` (the upstream URL), `commit` (the initial upstream commit); `findings` when auto-analyze ran |
+| `fetch` (upstream moved) | `from`, `to`; `review` when a review started |
+| `approve`, `reject` | `commit` (the reviewed commit), `base`, `review` (its ID), `comment` |
+| `merge` | `from` (master before), `to` (master after), `local_commits` |
+| `build` | `build_id`, `status` (`success`, or `interrupted` from recovery), `version`, `commit` (built from), `local_commits`, `network`, `files` |
+| `confirm` | `build_id`, `commit` |
+| `publish` | `build_id`, `version`, `files`, `repo` |
+| `review` (a missing review created) | `review`, `commit` |
+| `remove` | `last_commit`, `published`, `installed`, and what was deleted: `remote`, `builds`, `review`, `build`, `artifacts`, `store`, `clone` |
+| `check` (a deletion) | `deleted` (what kind), its `path` or ID |
+
+**Trace IDs** are `<prefix>-<n>`: four random hex digits per process and
+a counter (`a3f9-0`, `a3f9-1`, …), unique across the runs that append to
+one log. A `trace.Log` whose context has no trace ID writes nothing.
+`trace.Start` stores the action as `op`; `trace.WithPackage` stores the
+package. One operation, load or check is one trace: Package Details'
+load and its snapshot load share one, an operation keeps the one its key
+press started, and a CLI command that goes through packages sets each
+package in turn under its trace.
+
+**The debug log**, `<rootPath>/.aur-curator/debug.log`, is on when
+`--debug` is given or `AUR_CURATOR_DEBUG` is set to anything but empty or
+`0` (#510). No flag or variable takes a path: every log lives in the
+workspace, under its lock and § File Modes, and the build sandbox hides
+it with `rootPath`.
+
+**Reading the logs.** The Nav Menu's `5` and `6` show
+`aur-curator.log` and its rotated copies as two views, the error log
+(WARN, ERROR) and the activity log (INFO), newest first
+(`tui-dashboard-wireframe.md` § 1, #611). For the whole of either file,
+`contrib/lnav/aur-curator.json` is a format for lnav.
+
+The logs before #601 (`errors.log`, `activity.log`, `trace.log`) are left
+where they are; nothing writes or reads them.
+
 ### File Modes
 
 What aur-curator creates under `.aur-curator/` (review, build and
-artifact records, persisted packages, build directories, `errors.log`,
-the instance lock), and the `--debug-log` and `--trace` files, is
-private to the user: files `0600`, directories `0750`. They hold git
+artifact records, persisted packages, build directories, the logs and
+their rotated copies, the instance lock) is private to the user: files `0600`, directories `0750`. They hold git
 output, paths and package contents that nothing else needs to read. The
 package repository is the exception: its directory is `0755` and every
 published package `0644`, because pacman and any web server read them

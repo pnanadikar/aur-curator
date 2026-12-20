@@ -2,17 +2,11 @@
 # Generated from cmd/aur-curator/cli.go: do not edit. To regenerate:
 #   go test ./cmd/aur-curator -run TestFishCompletion -update
 
-# The arguments typed before the current word, without flags and their values.
+# The arguments typed before the current word, without flags (no flag
+# takes a value of its own, #510).
 function __aur_curator_args
-    set -l skip 0
     for t in (commandline -opc)[2..-1]
-        if test $skip = 1
-            set skip 0
-            continue
-        end
         switch $t
-            case --debug-log -debug-log --trace -trace
-                set skip 1
             case '-*'
             case '*'
                 echo $t
@@ -56,8 +50,7 @@ end
 complete -c aur-curator -f
 
 # Flags
-complete -c aur-curator -l debug-log -r -F -d 'write debug logs to <path>'
-complete -c aur-curator -l trace -r -F -d 'write trace logs to <path>'
+complete -c aur-curator -l debug -d 'write the debug log, <workspace>/.aur-curator/debug.log'
 complete -c aur-curator -s h -l help -f -a full -d 'show this summary; --help=full shows the full guide'
 complete -c aur-curator -l version -d 'print the version'
 

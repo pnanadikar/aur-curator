@@ -2,6 +2,7 @@ package build
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -67,8 +68,9 @@ func TestMakepkgBuilder522_BuildNetwork(t *testing.T) {
 }
 
 // TestMakepkgBuilder522_BuildFailsOffline: a build without the network
-// that fails says so and names buildNetwork, in the log and at the end
-// of the error, whatever the failure was.
+// that fails says so and names buildNetwork, in the log and as the error
+// record's hint (not in the error: a possibility, not the cause, #607),
+// whatever the failure was.
 func TestMakepkgBuilder522_BuildFailsOffline(t *testing.T) {
 	f := newFixture(t)
 	f.failRun(t, "--holdver")
@@ -81,9 +83,10 @@ func TestMakepkgBuilder522_BuildFailsOffline(t *testing.T) {
 	}
 	msg := err.Error()
 	if !strings.HasPrefix(msg, "makepkg failed: ") || !strings.Contains(msg, "FAKE FAILURE in --holdver") ||
-		!strings.HasSuffix(msg, "; "+strings.TrimPrefix(wantNoNetworkHint, "aur-curator: ")) {
-		t.Errorf("error = %q", msg)
+		strings.Contains(msg, "buildNetwork") {
+		t.Errorf("error = %q, want the failure without the hint", msg)
 	}
+	checkHintField(t, err, strings.TrimPrefix(wantNoNetworkHint, "aur-curator: "))
 }
 
 // TestMakepkgBuilder522_NoHint: no hint when the package had the network,
@@ -140,14 +143,28 @@ func TestMakepkgBuilder522_SrcinfoFailsOffline(t *testing.T) {
 		t.Errorf("log lacks the hint:\n%s", log)
 	}
 	msg := err.Error()
-	if !strings.HasPrefix(msg, "makepkg --printsrcinfo failed: ") || !strings.HasSuffix(msg, "; "+strings.TrimPrefix(wantNoNetworkHint, "aur-curator: ")) {
-		t.Errorf("error = %q", msg)
+	if !strings.HasPrefix(msg, "makepkg --printsrcinfo failed: ") || strings.Contains(msg, "buildNetwork") {
+		t.Errorf("error = %q, want the failure without the hint", msg)
 	}
+	checkHintField(t, err, strings.TrimPrefix(wantNoNetworkHint, "aur-curator: "))
 
 	f = newFixture(t)
 	f.failRun(t, "--printsrcinfo")
 	log, err = f.buildWith(t, BuildOptions{Package: "yay", Network: true})
 	if err == nil || strings.Contains(err.Error(), "#522") || strings.Contains(log, "this build had no network") {
 		t.Errorf("hint with buildNetwork: %v\n%s", err, log)
+	}
+}
+
+// checkHintField: err's chain is a MakepkgError whose record field "hint"
+// is want (#607).
+func checkHintField(t *testing.T, err error, want string) {
+	t.Helper()
+	var me *MakepkgError
+	if !errors.As(err, &me) {
+		t.Fatalf("error %v is not a MakepkgError", err)
+	}
+	if f := me.LogFields(); len(f) != 2 || f[0] != "hint" || f[1] != want {
+		t.Errorf("LogFields = %q, want hint %q", f, want)
 	}
 }

@@ -48,8 +48,15 @@ func TestMakepkgErrorReason581(t *testing.T) {
 	if got := e.Reason(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Reason = %q\nwant     %q", got, want)
 	}
-	if got, want := e.Error(), "makepkg failed: exit status 4: ==> ERROR: A failure occurred in build().     Aborting...; "+noNetworkHint("fd"); got != want {
+	// The hints are not the failure: the record carries them (#607).
+	if got, want := e.Error(), "makepkg failed: exit status 4: ==> ERROR: A failure occurred in build().     Aborting..."; got != want {
 		t.Errorf("Error = %q\nwant    %q", got, want)
+	}
+	if got, want := e.LogFields(), []any{"hint", noNetworkHint("fd")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("LogFields = %q\nwant         %q", got, want)
+	}
+	if got, want := e.Cause(), "A failure occurred in build()."; got != want {
+		t.Errorf("Cause = %q, want makepkg's ==> ERROR line %q", got, want)
 	}
 	if !errors.Is(e, exit) {
 		t.Error("Unwrap does not give makepkg's exit")
@@ -125,8 +132,8 @@ func TestMakepkgStaleKeyReason581(t *testing.T) {
 	if r := e.Reason(); len(r) != 3 || r[1] != "; "+staleKeyShort(ids) {
 		t.Errorf("Reason = %q, want the short #514 hint", r)
 	}
-	if !strings.Contains(e.Error(), "gpg --refresh-keys FPR1") {
-		t.Errorf("Error = %q lacks the full #514 hint", e.Error())
+	if f := e.LogFields(); len(f) != 2 || f[0] != "hint" || !strings.Contains(f[1].(string), "gpg --refresh-keys FPR1") {
+		t.Errorf("LogFields = %q, want the full #514 hint (#607)", f)
 	}
 	if got := failureHints(ids, nil, nil); got != nil {
 		t.Errorf("no keys: failureHints = %q, want none", got)

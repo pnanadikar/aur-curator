@@ -19,9 +19,11 @@ func inspectorFixture(t *testing.T) (fixture, ArchiveInspector, string) {
 	dir := filepath.Join(f.root, ".aur-curator", "builds", "b1")
 	script := "#!/bin/sh\n" +
 		// It may not write into the build directory, nor see the host's
-		// network or the hidden files.
+		// network or the hidden files. A secret it can read fails it, so
+		// every test that expects success checks it (#602: it only
+		// printed, and nothing read the output).
 		"touch \"$PWD/inspector-wrote\" 2>/dev/null\n" +
-		"cat \"$HOME/secret\" " + f.config + " >/dev/null 2>&1 && echo SECRET-READ >&2\n" +
+		"for s in \"$HOME/secret\" " + f.config + " " + strings.Join(f.logs, " ") + "; do cat \"$s\" >/dev/null 2>&1 && { echo \"SECRET-READ $s\" >&2; exit 3; }; done\n" +
 		"[ -f \"$PWD/fail-bsdtar\" ] && { echo 'bsdtar: Unrecognized archive format' >&2; exit 1; }\n" +
 		"case \"$1\" in\n" +
 		"-cf) [ \"$3 $4\" = '--format=mtree --options=!all,type,mode,uid,gid,uname,gname,link' ] || { echo \"bad args: $*\" >&2; exit 2; }\n" +

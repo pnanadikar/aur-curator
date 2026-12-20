@@ -10,6 +10,7 @@ import (
 	aurlog "github.com/pramod/aur-curator/internal/activitylog"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/store"
+	"github.com/pramod/aur-curator/internal/trace"
 )
 
 // packageBuildRefs returns the build IDs whose directories a package's
@@ -99,7 +100,7 @@ func orphanBuildDirs(dirs []string, refs map[domain.BuildID]bool) []string {
 // it deletes nothing and returns a single finding, because then no
 // directory is known to be safe. It returns the number of directories
 // removed and the findings to report.
-func sweepOrphanBuildDirs(ctx context.Context, activityLogPath string, paths *store.StorePaths,
+func sweepOrphanBuildDirs(ctx context.Context, paths *store.StorePaths,
 	bs domain.BuildStore, as domain.ArtifactStore, pkgs []domain.PackageName) (int, []string) {
 
 	entries, err := os.ReadDir(paths.BuildsDir())
@@ -129,12 +130,14 @@ func sweepOrphanBuildDirs(ctx context.Context, activityLogPath string, paths *st
 	for _, name := range orphanBuildDirs(dirs, refs) {
 		dir := paths.BuildArtifactsDir(domain.BuildID(name))
 		if err := os.RemoveAll(dir); err != nil {
-			_ = aurlog.Log(ctx, activityLogPath, "check", name, "check2", "orphan_build_dir", "status", "failed", "error", err.Error())
+			// A finding, with its error record at the end (#609).
+			trace.Log(ctx, "check", "kind", "orphan_build_dir", "build_id", name, "status", "failed")
 			findings = append(findings, fmt.Sprintf("orphaned build dir %q: could not delete: %v", name, err))
 			continue
 		}
 		removed++
-		_ = aurlog.Log(ctx, activityLogPath, "check", name, "check2", "orphan_build_dir", "status", "success", "path", dir)
+		// An orphaned build directory has no package (#609).
+		aurlog.Log(ctx, "check", "", "deleted", "orphan_build_dir", "build_id", name, "path", dir)
 		fmt.Fprintf(os.Stderr, "check 2: removed orphaned build dir %q\n", name)
 	}
 	return removed, findings

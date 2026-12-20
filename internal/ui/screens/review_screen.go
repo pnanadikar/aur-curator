@@ -268,19 +268,19 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 		if msg.Err != nil && errors.As(msg.Err, &rce) {
 			// Refused: nothing was recorded. Stay on this screen and show
 			// the review that is stored now (#399).
-			trace.Log(msg.TraceCtx, "handoff", "to", "DecisionSavedMsg", "status", "refused", "pkg", m.pkgName)
+			trace.Log(msg.TraceCtx, "handoff", "to", "DecisionSavedMsg", "status", "refused")
 			m.closeModal()
 			m.changed = true
 			m.pendingRefusal = msg.Event
 			return m, m.Init()
 		}
 		if msg.Review != nil {
-			trace.Log(msg.TraceCtx, "handoff", "to", "DecisionSavedMsg", "status", msg.Review.Status, "pkg", m.pkgName)
+			trace.Log(msg.TraceCtx, "handoff", "to", "DecisionSavedMsg", "status", msg.Review.Status)
 		}
 		if msg.Err != nil {
 			return m.decisionFailed(msg.TraceCtx, msg.Event, msg.Err)
 		}
-		trace.Log(msg.TraceCtx, "handoff", "status", "persisted", "pkg", m.pkgName)
+		trace.Log(msg.TraceCtx, "handoff", "status", "persisted")
 		m.review = msg.Review
 		m.changed = true
 		var toastText string
@@ -298,8 +298,8 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 			},
 		)
 		if msg.Review.Status == domain.ReviewApproved && m.config.AutoMerge {
-			ctx := trace.Start(context.Background(), "merge")
-			trace.Log(ctx, "key", "action", "auto", "op", "merge", "pkg", m.pkgName)
+			ctx := trace.WithPackage(trace.Start(context.Background(), "merge"), m.pkgName) // #605
+			trace.Log(ctx, "key", "action", "auto")
 			cmds = append(cmds, func() tea.Msg {
 				return msgs.MergeRequestedMsg{Pkg: m.pkgName, TraceCtx: ctx}
 			})
@@ -405,16 +405,16 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 		}
 
 		if key.Matches(keyMsg, m.approveKey) && m.actionsReady() {
-			ctx := trace.Start(context.Background(), "approve")
-			trace.Log(ctx, "key", "action", "fired", "op", "approve", "pkg", m.pkgName)
+			ctx := trace.WithPackage(trace.Start(context.Background(), "approve"), m.pkgName) // #605
+			trace.Log(ctx, "key", "action", "fired")
 			m.traceCtx = ctx
 			m.openApproveModal()
 			return m, m.modal.Focus()
 		}
 
 		if key.Matches(keyMsg, m.rejectKey) && m.actionsReady() {
-			ctx := trace.Start(context.Background(), "reject")
-			trace.Log(ctx, "key", "action", "fired", "op", "reject", "pkg", m.pkgName)
+			ctx := trace.WithPackage(trace.Start(context.Background(), "reject"), m.pkgName) // #605
+			trace.Log(ctx, "key", "action", "fired")
 			m.traceCtx = ctx
 			m.openRejectConfirmModal()
 			return m, nil
@@ -513,7 +513,7 @@ func (m ReviewScreen) Package() domain.PackageName {
 func (m ReviewScreen) decisionFailed(ctx context.Context, event string, err error) (ReviewScreen, tea.Cmd) {
 	m.deciding = false
 	m.opFailure = &opFailure{kind: event, err: err}
-	trace.Log(ctx, "handoff", "status", "error", "pkg", m.pkgName)
+	trace.Log(ctx, "handoff", "status", "error")
 	m.syncLayout()
 	return m, nil
 }
@@ -785,8 +785,8 @@ func (m ReviewScreen) renderFindingsContent() string {
 }
 
 func (m ReviewScreen) runAnalyzersCmd() tea.Cmd {
-	ctx := trace.Start(context.Background(), "analyze")
-	trace.Log(ctx, "key", "action", "fired", "op", "analyze", "pkg", m.pkgName)
+	ctx := trace.WithPackage(trace.Start(context.Background(), "analyze"), m.pkgName) // #605
+	trace.Log(ctx, "key", "action", "fired")
 	// Analyze acts on the review this screen shows (#399).
 	var reviewID domain.ReviewID
 	if m.review != nil {

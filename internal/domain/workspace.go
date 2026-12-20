@@ -64,19 +64,6 @@ type WorkspaceConfig struct {
 	// spec below. Env var always wins if set.
 	GiteaToken Secret `json:"giteaToken"`
 
-	// ActivityLogPath is the filesystem path for the always-on,
-	// append-only activity log — one line per lifecycle event
-	// (import/approve/reject/merge/build/confirm/publish), success and
-	// failure both recorded. A defaulted string field, like
-	// BuilderBackend and RepoDBName. Optional — defaults to
-	// ".aur-curator/activity.log" relative to RootPath if absent.
-	//
-	// This field is separate from the two existing logging mechanisms:
-	// internal/errorlog (always-on, failure-only, machine-parseable) and
-	// internal/trace (opt-in, developer diagnostic). The activity log is
-	// always-on, success and failure, human-readable, pacman-log-style.
-	ActivityLogPath string `json:"activityLogPath"`
-
 	// BuildNetwork lists the packages whose builds have the network in
 	// every makepkg run, not only while their sources are downloaded
 	// (#522; domain.md § Build → Build Environment). Optional — none by

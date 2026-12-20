@@ -3,8 +3,6 @@ package screens
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -129,7 +127,7 @@ func TestInspectionSummary(t *testing.T) {
 // TestInspectArtifacts: every artifact inspected with its own build ID,
 // a failure kept with its artifact and logged, the rest still inspected.
 func TestInspectArtifacts(t *testing.T) {
-	root := t.TempDir()
+	root := openLog601(t)
 	fi := &fakeInspector{
 		reports: map[string]inspect.Report{"b.pkg": setidReport()},
 		errs:    map[string]error{"a.pkg": errors.New("bsdtar failed: boom")},
@@ -142,9 +140,9 @@ func TestInspectArtifacts(t *testing.T) {
 	if strings.Join(fi.calls, ",") != "b1/a.pkg,b1/b.pkg" {
 		t.Errorf("calls %q", fi.calls)
 	}
-	log, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if err != nil || !strings.Contains(string(log), "x: a.pkg: bsdtar failed: boom") {
-		t.Errorf("error log %q %v", log, err)
+	if log := errorLog601(t, root); !strings.Contains(log, "[inspect] artifact not inspected cause=bsdtar failed: boom") ||
+		!strings.Contains(log, " file=a.pkg") || !strings.Contains(log, " pkg=x") {
+		t.Errorf("error log %q", log)
 	}
 	if inspectArtifacts(context.Background(), deps.Dependencies{}, "x", []domain.Artifact{{}}) != nil {
 		t.Error("inspections without an Inspector")

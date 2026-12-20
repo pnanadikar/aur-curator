@@ -3,8 +3,6 @@ package ui
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -94,9 +92,8 @@ func TestFailedLaneNamesOnce581(t *testing.T) {
 // The error log gets the whole error: stderr tail and full hint
 // (domain.md § Build, #581).
 func TestBuildFailureLane581(t *testing.T) {
-	t.Parallel()
 	const pkg = domain.PackageName("fd")
-	root := t.TempDir()
+	root := openLog601(t) // the log writer is global: not parallel
 	a := App{}
 	a.deps.Config.RootPath = root
 	op := Operation{ID: string(pkg), Kind: OpBuild, Pkg: pkg, TraceCtx: context.Background()}
@@ -138,12 +135,9 @@ func TestBuildFailureLane581(t *testing.T) {
 		t.Errorf("60-wide lane:\n got %q\nwant %q", got, want)
 	}
 
-	data, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := errorLog601(t, root)
 	for _, want := range []string{"cannot find value", "this build had no network (#522)"} {
-		if !strings.Contains(string(data), want) {
+		if !strings.Contains(data, want) {
 			t.Errorf("error log lacks %q:\n%s", want, data)
 		}
 	}

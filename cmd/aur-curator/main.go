@@ -23,11 +23,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	aurlog "github.com/pramod/aur-curator/internal/activitylog"
+	"github.com/pramod/aur-curator/internal/applog"
 	"github.com/pramod/aur-curator/internal/aurinfo"
 	"github.com/pramod/aur-curator/internal/build"
 	"github.com/pramod/aur-curator/internal/catalog"
 	"github.com/pramod/aur-curator/internal/config"
-	"github.com/pramod/aur-curator/internal/debug"
 	"github.com/pramod/aur-curator/internal/deps"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/errorlog"
@@ -43,7 +43,16 @@ import (
 	"github.com/pramod/aur-curator/internal/version"
 )
 
-const traceLogName = ".aur-curator" + string(filepath.Separator) + "trace.log"
+// debugLogPath is where the debug log goes, "" for none: the workspace's
+// debug.log when --debug is given or AUR_CURATOR_DEBUG is set to anything
+// but empty or "0" (#510). No flag or variable takes a path: every log
+// lives in the workspace (D9).
+func debugLogPath(inv invocation, root string) string {
+	if v := os.Getenv("AUR_CURATOR_DEBUG"); inv.debug || (v != "" && v != "0") {
+		return applog.DebugPath(root)
+	}
+	return ""
+}
 
 func main() {
 	// The sandbox helper (#496): bwrap starts this binary inside the
@@ -83,18 +92,6 @@ func main() {
 		os.Exit(2)
 	}
 
-	if inv.debugLog != "" {
-		// Like --trace: a log that cannot be written is said, not skipped (#518).
-		f, err := os.OpenFile(inv.debugLog, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "debug-log: cannot open %s: %v\n", inv.debugLog, err)
-			os.Exit(1)
-		}
-		debug.Set(f)
-	} else if os.Getenv("AUR_CURATOR_DEBUG") != "" {
-		debug.Set(os.Stderr)
-	}
-
 	configPath := inv.configPath
 	// Absolute, so the build sandbox can hide it wherever it is (#496).
 	if abs, err := filepath.Abs(configPath); err == nil {
@@ -107,24 +104,25 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Wire trace sink after config so we can resolve .aur-curator/
-	// inside the workspace directory.
-	tracePath := inv.trace
-	if tracePath == "" && os.Getenv("AUR_CURATOR_TRACE") != "" {
-		tracePath = filepath.Join(cfg.RootPath, traceLogName)
+	// The lock first, then the logs (D12, #601): a process the lock
+	// refuses must not rotate or truncate the running one's logs.
+	lockName := "aur-curator"
+	if inv.cmd != nil {
+		lockName += " " + inv.cmd.name
 	}
-	if tracePath != "" {
-		if f, err := os.OpenFile(tracePath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
-			trace.SetSink(f)
-		} else {
-			fmt.Fprintf(os.Stderr, "trace: cannot open %s: %v\n", tracePath, err)
-			os.Exit(1)
-		}
+	release := acquireWorkspaceLock(cfg, lockName)
+	defer func() { _ = release() }()
+
+	// A log that cannot be written is said, not skipped (#518).
+	if err := applog.Open(cfg.RootPath, debugLogPath(inv, cfg.RootPath)); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
+	defer applog.Close()
 
 	pkgCatalog := catalog.NewFilesystemCatalog(cfg.RootPath)
 	forge := git.NewGiteaForge(cfg.GiteaBaseURL, cfg.GiteaOrg, cfg.GiteaToken.Value(), config.GiteaTokenSource(configPath))
-	provider := git.New(pkgCatalog, git.ExecRunner{}, forge, cfg.RootPath)
+	provider := git.New(pkgCatalog, git.ExecRunner{}, forge)
 
 	if inv.cmd == nil {
 		runTUI(cfg, configPath, pkgCatalog, provider)
@@ -151,22 +149,26 @@ func runImport(
 	provider git.Provider,
 	name string,
 ) {
-	release := acquireWorkspaceLock(cfg, "aur-curator import")
-	defer func() { _ = release() }()
-
 	// No deadline on the command as a whole: Import runs under its own
 	// git.ImportTimeout, and each later step under git.GitTimeout, so a
 	// timeout names the step that hung and its limit (#417).
-	ctx := context.Background()
+	// One "import" trace for the import and the records written about it
+	// here, all naming the package (#605).
+	ctx := trace.WithPackage(trace.Start(context.Background(), "import"), domain.PackageName(name))
 
 	if err := provider.Import(ctx, domain.PackageName(name)); err != nil {
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "import", name, "status", "failed", "error", err.Error())
+		// Import writes its failure's error record (#607); a failure is
+		// not activity (#609).
 		// Import's errors already start with `import "<pkg>":` (#401).
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 
 	d := deps.NewDependencies(cfg, configPath, provider, pkgCatalog)
+
+	// The import's activity record: its source, and the initial upstream
+	// commit once the review names it (#609).
+	activity := []string{"source", git.AURCloneURL(domain.PackageName(name))}
 
 	reviewCtx, cancelReview := git.GitTimeoutCtx(ctx)
 	rv, err := d.Reviews.EnsureReview(reviewCtx, domain.PackageName(name))
@@ -175,26 +177,28 @@ func runImport(
 		// The package is imported; only its first review is missing, and
 		// the TUI creates it the next time it starts (#547); Fetch does
 		// too. Nothing needs cleaning up (#401).
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "import", name, "status", "success", "review", "failed", "error", err.Error())
-		_ = errorlog.Log(ctx, cfg.RootPath, "import", fmt.Sprintf("import %q succeeded but creating its review failed: %v", name, err))
+		aurlog.Log(ctx, "import", name, activity...) // imported all the same
+		errorlog.Error(ctx, "import", "imported, but creating its review failed", err)
 		fmt.Fprintf(os.Stderr, "Imported %q, but creating its review failed: %v\nThe review is created the next time the aur-curator TUI starts, or by a Fetch; nothing needs cleaning up.\n", name, err)
 		os.Exit(1)
 	}
 
+	activity = append(activity, "commit", rv.UpstreamCommit)
 	autoAnalyzeMsg := ""
 	if cfg.AutoAnalyzeAfterImport {
 		analyzeCtx, cancelAnalyze := git.GitTimeoutCtx(ctx)
 		defer cancelAnalyze()
 		if analysis, err := d.Reviews.RunAnalyzers(analyzeCtx, domain.PackageName(name), rv.ID); err != nil {
-			_ = aurlog.Log(ctx, cfg.ActivityLogPath, "import", name, "status", "success", "auto_analyze", "failed", "error", err.Error())
+			// Degraded, not failed: the import stands (#609).
+			errorlog.Warn(ctx, "import", "auto-analyze failed", err)
 			autoAnalyzeMsg = fmt.Sprintf(" Analysis failed: %v.", err)
 		} else {
-			_ = aurlog.Log(ctx, cfg.ActivityLogPath, "import", name, "status", "success", "auto_analyze", "complete", "findings", fmt.Sprintf("%d", len(analysis.Findings)))
+			activity = append(activity, "findings", fmt.Sprint(len(analysis.Findings)))
 			autoAnalyzeMsg = fmt.Sprintf(" Analysis complete (%d findings).", len(analysis.Findings))
 		}
 	}
 
-	_ = aurlog.Log(ctx, cfg.ActivityLogPath, "import", name, "status", "success")
+	aurlog.Log(ctx, "import", name, activity...)
 
 	fmt.Printf("Imported %q. Review Pending.%s\n", name, autoAnalyzeMsg)
 }
@@ -206,7 +210,8 @@ func workspaceLockPath(cfg domain.WorkspaceConfig) string {
 }
 
 // acquireWorkspaceLock takes the workspace lock or exits with a message
-// naming cmd. The lock is released by the kernel when the process exits,
+// naming cmd. main takes it for every command and the TUI, before the
+// logs open (#601). The lock is released by the kernel when the process exits,
 // including through os.Exit, so callers need not release it on error paths.
 func acquireWorkspaceLock(cfg domain.WorkspaceConfig, cmd string) func() error {
 	release, err := instancelock.Acquire(workspaceLockPath(cfg))
@@ -222,11 +227,9 @@ func acquireWorkspaceLock(cfg domain.WorkspaceConfig, cmd string) func() error {
 }
 
 func runTUI(cfg domain.WorkspaceConfig, configPath string, pkgCatalog catalog.PackageCatalog, provider git.Provider) {
-	// One TUI per workspace (#311): startup recovery of interrupted builds
-	// is only safe when no other instance can be building.
-	release := acquireWorkspaceLock(cfg, "aur-curator")
-	defer func() { _ = release() }()
-
+	// One TUI per workspace (#311): main holds the workspace lock, so the
+	// startup recovery of interrupted builds below is safe; no other
+	// instance can be building.
 	d := deps.NewDependencies(cfg, configPath, provider, pkgCatalog)
 
 	// Lock held, nothing started yet: builds left Pending/Running by an
@@ -234,9 +237,9 @@ func runTUI(cfg domain.WorkspaceConfig, configPath string, pkgCatalog catalog.Pa
 	// review while missing ones are created (#547).
 	recovered := ""
 	if d.BuildEngine != nil {
-		recovered = recoverInterruptedBuilds(cfg, pkgCatalog, d.BuildEngine)
+		recovered = recoverInterruptedBuilds(pkgCatalog, d.BuildEngine)
 	}
-	created := createMissingReviews(cfg, pkgCatalog, d.Reviews)
+	created := createMissingReviews(pkgCatalog, d.Reviews)
 
 	app := ui.NewApp(d).WithStartupNotice(joinNotices(recovered, created))
 	if _, err := tea.NewProgram(app, tea.WithAltScreen()).Run(); err != nil {
@@ -251,24 +254,23 @@ type interruptedBuildRecoverer interface {
 }
 
 // recoverInterruptedBuilds marks builds left Pending/Running by an earlier
-// run as failed (#311), logs each one to the activity log, and returns a
+// run as failed (#311; the engine logs each one to the activity log), and returns a
 // one-line notice for the UI ("" if there was nothing to report). Must be
 // called with the TUI instance lock held, before the program starts.
-func recoverInterruptedBuilds(cfg domain.WorkspaceConfig, pkgCatalog catalog.PackageCatalog, engine interruptedBuildRecoverer) string {
+func recoverInterruptedBuilds(pkgCatalog catalog.PackageCatalog, engine interruptedBuildRecoverer) string {
 	ctx := trace.Start(context.Background(), "recover-interrupted")
 	// Rejected names have no builds to recover; the Dashboard reports them
 	// when it loads, in the same start-up (#504).
 	pkgs, _, err := pkgCatalog.Packages(ctx)
 	if err != nil {
-		_ = errorlog.Log(ctx, cfg.RootPath, "recover", fmt.Sprintf("list packages: %v", err))
+		errorlog.Error(ctx, "recover", "packages not listed", err)
 		return fmt.Sprintf("Could not check for interrupted builds: %v", err)
 	}
 
 	recovered, err := engine.RecoverInterrupted(ctx, pkgs)
 	names := make([]string, len(recovered))
 	for i, pkg := range recovered {
-		names[i] = string(pkg)
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "build", string(pkg), "status", "interrupted")
+		names[i] = string(pkg) // the engine writes each one's activity record (#609)
 	}
 
 	var parts []string
@@ -276,7 +278,7 @@ func recoverInterruptedBuilds(cfg domain.WorkspaceConfig, pkgCatalog catalog.Pac
 		parts = append(parts, fmt.Sprintf("Recovered %d interrupted build(s), marked failed: %s", len(recovered), strings.Join(names, ", ")))
 	}
 	if err != nil {
-		_ = errorlog.Log(ctx, cfg.RootPath, "recover", err.Error())
+		errorlog.Error(ctx, "recover", "interrupted builds not all recovered", err)
 		parts = append(parts, fmt.Sprintf("could not recover some interrupted builds: %v", err))
 	}
 	notice := strings.Join(parts, "; ")
@@ -292,21 +294,17 @@ func runRemove(
 	forge git.Forge,
 	name string,
 ) {
-	release := acquireWorkspaceLock(cfg, "aur-curator remove")
-	defer func() { _ = release() }()
-
 	ctx := context.Background()
-	ctx = trace.Start(ctx, "remove")
-
 	pkgName := domain.PackageName(name)
+	ctx = trace.WithPackage(trace.Start(ctx, "remove"), pkgName) // #605
 	paths := store.NewStorePaths(cfg.RootPath)
 
-	// Step 1: Pre-flight existence check
+	// Step 1: Pre-flight existence check. A failure here deletes nothing:
+	// its error record is all there is (#609).
 	repoPath, err := pkgCatalog.RepositoryPath(pkgName)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "remove %q: catalog: %v\n", name, err)
-		_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("pre-flight catalog lookup failed: %v", err))
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "status", "failed", "error", err.Error())
+		errorlog.Error(ctx, "remove", "catalog lookup failed", err)
 		os.Exit(1)
 	}
 	// parseArgs has already checked the name (#504); this cannot fail for
@@ -314,14 +312,12 @@ func runRemove(
 	pkgDir, err := paths.PackageDir(pkgName)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "remove %q: %v\n", name, err)
-		_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("store path: %v", err))
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "status", "failed", "error", err.Error())
+		errorlog.Error(ctx, "remove", "store path not resolved", err)
 		os.Exit(1)
 	}
 	if _, err := os.Stat(repoPath); err != nil {
 		fmt.Fprintf(os.Stderr, "remove %q: package not found at %q\n", name, repoPath)
-		_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("package directory not found: %s", repoPath))
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "status", "not_found", "path", repoPath)
+		errorlog.Log(ctx, "remove", fmt.Sprintf("package directory not found: %s", repoPath))
 		os.Exit(1)
 	}
 
@@ -352,88 +348,98 @@ func runRemove(
 	answer, err := reader.ReadString('\n')
 	if err != nil || !strings.HasPrefix(strings.ToLower(strings.TrimSpace(answer)), "y") {
 		fmt.Printf("Cancelled.\n")
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "status", "cancelled", "reason", "user_abort")
+		trace.Log(ctx, "remove", "status", "cancelled", "reason", "user_abort") // nothing changed (#609)
 		os.Exit(0)
 	}
+
+	// The removal's one activity record (#609): what the package was, and
+	// what was deleted. Each step's outcome is a debug record; each failure
+	// an error record.
+	rec := newRemoval(ctx, provider, builds.BuildDB, pkgName)
 
 	// Step 3: record whether the package is installed (never uninstalled).
 	switch {
 	case installedErr != nil:
-		_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("remove %s: installed check failed: %v", name, installedErr))
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "installed", "unknown", "error", installedErr.Error())
+		errorlog.Error(ctx, "remove", "installed check failed", installedErr)
+		rec.installed = unknownValue
 	case installedVersion != "":
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "installed", "yes", "version", installedVersion)
+		rec.installed = installedVersion
 	default:
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "installed", "no")
+		rec.installed = "no"
 	}
 
 	// Step 4: Gitea remote deletion (best-effort)
-	remoteErr := forge.DeleteRepository(ctx, name)
-	if remoteErr != nil {
-		_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("remote delete failed: %v", remoteErr))
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "remote_delete", "failed", "error", remoteErr.Error())
+	if err := forge.DeleteRepository(ctx, name); err != nil {
+		errorlog.Error(ctx, "remove", "remote delete failed", err)
+		rec.step(ctx, "remote", false)
 	} else {
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "remote_delete", "success")
+		rec.step(ctx, "remote", true)
 	}
 
 	// Step 5: Build binary cleanup
 	ids, err := packageBuildRefs(builds.BuildDB, pkgName)
 	if err != nil {
-		_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("build dirs unknown: %v", err))
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "build_binaries_delete", "failed", "error", err.Error())
+		errorlog.Error(ctx, "remove", "build directories not listed", err)
+		trace.Log(ctx, "remove", "step", "builds", "status", "failed")
 	} else {
 		for _, id := range ids {
 			if err := os.RemoveAll(paths.BuildArtifactsDir(id)); err != nil {
-				_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("build dir delete failed (build_id=%s): %v", id, err))
-				_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "build_binaries_delete", "failed", "build_id", string(id), "error", err.Error())
+				errorlog.Error(ctx, "remove", "build directory delete failed", err, "build_id", string(id))
+				trace.Log(ctx, "remove", "step", "builds", "build_id", string(id), "status", "failed")
 			} else {
-				_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "build_binaries_delete", "success", "build_id", string(id))
+				rec.builds++
+				trace.Log(ctx, "remove", "step", "builds", "build_id", string(id), "status", "deleted")
 			}
 		}
 	}
 
 	// Step 6: Store record deletion
 	if err := builds.ReviewDB.Delete(pkgName); err != nil {
-		_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("review delete failed: %v", err))
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "review_delete", "failed", "error", err.Error())
+		errorlog.Error(ctx, "remove", "review delete failed", err)
+		rec.step(ctx, "review", false)
 	} else {
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "review_delete", "success")
+		rec.step(ctx, "review", true)
 	}
 
 	if err := builds.BuildDB.Delete(pkgName); err != nil {
-		_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("build delete failed: %v", err))
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "build_delete", "failed", "error", err.Error())
+		errorlog.Error(ctx, "remove", "build delete failed", err)
+		rec.step(ctx, "build", false)
 	} else {
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "build_delete", "success")
+		rec.step(ctx, "build", true)
 	}
 
 	artifacts, err := builds.ArtifactDB.GetArtifactsByPackage(pkgName)
 	if err != nil {
-		_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("artifact list failed: %v", err))
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "artifact_delete", "failed", "error", err.Error())
+		errorlog.Error(ctx, "remove", "artifact list failed", err)
+		trace.Log(ctx, "remove", "step", "artifacts", "status", "failed")
 	}
 	for _, a := range artifacts {
 		if err := builds.ArtifactDB.Delete(a.ID); err != nil {
-			_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("artifact delete failed (id=%s): %v", a.ID, err))
-			_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "artifact_delete", "failed", "error", err.Error())
+			errorlog.Error(ctx, "remove", "artifact delete failed", err, "id", string(a.ID))
+			trace.Log(ctx, "remove", "step", "artifacts", "artifact_id", string(a.ID), "status", "failed")
 		} else {
-			_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "artifact_delete", "success", "artifact_id", string(a.ID))
+			rec.artifacts++
+			trace.Log(ctx, "remove", "step", "artifacts", "artifact_id", string(a.ID), "status", "deleted")
 		}
 	}
 
 	if err := os.RemoveAll(pkgDir); err != nil {
-		_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("store metadata delete failed: %v", err))
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "store_metadata_delete", "failed", "path", pkgDir, "error", err.Error())
+		errorlog.Error(ctx, "remove", "store metadata delete failed", err)
+		rec.step(ctx, "store", false)
 	} else {
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "store_metadata_delete", "success", "path", pkgDir)
+		rec.step(ctx, "store", true)
 	}
 
 	// Step 7: Local clone directory removal
-	if err := os.RemoveAll(repoPath); err != nil {
-		_ = errorlog.Log(ctx, cfg.RootPath, "remove", fmt.Sprintf("clone delete failed: %v", err))
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "status", "partial", "error", "clone_delete: "+err.Error())
+	cloneErr := os.RemoveAll(repoPath)
+	if cloneErr != nil {
+		errorlog.Error(ctx, "remove", "clone delete failed", cloneErr)
+		rec.step(ctx, "clone", false)
 	} else {
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "remove", name, "status", "success")
+		rec.step(ctx, "clone", true)
+	}
+	rec.log(ctx, name)
+	if cloneErr == nil {
 		fmt.Printf("Removed %q.\n", name)
 	}
 
@@ -477,9 +483,6 @@ func runCheck(
 	pkgCatalog catalog.PackageCatalog,
 	provider git.Provider,
 ) {
-	release := acquireWorkspaceLock(cfg, "aur-curator check")
-	defer func() { _ = release() }()
-
 	d := deps.NewDependencies(cfg, configPath, provider, pkgCatalog)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -525,7 +528,7 @@ func runCheck(
 	packages, rejected, err := pkgCatalog.Packages(ctx)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "check: catalog error: %v\n", err)
-		_ = errorlog.Log(ctx, cfg.RootPath, "check", "catalog.Packages failed: "+err.Error())
+		errorlog.Error(ctx, "check", "package list not read", err)
 		os.Exit(1)
 	}
 	packagesChecked = len(packages)
@@ -566,7 +569,7 @@ func runCheck(
 	storePkgDirs, err := os.ReadDir(paths.PackagesDir())
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			_ = errorlog.Log(ctx, cfg.RootPath, "check", "cannot read packages directory: "+err.Error())
+			errorlog.Error(ctx, "check", "packages directory not read", err)
 		}
 	} else {
 		for _, entry := range storePkgDirs {
@@ -587,12 +590,12 @@ func runCheck(
 				continue
 			}
 			if err := os.RemoveAll(dirPath); err != nil {
-				_ = errorlog.Log(ctx, cfg.RootPath, "check", "orphan cleanup failed: "+err.Error())
-				_ = aurlog.Log(ctx, cfg.ActivityLogPath, "check", string(pkgName), "check1", "orphan_cleanup", "status", "failed", "error", err.Error())
+				errorlog.Error(ctx, "check", "orphan cleanup failed", err)
+				trace.Log(ctx, "check", "kind", "orphan_store_dir", "path", dirPath, "status", "failed")
 				findings = append(findings, fmt.Sprintf("orphaned package dir %q: could not delete: %v", pkgName, err))
 			} else {
 				check1OrphanFixes++
-				_ = aurlog.Log(ctx, cfg.ActivityLogPath, "check", string(pkgName), "check1", "orphan_cleanup", "status", "success", "path", dirPath)
+				aurlog.Log(ctx, "check", string(pkgName), "deleted", "orphan_store_dir", "path", dirPath) // #609
 				fmt.Fprintf(os.Stderr, "check 1: removed orphaned package dir %q\n", pkgName)
 			}
 		}
@@ -604,6 +607,7 @@ func runCheck(
 
 	// Dangling ArtifactIDs in Build records
 	for _, pkg := range packages {
+		ctx := trace.WithPackage(ctx, pkg) // #605
 		build, err := d.BuildDB.Get(pkg)
 		if err != nil {
 			if !errors.Is(err, domain.ErrNotFound) {
@@ -616,7 +620,7 @@ func runCheck(
 			continue
 		}
 
-		removed, refFindings := removeDanglingArtifactRefs(ctx, cfg.ActivityLogPath, d.BuildDB, d.ArtifactDB, pkg, build)
+		removed, refFindings := removeDanglingArtifactRefs(ctx, d.BuildDB, d.ArtifactDB, pkg, build)
 		check2DanglingRefs += removed
 		findings = append(findings, refFindings...)
 	}
@@ -624,7 +628,7 @@ func runCheck(
 	// Orphaned artifacts (package no longer in catalog)
 	allArts, err := d.ArtifactDB.ListAll()
 	if err != nil {
-		_ = errorlog.Log(ctx, cfg.RootPath, "check", "artifact list failed: "+err.Error())
+		errorlog.Error(ctx, "check", "artifact list failed", err)
 		var errs []error
 		if j, ok := err.(interface{ Unwrap() []error }); ok {
 			errs = j.Unwrap()
@@ -640,11 +644,12 @@ func runCheck(
 			continue
 		}
 		if err := d.ArtifactDB.Delete(art.ID); err != nil {
-			_ = aurlog.Log(ctx, cfg.ActivityLogPath, "check", string(art.ID), "check2", "orphaned_artifact", "status", "failed", "error", err.Error())
+			// A finding, with its error record at the end (#609).
+			trace.Log(ctx, "check", "kind", "orphaned_artifact", "artifact_id", string(art.ID), "status", "failed")
 			findings = append(findings, fmt.Sprintf("orphaned artifact %q: could not delete: %v", art.ID, err))
 		} else {
 			check2OrphanArts++
-			_ = aurlog.Log(ctx, cfg.ActivityLogPath, "check", string(art.ID), "check2", "orphaned_artifact", "status", "success", "package", string(art.PackageName))
+			aurlog.Log(ctx, "check", string(art.PackageName), "deleted", "orphaned_artifact", "artifact_id", string(art.ID)) // #609
 			fmt.Fprintf(os.Stderr, "check 2: removed orphaned artifact %q\n", art.ID)
 		}
 	}
@@ -653,12 +658,13 @@ func runCheck(
 	current := make(map[domain.PackageName]domain.BuildID, len(packages))
 	skip := make(map[domain.PackageName]bool, len(packages))
 	for _, pkg := range packages {
+		ctx := trace.WithPackage(ctx, pkg) // #605
 		ls, err := d.BuildDB.GetLastSuccess(pkg)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				continue
 			}
-			_ = aurlog.Log(ctx, cfg.ActivityLogPath, "check", string(pkg), "check2", "stale_artifact", "status", "failed", "error", err.Error())
+			trace.Log(ctx, "check", "kind", "stale_artifact", "read", "last-success", "status", "failed")
 			findings = append(findings, fmt.Sprintf("package %q: GetLastSuccess failed: %v", pkg, err))
 			skip[pkg] = true
 			continue
@@ -681,18 +687,18 @@ func runCheck(
 		stale := build.StaleArtifacts(staleArts, current)
 		for _, art := range stale {
 			if err := d.ArtifactDB.Delete(art.ID); err != nil {
-				_ = aurlog.Log(ctx, cfg.ActivityLogPath, "check", string(art.ID), "check2", "stale_artifact", "status", "failed", "error", err.Error())
+				trace.Log(ctx, "check", "kind", "stale_artifact", "artifact_id", string(art.ID), "status", "failed")
 				findings = append(findings, fmt.Sprintf("stale artifact %q: could not delete: %v", art.ID, err))
 			} else {
 				check2StaleArts++
-				_ = aurlog.Log(ctx, cfg.ActivityLogPath, "check", string(art.ID), "check2", "stale_artifact", "status", "success", "package", string(art.PackageName), "build_id", string(art.BuildID))
+				aurlog.Log(ctx, "check", string(art.PackageName), "deleted", "stale_artifact", "artifact_id", string(art.ID), "build_id", string(art.BuildID)) // #609
 				fmt.Fprintf(os.Stderr, "check 2: removed stale artifact %q (build %q, package %q)\n", art.ID, art.BuildID, art.PackageName)
 			}
 		}
 	}
 
 	// Orphaned build directories (#357)
-	removedDirs, sweepFindings := sweepOrphanBuildDirs(ctx, cfg.ActivityLogPath, paths, d.BuildDB, d.ArtifactDB, packages)
+	removedDirs, sweepFindings := sweepOrphanBuildDirs(ctx, paths, d.BuildDB, d.ArtifactDB, packages)
 	check2OrphanBuildDirs += removedDirs
 	findings = append(findings, sweepFindings...)
 
@@ -702,6 +708,7 @@ func runCheck(
 	ctx = trace.Start(ctx, "check3")
 
 	for _, pkg := range packages {
+		ctx := trace.WithPackage(ctx, pkg) // #605
 		// Missing binaries of the last success, not the latest attempt:
 		// after a failed rebuild the latest attempt has no artifacts, and
 		// the last success's files must still be checked (#378). An
@@ -718,14 +725,14 @@ func runCheck(
 			binPath := filepath.Join(paths.BuildArtifactsDir(ls.ID), art.Filename)
 			if _, err := os.Stat(binPath); err != nil {
 				check3MissingBins++
-				_ = aurlog.Log(ctx, cfg.ActivityLogPath, "check", string(pkg), "check3", "missing_binary", "artifact_id", string(artID), "path", binPath)
+				trace.Log(ctx, "check", "kind", "missing_binary", "artifact_id", string(artID), "path", binPath) // a finding (#609)
 				findings = append(findings, fmt.Sprintf("package %q: missing binary %q (artifact %q)", pkg, art.Filename, artID))
 			}
 		}
 	}
 
 	// Repository integrity (#378): report-only.
-	repo := checkRepository(ctx, cfg.ActivityLogPath, d.Repo.Location, cfg.RepoDBName, d.BuildDB, d.ArtifactDB, packages)
+	repo := checkRepository(ctx, d.Repo.Location, cfg.RepoDBName, d.BuildDB, d.ArtifactDB, packages)
 	check3RepoFiles = repo.fileProblems
 	check3NotMarked = repo.notMarked
 	check3NotInRepo = repo.notInRepo
@@ -750,8 +757,7 @@ func runCheck(
 		findings = append(findings, "build sandbox: "+sbxErr.Error())
 	}
 	if sbxErr != nil {
-		_ = errorlog.Log(ctx, cfg.RootPath, "check", "sandbox self-test: "+sbxErr.Error())
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "check", "", "check4", "sandbox_selftest", "status", "failed", "error", sbxErr.Error())
+		errorlog.Error(ctx, "check", "sandbox self-test failed", sbxErr)
 	}
 	trace.Log(ctx, "check4", "state", "done", "failed", check4Failed)
 
@@ -777,7 +783,7 @@ func runCheck(
 		fmt.Println()
 		for _, f := range findings {
 			_, _ = fmt.Fprintln(os.Stdout, f)
-			_ = errorlog.Log(ctx, cfg.RootPath, "check", f)
+			errorlog.Log(ctx, "check", f)
 		}
 		os.Exit(1)
 	}
@@ -795,9 +801,6 @@ func runUpdate(
 	pkgCatalog catalog.PackageCatalog,
 	provider git.Provider,
 ) {
-	release := acquireWorkspaceLock(cfg, "aur-curator update")
-	defer func() { _ = release() }()
-
 	d := deps.NewDependencies(cfg, configPath, provider, pkgCatalog)
 	// No deadline on the run as a whole: each call that can hang has its
 	// own — every git call git.GitTimeout, the AUR request the client's
@@ -810,7 +813,7 @@ func runUpdate(
 	packages, rejected, err := pkgCatalog.Packages(ctx)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "update: catalog error: %v\n", err)
-		_ = errorlog.Log(ctx, cfg.RootPath, "update", "catalog.Packages failed: "+err.Error())
+		errorlog.Error(ctx, "update", "package list not read", err)
 		os.Exit(1)
 	}
 	// A directory whose name is not a package name is not checked (#504).
@@ -832,7 +835,7 @@ func runUpdate(
 	check := aurClient.BulkCheck(ctx, packages)
 	if check.Err != nil {
 		fmt.Fprintf(os.Stderr, "update: AUR fetch failed: %v\n", check.Err)
-		_ = errorlog.Log(ctx, cfg.RootPath, "update", "AUR fetch failed: "+check.Err.Error())
+		errorlog.Error(ctx, "update", "AUR fetch failed", check.Err)
 		os.Exit(1)
 	}
 	trace.Log(ctx, "update", "phase", "aur_fetch", "count", len(check.Pairs))
@@ -852,28 +855,32 @@ func runUpdate(
 	fetch := func(pkg domain.PackageName) {
 		res, err := review.FetchAndReview(ctx, provider, d.Reviews, pkg)
 		summary.recordFetch(os.Stdout, os.Stderr, pkg, res, err)
-		switch {
-		case err != nil:
-			_ = aurlog.Log(ctx, cfg.ActivityLogPath, "update", string(pkg), "fetch", "failed", "error", err.Error())
-		case res.EmptyResult:
-			_ = aurlog.Log(ctx, cfg.ActivityLogPath, "update", string(pkg), "fetch", "failed", "error", "upstream commit not readable")
-		default:
-			_ = aurlog.Log(ctx, cfg.ActivityLogPath, "update", string(pkg), "fetch", "success")
+		// A failure is the summary's error record (step 5); a fetch that
+		// changed something is activity, one that found nothing new is
+		// not (#609).
+		if err != nil || res.EmptyResult {
+			return
+		}
+		pctx := trace.WithPackage(ctx, pkg)
+		if kv := res.ActivityFields(); kv != nil {
+			aurlog.Log(pctx, "fetch", string(pkg), kv...)
+		} else {
+			trace.Log(pctx, "fetch", "result", "up-to-date")
 		}
 	}
 	reader := bufio.NewReader(os.Stdin)
 	reason, readErr := offerUpdates(reader, os.Stdout, plan.individual, plan.batch, fetch)
 	if reason != "" {
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "update", "batch", "status", "aborted", "reason", reason)
+		trace.Log(ctx, "update", "status", "aborted", "reason", reason) // nothing changed (#609)
 	}
 	if readErr != nil {
 		summary.readErr = readErr
-		_ = errorlog.Log(ctx, cfg.RootPath, "update", "reading the answer failed: "+readErr.Error())
+		errorlog.Error(ctx, "update", "reading the answer failed", readErr)
 	}
 
 	// Step 5: Say what happened (#402).
 	for _, f := range summary.failed {
-		_ = errorlog.Log(ctx, cfg.RootPath, "update", string(f.pkg)+": "+f.reason)
+		errorlog.Log(ctx, "update", string(f.pkg)+": "+f.reason)
 	}
 	summary.print(os.Stdout, os.Stderr)
 	os.Exit(summary.exitCode())
@@ -905,8 +912,6 @@ func runOutdated(
 	pkgCatalog catalog.PackageCatalog,
 	provider git.Provider,
 ) {
-	release := acquireWorkspaceLock(cfg, "aur-curator outdated")
-	defer func() { _ = release() }()
 	ctx := trace.Start(context.Background(), "outdated")
 
 	packages, rejected, err := pkgCatalog.Packages(ctx)

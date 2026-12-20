@@ -3,14 +3,12 @@ package ui
 import (
 	"context"
 	"errors"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/pramod/aur-curator/internal/applog/applogtest"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/pkgstate"
 	"github.com/pramod/aur-curator/internal/policy"
@@ -28,9 +26,10 @@ func app545(t *testing.T) (App, *fakeReviewStoreOps) {
 	t.Helper()
 	store := &fakeReviewStoreOps{review: &domain.Review{ID: "yay@A", PackageName: "yay", Status: domain.ReviewPending}}
 	dir := t.TempDir()
+	applogtest.Open(t, dir, false) // the writer is global: not parallel
 	a := App{deps: Dependencies{
 		Reviews: review.NewEngine(nil, store, nil, policy.NewEngine(domain.PolicyConfig{})),
-		Config:  domain.WorkspaceConfig{RootPath: dir, ActivityLogPath: filepath.Join(dir, "activity.log")},
+		Config:  domain.WorkspaceConfig{RootPath: dir},
 	}}
 	return a, store
 }
@@ -241,9 +240,10 @@ func TestQuitWhileDecisionHeld545(t *testing.T) {
 }
 
 // TestRecordDecisionRefusalIsLogged399: a decision refused because the
-// stored review changed records nothing and writes one activity-log and
-// one error-log entry, like a refused Confirm/Publish (#399; moved from
-// the Review screen with the save, #545).
+// stored review changed records nothing and writes one error-log entry,
+// like a refused Confirm/Publish (#399; moved from the Review screen with
+// the save, #545), and no activity record: a failure is not activity
+// (#609).
 func TestRecordDecisionRefusalIsLogged399(t *testing.T) {
 	a, store := app545(t)
 	store.review.ID = "yay@B" // a Fetch replaced the review on screen
@@ -259,20 +259,12 @@ func TestRecordDecisionRefusalIsLogged399(t *testing.T) {
 		t.Fatalf("stored status = %q, want pending (nothing recorded)", store.review.Status)
 	}
 	const text = "review for yay changed while it was being viewed"
-	if act := activityLog(t, a.deps.Config.ActivityLogPath); !strings.Contains(act, text) || !strings.Contains(act, "approve") {
-		t.Fatalf("activity log = %q, want an approve entry containing %q", act, text)
+	if act := activityLog(t, a.deps.Config.RootPath); act != "" {
+		t.Fatalf("activity log = %q, want none (#609)", act)
 	}
-	found := false
-	_ = filepath.WalkDir(a.deps.Config.RootPath, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && path != a.deps.Config.ActivityLogPath {
-			if b, rerr := os.ReadFile(path); rerr == nil && strings.Contains(string(b), text) {
-				found = true
-			}
-		}
-		return nil
-	})
-	if !found {
-		t.Fatalf("no error-log entry containing %q", text)
+	// One file holds both logs since #601: the ERROR records are the error log.
+	if el := applogtest.Text(applogtest.Errors(t, a.deps.Config.RootPath)); !strings.Contains(el, text) {
+		t.Fatalf("error log = %q, want an entry containing %q", el, text)
 	}
 }
 
@@ -292,7 +284,7 @@ func TestRecordDecisionSuccessLogsNoRefusal399(t *testing.T) {
 	if store.review.Status != domain.ReviewRejected {
 		t.Fatalf("stored status = %q, want rejected", store.review.Status)
 	}
-	act := activityLog(t, a.deps.Config.ActivityLogPath)
+	act := activityLog(t, a.deps.Config.RootPath)
 	if strings.Contains(act, "changed while it was being viewed") || !strings.Contains(act, "no") {
 		t.Fatalf("activity log = %q, want the rejection with its reason and no refusal", act)
 	}

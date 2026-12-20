@@ -46,6 +46,7 @@ func (e *NotFastForwardError) Error() string {
 // Its errors name neither the package nor "merge": the App's lane and
 // banner name both (messages.md P4, #581). Only the App calls Merge.
 func (p *provider) Merge(ctx context.Context, packageName domain.PackageName, commit string) error {
+	ctx = trace.WithPackage(ctx, packageName) // #605
 	if commit == "" {
 		return errors.New("no reviewed commit given")
 	}
@@ -75,11 +76,11 @@ func (p *provider) Merge(ctx context.Context, packageName domain.PackageName, co
 	}
 
 	if firstMerge {
-		trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "reset", "pkg", packageName)
+		trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "reset")
 		if _, err := p.runner.Run(ctx, repo, "reset", "--hard", target); err != nil {
 			return fmt.Errorf("create master: %w", err)
 		}
-		trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "push", "pkg", packageName)
+		trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "push")
 		if _, err := p.runner.Run(ctx, repo, "push", "-u", "origin", "master"); err != nil {
 			return fmt.Errorf("local master updated, but push to origin failed: %w", err)
 		}
@@ -97,13 +98,13 @@ func (p *provider) Merge(ctx context.Context, packageName domain.PackageName, co
 		// The reviewed commit is already in master, and master has
 		// commits of its own on top. Nothing to merge; pushing would
 		// publish those local commits as part of this review, so don't.
-		trace.Log(ctx, "result", "op", "merge", "outcome", "already-contained", "pkg", packageName)
+		trace.Log(ctx, "result", "outcome", "already-contained")
 		return nil
 	case mergeBase == target:
 		// master is exactly at the reviewed commit — an earlier merge
 		// succeeded locally. Retry the push below.
 	case mergeBase == local:
-		trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "merge", "pkg", packageName)
+		trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "merge")
 		if _, err := p.runner.Run(ctx, repo, "merge", "--ff-only", target); err != nil {
 			return err
 		}
@@ -119,7 +120,7 @@ func (p *provider) Merge(ctx context.Context, packageName domain.PackageName, co
 		return &NotFastForwardError{Package: packageName, Commit: target, LocalCommits: n}
 	}
 
-	trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "push", "pkg", packageName)
+	trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "push")
 	if _, err := p.runner.Run(ctx, repo, "push", "origin", "master"); err != nil {
 		return fmt.Errorf("local master updated, but push to origin failed: %w", err)
 	}

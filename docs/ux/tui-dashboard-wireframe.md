@@ -71,13 +71,29 @@ that screen (`developer-guide.md` § Navigation, #533). `[1]` is the
 current screen, so it does nothing here. `[3]` is dimmed until the Settings screen
 exists.
 
-`[5]` and `[6]` open the error log (`<rootPath>/.aur-curator/errors.log`)
-and the activity log (`activityLogPath`) in the pager (`$PAGER`, else
-`less -R`), at the first line; quitting the pager returns to the screen
-as it was. They are not screens: nothing goes into the Back history. The
-pager gets a copy with hidden characters shown as escapes (`\x1b`), as
-for `v` (`tui-review.md` § Your Own Tools). A log that does not exist
-yet or is empty opens no pager: the toast says `The error log is empty`
+`[5]` and `[6]` open the error log and the activity log in the pager
+(`$PAGER`, else `less -R`), at the first line. Both are views of
+`<rootPath>/.aur-curator/aur-curator.log` (#601, #611):
+
+- `[5]`, the error log: its WARN and ERROR records, one line each, in
+  aligned columns `TIME  LEVEL  SOURCE  PKG  MSG`, then the record's
+  other fields as `k=v` (`cause`, `err`, the rest, then `op` and
+  `trace`). A line of the file that is not a record (a crash in the
+  middle of a write) is a row of its own, level `?`.
+- `[6]`, the activity log: its INFO records, `TIME  EVENT  PKG`, then
+  the record's fields as `k=v` (`domain.md` § Workspace → Logs).
+
+Newest first, so the first screen shows what just happened, across the
+current file and its rotated copies (`aur-curator.log.1.gz` to `.3.gz`,
+read in place). A copy that cannot be read is left out, with a line at
+its place naming it and why. Time is local, `2006-01-02 15:04:05`. Every
+value is quoted as Go quotes it (`"a\nb"`), so it stays on its line and
+a newline, tab or hidden character in it shows as an escape. Quitting
+the pager returns to the screen as it was. They are not screens:
+nothing goes into the Back history. The pager gets a copy, as for `v`
+(`tui-review.md` § Your Own Tools), with hidden characters shown as
+escapes (`\x1b`). A log with no record for the view (none yet, or only
+the other kind) opens no pager: the toast says `The error log is empty`
 (or `The activity log is empty`). A log that cannot be read gives the
 toast `Opening the error log failed: <error>`, also written to the error
 log (#590).

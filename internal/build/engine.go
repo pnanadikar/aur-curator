@@ -80,6 +80,13 @@ func NewEngine(
 	return e
 }
 
+// Network reports whether pkg's builds have the network in every run
+// (the config's buildNetwork, #522): the build's activity record says so
+// (#609).
+func (e *Engine) Network(pkg domain.PackageName) bool {
+	return e.network[pkg]
+}
+
 // BuildStore returns the BuildStore used by this engine.
 func (e *Engine) BuildStore() domain.BuildStore {
 	return e.store
@@ -91,7 +98,8 @@ func (e *Engine) ArtifactStore() domain.ArtifactStore {
 }
 
 // RunBuild builds the latest merged commit for pkgName.
-func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (*domain.Build, error) {
+func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (_ *domain.Build, err error) {
+	ctx = trace.WithPackage(ctx, pkgName) // every record of the build names it (#605)
 	// 1. Resolve the commit via LocalHeadCommit — local master HEAD is the
 	// stable source of truth for "what was actually merged."
 	// Wrap git-bound operations with a timeout to prevent indefinite
@@ -165,9 +173,11 @@ func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (*dom
 	}
 
 	// Cleanup: remove the workspace on success or cancel. On any failure,
-	// keep it for inspection and say where it is (#360); it stays until
-	// the package's next failure purges this build's directory (#307).
-	// success is set only once the build and all its records are saved.
+	// keep it for inspection and say where it is (#360): in the build log,
+	// and on the failure's error record as "kept" (WorkspaceKeptError,
+	// #607). It stays until the package's next failure purges this build's
+	// directory (#307). success is set only once the build and all its
+	// records are saved.
 	success := false
 	cancelled := false
 	defer func() {
@@ -176,6 +186,9 @@ func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (*dom
 			return
 		}
 		e.noteKeptWorkspace(ctx, pkgName, workDir, logPath)
+		if err != nil {
+			err = &WorkspaceKeptError{Dir: workDir, Err: err}
+		}
 	}()
 
 	// 5. Update to running.
@@ -183,7 +196,7 @@ func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (*dom
 	if err := e.store.Save(pkgName, build); err != nil {
 		return nil, fmt.Errorf("save running build: %w", err)
 	}
-	trace.Log(ctx, "build", "state", "started", "pkg", string(pkgName), "buildID", string(build.ID), "log", logPath)
+	trace.Log(ctx, "build", "state", "started", "buildID", string(build.ID), "log", logPath)
 
 	// 6. Execute the build.
 	result, err := e.builder.Build(ctx, workspaceDir, logPath, BuildOptions{Package: pkgName, Network: e.network[pkgName]})
@@ -232,7 +245,7 @@ func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (*dom
 			return e.recordFailure(ctx, pkgName, build, logPath, "", oldFailureID, fmt.Errorf("sync %s: %w", dir, err))
 		}
 	}
-	trace.Log(ctx, "build", "artifacts", "synced", "pkg", string(pkgName), "buildID", string(build.ID), "count", len(persistedPaths))
+	trace.Log(ctx, "build", "artifacts", "synced", "buildID", string(build.ID), "count", len(persistedPaths))
 
 	var artifactIDs []domain.ArtifactID
 	for _, persistedPath := range persistedPaths {
@@ -271,8 +284,8 @@ func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (*dom
 
 	// Purge old artifact records and build directory.
 	if err := e.purgeOldArtifacts(ctx, pkgName, build.ID); err != nil {
-		_ = errorlog.Log(ctx, e.paths.RootPath(), "build", fmt.Sprintf("purge old artifacts failed for %s: %v", pkgName, err))
-		trace.Log(ctx, "purge", "pkg", string(pkgName), "status", "skipped", "reason", err.Error())
+		errorlog.Error(ctx, "build", "old artifacts not purged", err)
+		trace.Log(ctx, "purge", "status", "skipped", "reason", err.Error())
 	} else {
 		// Purge old success directory (best-effort) only if artifact purge succeeded.
 		e.purgeBuildDir(ctx, pkgName, oldSuccessID, "new-success")
@@ -426,19 +439,19 @@ func (e *Engine) purgeOldArtifacts(ctx context.Context, pkgName domain.PackageNa
 			if firstErr == nil {
 				firstErr = fmt.Errorf("delete artifact %s: %w", a.ID, err)
 			}
-			_ = errorlog.Log(ctx, e.paths.RootPath(), "build", fmt.Sprintf("purge old artifact failed (id=%s, pkg=%s): %v", a.ID, pkgName, err))
-			trace.Log(ctx, "purge-old-artifact", "pkg", string(pkgName), "artifactID", string(a.ID), "oldBuildID", string(a.BuildID), "status", "failed", "error", err.Error())
+			errorlog.Error(ctx, "build", "old artifact not purged", err, "id", string(a.ID))
+			trace.Log(ctx, "purge-old-artifact", "artifactID", string(a.ID), "oldBuildID", string(a.BuildID), "status", "failed", "error", err.Error())
 			continue
 		}
 		deleted++
-		trace.Log(ctx, "purge-old-artifact", "pkg", string(pkgName), "artifactID", string(a.ID), "oldBuildID", string(a.BuildID), "status", "deleted")
+		trace.Log(ctx, "purge-old-artifact", "artifactID", string(a.ID), "oldBuildID", string(a.BuildID), "status", "deleted")
 	}
 
 	if firstErr != nil {
 		return firstErr
 	}
 
-	trace.Log(ctx, "purge-old-artifacts", "pkg", string(pkgName), "deleted", deleted, "total", len(arts))
+	trace.Log(ctx, "purge-old-artifacts", "deleted", deleted, "total", len(arts))
 	return nil
 }
 
@@ -453,11 +466,11 @@ func (e *Engine) purgeBuildDir(ctx context.Context, pkg domain.PackageName, oldB
 
 	dir := e.paths.BuildArtifactsDir(oldBuildID)
 	if err := os.RemoveAll(dir); err != nil {
-		trace.Log(ctx, "purge", "pkg", string(pkg), "buildID", string(oldBuildID), "path", dir, "reason", reason, "status", "failed", "error", err.Error())
+		trace.Log(ctx, "purge", "buildID", string(oldBuildID), "path", dir, "reason", reason, "status", "failed", "error", err.Error())
 		return
 	}
 
-	trace.Log(ctx, "purge", "pkg", string(pkg), "buildID", string(oldBuildID), "path", dir, "reason", reason)
+	trace.Log(ctx, "purge", "buildID", string(oldBuildID), "path", dir, "reason", reason)
 }
 
 // recordFailure marks build failed, persists it with this build as the
@@ -470,7 +483,7 @@ func (e *Engine) recordFailure(ctx context.Context, pkgName domain.PackageName,
 		logLocation = logPath
 	}
 	if err := e.markFailed(ctx, pkgName, build, logLocation, oldFailureID); err != nil {
-		trace.Log(ctx, "record-failure", "pkg", string(pkgName), "buildID", string(build.ID), "status", "save_failed", "error", err.Error())
+		trace.Log(ctx, "record-failure", "buildID", string(build.ID), "status", "save_failed", "error", err.Error())
 	}
 
 	// Not wrapped "build failed": the lane and the banner name the kind
@@ -495,10 +508,10 @@ func (e *Engine) failAfterArtifacts(ctx context.Context, pkgName domain.PackageN
 
 // noteKeptWorkspace records where a failed build's workspace was kept, so
 // it can be inspected (#360): one line appended to the build log, which
-// the Build Log tab shows, and one in the error log. Failing to append to
-// the build log is traced; it never hides the error-log line. The
-// workspace is inside the build's directory, so it stays until the
-// package's next failed build purges that directory (#307).
+// the Build Log tab shows. The failure's error record names it too, as
+// "kept" (WorkspaceKeptError, #607). Failing to append to the build log
+// is traced. The workspace is inside the build's directory, so it stays
+// until the package's next failed build purges that directory (#307).
 func (e *Engine) noteKeptWorkspace(ctx context.Context, pkg domain.PackageName, dir, logPath string) {
 	msg := "Build workspace kept for inspection: " + dir + " (removed by the next failed build)"
 	if logPath != "" {
@@ -510,13 +523,27 @@ func (e *Engine) noteKeptWorkspace(ctx context.Context, pkg domain.PackageName, 
 			}
 		}
 		if err != nil {
-			trace.Log(ctx, "kept-workspace", "pkg", string(pkg), "path", dir, "status", "log_append_failed", "error", err.Error())
+			trace.Log(ctx, "kept-workspace", "path", dir, "status", "log_append_failed", "error", err.Error())
 		}
 	}
-	if e.paths != nil {
-		_ = errorlog.Log(ctx, e.paths.RootPath(), "build", fmt.Sprintf("%s: %s", pkg, msg))
-	}
 }
+
+// WorkspaceKeptError is a failed build whose workspace was kept for
+// inspection (#360): its text and its chain are Err's, and the record
+// that logs it names the workspace as "kept" (errorlog.Fielder, #607).
+type WorkspaceKeptError struct {
+	Dir string
+	Err error
+}
+
+// Error is Err's text: the kept workspace is a field, not the failure.
+func (e *WorkspaceKeptError) Error() string { return e.Err.Error() }
+
+// Unwrap returns Err.
+func (e *WorkspaceKeptError) Unwrap() error { return e.Err }
+
+// LogFields is the kept workspace, as "kept".
+func (e *WorkspaceKeptError) LogFields() []any { return []any{"kept", e.Dir} }
 
 // markFailed marks build failed and persists it as the package's latest
 // attempt and last failure, then purges the previous failure's directory.
@@ -549,7 +576,7 @@ func (e *Engine) markFailed(ctx context.Context, pkgName domain.PackageName,
 func (e *Engine) purgePartialArtifacts(ctx context.Context, pkgName domain.PackageName, buildID domain.BuildID, ids []domain.ArtifactID) {
 	for _, id := range ids {
 		if err := e.artStore.Delete(id); err != nil {
-			trace.Log(ctx, "purge-partial-artifact", "pkg", string(pkgName), "buildID", string(buildID), "artifactID", string(id), "status", "failed", "error", err.Error())
+			trace.Log(ctx, "purge-partial-artifact", "buildID", string(buildID), "artifactID", string(id), "status", "failed", "error", err.Error())
 		}
 	}
 }
@@ -571,15 +598,15 @@ func (e *Engine) handleCancelled(ctx context.Context, pkg domain.PackageName, bu
 	// if this was the first build attempt).
 	if previous != nil {
 		if err := e.store.Save(pkg, previous); err != nil {
-			trace.Log(cleanupCtx, "cancel-restore", "pkg", string(pkg), "status", "failed", "error", err.Error())
+			trace.Log(cleanupCtx, "cancel-restore", "status", "failed", "error", err.Error())
 		} else {
-			trace.Log(cleanupCtx, "cancel-restore", "pkg", string(pkg), "status", "restored")
+			trace.Log(cleanupCtx, "cancel-restore", "status", "restored")
 		}
 	} else {
 		if err := e.store.Delete(pkg); err != nil {
-			trace.Log(cleanupCtx, "cancel-delete", "pkg", string(pkg), "status", "failed", "error", err.Error())
+			trace.Log(cleanupCtx, "cancel-delete", "status", "failed", "error", err.Error())
 		} else {
-			trace.Log(cleanupCtx, "cancel-delete", "pkg", string(pkg), "status", "deleted")
+			trace.Log(cleanupCtx, "cancel-delete", "status", "deleted")
 		}
 	}
 

@@ -36,7 +36,7 @@ cited by number as `#NNN`), not in `docs/`.
 | `app-contract/` | `developer-guide.md` | How the architecture is realised in the Bubble Tea application: composition root, dependency wiring, operations queue, message flow, implementation rules |
 | `ux/` | `ui-overview.md`, `ui-implementation.md`, `ui-review.md`, `tui-dashboard-wireframe.md`, `tui-package-details.md`, `tui-review.md`, `messages.md` | UI information architecture, implementation, screen-level wireframes, and where messages are shown |
 | `product/` | `prd.md`, `roadmap.md` | Vision, scope, phased plan |
-| (top level) | `glossary.md`, `design-trace-logging.md` | Vocabulary; the trace-logging design |
+| (top level) | `glossary.md` | Vocabulary |
 
 When canonical docs conflict: `workflow.md` → `domain.md` →
 `interfaces.md` → `architecture.md` → `developer-guide.md` → the rest.
@@ -50,7 +50,7 @@ When canonical docs conflict: `workflow.md` → `domain.md` →
 | `screen-packets/`, `interface-packets/` | Self-contained implementation specs written for a local model during the initial build |
 | `prompts/` | Work packets and prompts given to coding agents |
 | `reviews/` | Review findings against the docs and code at the time |
-| `archive/` | Superseded designs (e.g. `design.md`) |
+| `archive/` | Superseded designs (e.g. `design.md`; `design-trace-logging.md`, replaced by `domain.md` § Workspace → Logs, #510) |
 | `backlog.md` | The pre-Gitea backlog |
 
 `code-review-checklist.md` is a review procedure, not a spec; whether it

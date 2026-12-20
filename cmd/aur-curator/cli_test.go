@@ -28,11 +28,11 @@ func TestParseArgs(t *testing.T) {
 		{name: "update", args: []string{"c.json", "update"}, want: invocation{configPath: "c.json"}, wantCmd: "update"},
 		{name: "outdated", args: []string{"c.json", "outdated"}, want: invocation{configPath: "c.json"}, wantCmd: "outdated"},
 
-		{name: "trace space", args: []string{"--trace", "t.log", "c.json"}, want: invocation{configPath: "c.json", trace: "t.log"}},
-		{name: "trace equals", args: []string{"--trace=t.log", "c.json"}, want: invocation{configPath: "c.json", trace: "t.log"}},
-		{name: "trace one dash", args: []string{"-trace", "t.log", "c.json"}, want: invocation{configPath: "c.json", trace: "t.log"}},
-		{name: "trace one dash equals", args: []string{"-trace=t.log", "c.json"}, want: invocation{configPath: "c.json", trace: "t.log"}},
-		{name: "debug-log after command", args: []string{"c.json", "check", "--debug-log", "d.log"}, want: invocation{configPath: "c.json", debugLog: "d.log"}, wantCmd: "check"},
+		// --debug is a switch (#510).
+		{name: "debug", args: []string{"--debug", "c.json"}, want: invocation{configPath: "c.json", debug: true}},
+		{name: "debug one dash", args: []string{"-debug", "c.json"}, want: invocation{configPath: "c.json", debug: true}},
+		{name: "debug after command", args: []string{"c.json", "check", "--debug"}, want: invocation{configPath: "c.json", debug: true}, wantCmd: "check"},
+		{name: "debug takes no argument", args: []string{"--debug", "c.json", "check"}, want: invocation{configPath: "c.json", debug: true}, wantCmd: "check"},
 
 		{name: "help", args: []string{"--help"}, want: invocation{help: helpShort}},
 		{name: "h", args: []string{"-h"}, want: invocation{help: helpShort}},
@@ -44,7 +44,7 @@ func TestParseArgs(t *testing.T) {
 		{name: "first of help and version wins", args: []string{"--version", "--help"}, want: invocation{version: true}},
 
 		{name: "no args", args: nil, wantErr: "no config file given"},
-		{name: "flags only", args: []string{"--trace", "t.log"}, wantErr: "no config file given"},
+		{name: "flags only", args: []string{"--debug"}, wantErr: "no config file given"},
 		{name: "unknown command", args: []string{"c.json", "foo"}, wantErr: `unknown command "foo"`},
 		{name: "missing argument", args: []string{"c.json", "import"}, wantErr: "import needs <package-name>"},
 		{name: "extra argument", args: []string{"c.json", "check", "x"}, wantErr: "check takes no arguments"},
@@ -52,8 +52,15 @@ func TestParseArgs(t *testing.T) {
 		{name: "unknown flag", args: []string{"--tarce", "x", "c.json"}, wantErr: `unknown flag "--tarce"`},
 		{name: "unknown short flag", args: []string{"c.json", "-x"}, wantErr: `unknown flag "-x"`},
 		{name: "double dash alone", args: []string{"--", "c.json"}, wantErr: `unknown flag "--"`},
-		{name: "trace without value", args: []string{"c.json", "--trace"}, wantErr: "--trace needs <path>"},
-		{name: "trace empty", args: []string{"--trace=", "c.json"}, wantErr: "--trace needs <path>"},
+		{name: "debug with value", args: []string{"--debug=x", "c.json"}, wantErr: "--debug takes no value"},
+		{name: "debug one dash with value", args: []string{"-debug=x", "c.json"}, wantErr: "--debug takes no value"},
+		// The v1 flags are gone: each is an unknown flag, and the argument
+		// after it is not taken as its value (#510).
+		{name: "v1 trace", args: []string{"--trace", "c.json"}, wantErr: `unknown flag "--trace"`},
+		{name: "v1 trace with value", args: []string{"--trace=t.log", "c.json"}, wantErr: `unknown flag "--trace=t.log"`},
+		{name: "v1 trace one dash", args: []string{"-trace", "t.log", "c.json"}, wantErr: `unknown flag "-trace"`},
+		{name: "v1 debug-log", args: []string{"c.json", "--debug-log", "d.log"}, wantErr: `unknown flag "--debug-log"`},
+		{name: "v1 debug-log one dash with value", args: []string{"-debug-log=d.log", "c.json"}, wantErr: `unknown flag "-debug-log=d.log"`},
 		{name: "help bad value", args: []string{"--help=all"}, wantErr: `unknown --help value "all" (only --help=full)`},
 		{name: "import invalid name", args: []string{"c.json", "import", "Foo"}, wantErr: `import: invalid package name "Foo": the AUR allows lowercase letters, digits and . + _ -, starting with a letter or digit`},
 		{name: "remove path", args: []string{"c.json", "remove", "../x"}, wantErr: `remove: invalid package name "../x": the AUR allows lowercase letters, digits and . + _ -, starting with a letter or digit`},
@@ -145,8 +152,9 @@ func TestSynopsisLiteral(t *testing.T) {
 	s := synopsis()
 	for _, want := range []string{
 		"\n  import <package-name>  curate a new package\n",
-		"\n  -h, --help          show this summary; --help=full shows the full guide\n",
-		"\n  AUR_CURATOR_TRACE  trace logs to <workspace>/.aur-curator/trace.log when\n                     --trace is not given\n",
+		"\n  --debug     write the debug log, <workspace>/.aur-curator/debug.log\n  -h, --help  show this summary; --help=full shows the full guide\n",
+		"\n  A single dash works too: -debug.\n",
+		"\n  AUR_CURATOR_DEBUG  set to 1: the same as --debug\n\n",
 		"\nFull guide: aur-curator --help=full, or ? in the TUI.\n",
 	} {
 		if !strings.Contains(s, want) {

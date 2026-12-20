@@ -53,10 +53,6 @@
   // checking in its PKGBUILD why it needs the network. Default: none.
   // "buildNetwork": ["yay"],
 
-  // Activity log: one line per import, review decision, merge, build,
-  // confirm and publish. Default: <rootPath>/.aur-curator/activity.log
-  // "activityLogPath": "/home/you/aur/.aur-curator/activity.log",
-
   // Merge a review as soon as you Approve it, instead of waiting for you
   // to press M. Merging only ever follows an Approve you made; nothing is
   // merged without one. Default: false.

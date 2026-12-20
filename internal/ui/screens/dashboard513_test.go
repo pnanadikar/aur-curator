@@ -4,9 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
+	"github.com/pramod/aur-curator/internal/applog/applogtest"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -47,7 +46,7 @@ var errGitNotFound513 = fmt.Errorf("git [branch --show-current]: %w", &exec.Erro
 // error log's contents.
 func load513(t *testing.T, ctx context.Context, g metadataGit513, pkgs ...domain.PackageName) (PackagesLoadedMsg, string) {
 	t.Helper()
-	root := t.TempDir()
+	root := openLog601(t) // callers are not parallel: the writer is global
 	store := &fakeReviewStore{review: &domain.Review{ID: "r1", Status: domain.ReviewPending}}
 	m := NewDashboardModel(deps.Dependencies{
 		Git:     g,
@@ -59,18 +58,15 @@ func load513(t *testing.T, ctx context.Context, g metadataGit513, pkgs ...domain
 	if !ok {
 		t.Fatal("loadPackagesCmd did not return a PackagesLoadedMsg")
 	}
-	logged, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("read error log: %v", err)
-	}
-	return msg, string(logged)
+	// Errors and warnings: a skipped package is a warning (#607).
+	return msg, applogtest.Text(applogtest.Main(t, root))
 }
 
 // TestLoadPackagesGitCannotStart513: git not starting ends the load with
 // its own error, checked on the first package only, and logged once —
 // not "no origin/upstream remotes found" per package (#513).
 func TestLoadPackagesGitCannotStart513(t *testing.T) {
-	t.Parallel()
+	// Not parallel: it opens the log writer, which is global (#601).
 	calls := 0
 	all := map[domain.PackageName]error{"a": errGitNotFound513, "b": errGitNotFound513}
 	msg, logged := load513(t, context.Background(), metadataGit513{errs: all, calls: &calls}, "a", "b")
@@ -84,7 +80,7 @@ func TestLoadPackagesGitCannotStart513(t *testing.T) {
 	if calls != 1 {
 		t.Errorf("Metadata called %d times, want 1", calls)
 	}
-	if !strings.Contains(logged, "package list not loaded: "+errGitNotFound513.Error()) {
+	if !strings.Contains(logged, "[catalog] package list not loaded ") || !strings.Contains(logged, " err="+errGitNotFound513.Error()) {
 		t.Errorf("error log lacks the real error:\n%s", logged)
 	}
 	if n := strings.Count(logged, "\n"); n != 1 {
@@ -98,7 +94,7 @@ func TestLoadPackagesGitCannotStart513(t *testing.T) {
 // TestLoadPackagesContextEnded513: a cancelled (or timed-out) load ends
 // with that error instead of skipping every remaining package (#513).
 func TestLoadPackagesContextEnded513(t *testing.T) {
-	t.Parallel()
+	// Not parallel: it opens the log writer, which is global (#601).
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	interrupted := git.Interrupted(ctx, errors.New("signal: killed"))
@@ -118,8 +114,8 @@ func TestLoadPackagesContextEnded513(t *testing.T) {
 // TestLoadPackagesCatalogErrorLogged513: a catalog failure ends the load
 // as before, and now also reaches the error log.
 func TestLoadPackagesCatalogErrorLogged513(t *testing.T) {
-	t.Parallel()
-	root := t.TempDir()
+	// Not parallel: it opens the log writer, which is global (#601).
+	root := openLog601(t)
 	m := NewDashboardModel(deps.Dependencies{
 		Catalog: failingCatalog513{},
 		Config:  domain.WorkspaceConfig{RootPath: root},
@@ -128,9 +124,8 @@ func TestLoadPackagesCatalogErrorLogged513(t *testing.T) {
 	if msg.Err == nil {
 		t.Fatal("Err = nil, want the catalog's error")
 	}
-	logged, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if err != nil || !strings.Contains(string(logged), "package list not loaded: catalog: unreadable") {
-		t.Errorf("error log = %q, %v; want the catalog's error", logged, err)
+	if logged := errorLog601(t, root); !strings.Contains(logged, "[catalog] package list not loaded cause=catalog: unreadable err=catalog: unreadable") {
+		t.Errorf("error log = %q; want the catalog's error", logged)
 	}
 }
 
@@ -158,7 +153,7 @@ func gitExit(t *testing.T, args string, code int, stderr string) error {
 // skipped with its real reason; one whose clone git cannot read is listed,
 // its remote check logged (#404); the rest load.
 func TestLoadPackagesSkipReasons513(t *testing.T) {
-	t.Parallel()
+	// Not parallel: it opens the log writer, which is global (#601).
 	noRemote := gitExit(t, "remote get-url upstream", 2, "error: No such remote 'upstream'")
 	unreadable := gitExit(t, "branch --show-current", 128, "fatal: not a git repository")
 	g := metadataGit513{
@@ -173,16 +168,16 @@ func TestLoadPackagesSkipReasons513(t *testing.T) {
 	if fmt.Sprint(msg.Packages) != "[good unreadable]" {
 		t.Errorf("Packages = %v, want [good unreadable]", msg.Packages)
 	}
-	if want := `remotes of "unreadable" not checked: ` + unreadable.Error(); !strings.Contains(logged, want) {
+	if want := "[catalog] remotes not checked cause=exit status 128 err=" + unreadable.Error() + " pkg=unreadable"; !strings.Contains(logged, want) {
 		t.Errorf("error log lacks %q:\n%s", want, logged)
 	}
 	if fmt.Sprint(msg.Skipped) != "[broken emptyurl nilmeta]" {
 		t.Errorf("Skipped = %v, want [broken emptyurl nilmeta]", msg.Skipped)
 	}
 	for _, want := range []string{
-		`skipped "broken": ` + noRemote.Error(),
-		`skipped "emptyurl": no origin/upstream remotes found`,
-		`skipped "nilmeta": no origin/upstream remotes found`,
+		"WARN [catalog] package skipped pkg=broken reason=" + noRemote.Error(),
+		"WARN [catalog] package skipped pkg=emptyurl reason=no origin/upstream remotes found",
+		"WARN [catalog] package skipped pkg=nilmeta reason=no origin/upstream remotes found",
 	} {
 		if !strings.Contains(logged, want) {
 			t.Errorf("error log lacks %q:\n%s", want, logged)

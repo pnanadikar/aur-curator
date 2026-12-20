@@ -164,8 +164,10 @@ Owned by `ReviewScreen` (`m.modal`, `m.modalFlow`), not the root model.
    `Esc` here skips the reason, it does not cancel the rejection.
    `Tab`/`Shift+Tab` cycle input → `[Enter]` → `[Skip]`. `ReviewerNotes` is always empty on a reject.
 
-`saveReviewCmd` writes the activity log using `decisionComment()`:
-`ReviewerNotes` for an approval, `Rationale` for a rejection.
+The App's `recordDecisionCmd` (`internal/ui/decisions.go`, #545) writes
+the decision's activity record: the reviewed `commit`, `base`, `review`
+and a `comment` from `decisionComment()`, `ReviewerNotes` for an
+approval and `Rationale` for a rejection (#609).
 
 ---
 

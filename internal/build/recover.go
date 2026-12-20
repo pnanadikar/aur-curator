@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/pramod/aur-curator/internal/activitylog"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/trace"
 )
@@ -29,13 +30,15 @@ import (
 // (internal/instancelock), before any operation starts: only then can a
 // Running record not belong to a live build.
 //
-// It returns the packages it recovered. Per-package errors are joined and
+// Each recovered build is an activity record (#609). It returns the
+// packages it recovered. Per-package errors are joined and
 // returned alongside; a package whose record could not be saved is not
 // reported as recovered.
 func (e *Engine) RecoverInterrupted(ctx context.Context, pkgs []domain.PackageName) ([]domain.PackageName, error) {
 	var recovered []domain.PackageName
 	var errs []error
 	for _, pkg := range pkgs {
+		ctx := trace.WithPackage(ctx, pkg) // #605
 		b, err := e.store.Get(pkg)
 		if errors.Is(err, domain.ErrNotFound) {
 			continue
@@ -51,13 +54,16 @@ func (e *Engine) RecoverInterrupted(ctx context.Context, pkgs []domain.PackageNa
 		logPath := e.paths.BuildLogPath(b.ID)
 		if err := appendInterruptedNote(logPath, time.Now()); err != nil {
 			// The note only explains the failure; recovery still proceeds.
-			trace.Log(ctx, "recover-interrupted", "pkg", string(pkg), "buildID", string(b.ID), "step", "log-note", "status", "failed", "error", err.Error())
+			trace.Log(ctx, "recover-interrupted", "buildID", string(b.ID), "step", "log-note", "status", "failed", "error", err.Error())
 		}
 		if err := e.markFailed(ctx, pkg, b, logPath, b.LastFailureBuildID); err != nil {
 			errs = append(errs, fmt.Errorf("%s: save recovered build: %w", pkg, err))
 			continue
 		}
-		trace.Log(ctx, "recover-interrupted", "pkg", string(pkg), "buildID", string(b.ID), "status", "recovered")
+		trace.Log(ctx, "recover-interrupted", "buildID", string(b.ID), "status", "recovered")
+		// The build is now its package's last failure: a change, with
+		// the build it was (#609).
+		activitylog.Log(ctx, "build", string(pkg), "build_id", string(b.ID), "status", "interrupted")
 		recovered = append(recovered, pkg)
 	}
 	return recovered, errors.Join(errs...)

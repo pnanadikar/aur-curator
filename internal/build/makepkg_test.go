@@ -37,8 +37,11 @@ func isolateEnv(t *testing.T) {
 // fixture is a workspace laid out as the engine lays it out, with the
 // paths the sandbox hides around it.
 type fixture struct {
-	base, root, ws, logPath, repo, home, config, activity string
-	builder                                               MakepkgBuilder
+	base, root, ws, logPath, repo, home, config string
+	// logs are aur-curator.log and debug.log, under root's
+	// .aur-curator/ with secret content: hidden with rootPath (#602).
+	logs    []string
+	builder MakepkgBuilder
 }
 
 // newFixture builds the layout under a short directory in /tmp (a Unix
@@ -56,12 +59,15 @@ func newFixture(t *testing.T) fixture {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(base) })
 	f := fixture{
-		base:     base,
-		root:     filepath.Join(base, "root"),
-		repo:     filepath.Join(base, "repo"),
-		home:     filepath.Join(base, "home"),
-		config:   filepath.Join(base, "config.jsonc"),
-		activity: filepath.Join(base, "root", ".aur-curator", "activity.log"),
+		base:   base,
+		root:   filepath.Join(base, "root"),
+		repo:   filepath.Join(base, "repo"),
+		home:   filepath.Join(base, "home"),
+		config: filepath.Join(base, "config.jsonc"),
+		logs: []string{
+			filepath.Join(base, "root", ".aur-curator", "aur-curator.log"),
+			filepath.Join(base, "root", ".aur-curator", "debug.log"),
+		},
 	}
 	f.ws = filepath.Join(f.root, ".aur-curator", "builds", "b1", "work", "src")
 	f.logPath = filepath.Join(f.root, ".aur-curator", "builds", "b1", "build.log")
@@ -72,7 +78,8 @@ func newFixture(t *testing.T) fixture {
 	}
 	for path, content := range map[string]string{
 		f.config:                                `{"giteaToken": "secret-token-496"}`,
-		f.activity:                              "secret activity\n",
+		f.logs[0]:                               "secret aur-curator.log\n",
+		f.logs[1]:                               "secret debug.log\n",
 		filepath.Join(f.home, "secret"):         "secret in home\n",
 		filepath.Join(f.repo, "custom.db"):      "repository\n",
 		filepath.Join(f.ws, ".srcinfo-fixture"): "pkgbase = x\n\tpkgver = 1\n",
@@ -98,7 +105,9 @@ func newFixture(t *testing.T) fixture {
 		"[ \"$1\" = --verifysource ] && { echo 'fake download ran'; exit; }\n" +
 		"env > ./env.dump\n" +
 		"if [ -f \"$HOME/.gnupg/pubring.kbx\" ]; then echo keybox-present; fi\n" +
-		"cat \"$HOME/secret\" " + f.config + " 2>/dev/null && echo SECRET-READ\n" +
+		// Each secret on its own: cat of several succeeds only if all
+		// are readable (#602).
+		"for s in \"$HOME/secret\" " + f.config + " " + strings.Join(f.logs, " ") + "; do cat \"$s\" >/dev/null 2>&1 && echo \"SECRET-READ $s\"; done\n" +
 		"echo 'fake makepkg ran'\n" +
 		": > x-1-1-any.pkg.tar.zst\n"
 	if err := os.WriteFile(filepath.Join(f.ws, "bin", "makepkg"), []byte(script), 0o755); err != nil {
@@ -120,7 +129,6 @@ func newFixture(t *testing.T) fixture {
 		RootPath:       f.root,
 		RepositoryPath: f.repo,
 		ConfigFile:     f.config,
-		ActivityLog:    f.activity,
 		Helper:         helper,
 		Home:           f.home,
 	})
@@ -215,7 +223,7 @@ func TestMakepkgBuilderEnvironment(t *testing.T) {
 		t.Error("makepkg's output is not in the log")
 	}
 	if strings.Contains(log, "SECRET-READ") {
-		t.Error("the build read the home directory or the config file")
+		t.Errorf("the build read the home directory, the config file or a log:\n%s", log)
 	}
 	if strings.Contains(log, "keybox-present") {
 		t.Error("a keybox was bound for a PKGBUILD with no validpgpkeys")

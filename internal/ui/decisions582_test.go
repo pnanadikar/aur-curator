@@ -2,11 +2,10 @@ package ui
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/pramod/aur-curator/internal/applog/applogtest"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/policy"
 	"github.com/pramod/aur-curator/internal/review"
@@ -26,14 +25,11 @@ func (unwritableReviews582) Save(domain.PackageName, *domain.Review) error {
 	return errors.New("write review for yay: permission denied")
 }
 
-// errorsLog582 returns root's error log, "" when it does not exist.
+// errorsLog582 is root's error log, one "[source] msg" line per ERROR
+// record (#601); the writer must be open on root.
 func errorsLog582(t *testing.T, root string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		t.Fatal(err)
-	}
-	return string(data)
+	return applogtest.Text(applogtest.Errors(t, root))
 }
 
 func TestFailedSaveIsLogged582(t *testing.T) {
@@ -61,11 +57,10 @@ func TestFailedSaveIsLogged582(t *testing.T) {
 			if !ok || saved.Event != "approve" || saved.Err == nil || !strings.Contains(saved.Err.Error(), tc.text) {
 				t.Fatalf("got %#v, want an approve DecisionSavedMsg failing with %q", msg, tc.text)
 			}
-			act := activityLog(t, a.deps.Config.ActivityLogPath)
-			if !strings.Contains(act, "approve") || !strings.Contains(act, "failed") || !strings.Contains(act, tc.text) {
-				t.Errorf("activity log = %q, want a failed approve with %q", act, tc.text)
+			if act := activityLog(t, a.deps.Config.RootPath); act != "" {
+				t.Errorf("activity log = %q, want none: a failure is not activity (#609)", act)
 			}
-			if el := errorsLog582(t, a.deps.Config.RootPath); !strings.Contains(el, `[approve] "yay": `) || !strings.Contains(el, tc.text) {
+			if el := errorsLog582(t, a.deps.Config.RootPath); !strings.Contains(el, "[approve] approve not saved ") || !strings.Contains(el, " pkg=yay") || !strings.Contains(el, tc.text) {
 				t.Errorf("error log = %q, want an approve line for yay with %q", el, tc.text)
 			}
 		})
@@ -88,7 +83,7 @@ func TestBusyRefusalNamedNotLogged582(t *testing.T) {
 	if refused.Pkg != "paru" || refused.Event != "reject" || refused.Err == nil {
 		t.Fatalf("refusal = %#v, want paru, reject, an error", refused)
 	}
-	if act := activityLog(t, a.deps.Config.ActivityLogPath); act != "" {
+	if act := activityLog(t, a.deps.Config.RootPath); act != "" {
 		t.Errorf("activity log = %q, want nothing", act)
 	}
 	if el := errorsLog582(t, a.deps.Config.RootPath); el != "" {

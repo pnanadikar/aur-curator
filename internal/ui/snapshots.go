@@ -76,14 +76,11 @@ func (a App) writerInProgress(pkg domain.PackageName) bool {
 // the package wanted while a writer for it is in progress and hands the
 // screens its last accepted snapshot meanwhile.
 func (a App) wantSnapshot(msg msgs.SnapshotWantedMsg) (App, tea.Cmd) {
-	ctx := msg.TraceCtx
-	if ctx == nil {
-		ctx = context.Background()
-	}
+	ctx := trace.WithPackage(msg.TraceCtx, msg.Pkg) // a nil ctx becomes Background; #605
 	if !a.writerInProgress(msg.Pkg) {
 		return a, a.loadSnapshotCmd(ctx, msg.Pkg)
 	}
-	trace.Log(ctx, "snapshot", "status", "wanted", "pkg", msg.Pkg)
+	trace.Log(ctx, "snapshot", "status", "wanted")
 	a.loads = a.loads.markWanted(msg.Pkg)
 	if s, ok := a.loads.last[msg.Pkg]; ok {
 		return a.deliverSnapshot(s)
@@ -104,17 +101,26 @@ func (a App) endWriter(pkg domain.PackageName) (App, tea.Cmd) {
 
 // loadSnapshotCmd returns the tea.Cmd that loads pkg's snapshot. It
 // records the generation now, copies everything else it needs, and never
-// reads the model (developer-guide.md § Generations).
+// reads the model (developer-guide.md § Generations). The load runs under
+// ctx's trace, or a "load" trace of its own when ctx has none, and names
+// pkg (#605: without one, its error records had no trace, finding 2).
 func (a App) loadSnapshotCmd(ctx context.Context, pkg domain.PackageName) tea.Cmd {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	gen := a.gens.Current(pkg)
 	src := pkgstate.Sources{
-		Reviews:  a.deps.ReviewDB,
-		Builds:   a.deps.BuildDB,
-		Git:      a.deps.Git,
-		RootPath: a.deps.Config.RootPath,
+		Reviews: a.deps.ReviewDB,
+		Builds:  a.deps.BuildDB,
+		Git:     a.deps.Git,
 	}
 	return func() tea.Msg {
-		return msgs.SnapshotLoadedMsg{Pkg: pkg, Gen: gen, Snapshot: pkgstate.Load(ctx, src, pkg)}
+		ctx := ctx
+		if _, ok := trace.IDFromContext(ctx); !ok {
+			ctx = trace.Start(ctx, "load")
+		}
+		ctx = trace.WithPackage(ctx, pkg)
+		return msgs.SnapshotLoadedMsg{Pkg: pkg, Gen: gen, Snapshot: pkgstate.Load(ctx, src, pkg), TraceCtx: ctx}
 	}
 }
 
@@ -124,9 +130,17 @@ func (a App) loadSnapshotCmd(ctx context.Context, pkg domain.PackageName) tea.Cm
 // snapshot (developer-guide.md § Where the Check Happens).
 func (a App) onSnapshotLoaded(msg msgs.SnapshotLoadedMsg) (App, tea.Cmd) {
 	if !a.gens.Accept(msg.Pkg, msg.Gen) {
-		trace.Log(context.Background(), "snapshot", "status", "dropped", "pkg", msg.Pkg,
+		trace.Log(msg.TraceCtx, "snapshot", "status", "dropped",
 			"gen", msg.Gen, "current", a.gens.Current(msg.Pkg))
 		return a, nil
+	}
+	// A failure is logged when it appears or changes, not on every load
+	// (#607): the previous accepted snapshot's failure was logged then.
+	prev := a.loads.last[msg.Pkg]
+	if key := msg.Snapshot.FailureKey(); key != "" && key != prev.FailureKey() {
+		pkgstate.LogFailures(msg.TraceCtx, msg.Snapshot)
+	} else if key != "" {
+		trace.Log(msg.TraceCtx, "snapshot", "failure", "logged-before")
 	}
 	a.loads = a.loads.remember(msg.Snapshot)
 	return a.deliverSnapshot(msg.Snapshot)

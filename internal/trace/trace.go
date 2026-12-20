@@ -1,182 +1,135 @@
-// Package trace provides a lightweight structured trace-logging facility.
+// Package trace mints trace IDs, carries them in contexts, and writes
+// trace records: DEBUG records in the debug log (internal/applog, #601),
+// only when it is open.
 //
-// Trace IDs are minted by Start and carried via context. Log calls with
-// a context that carries no trace ID are no-op (never panic or error).
-// The package is binary on/off: when tracing is disabled, Log returns
-// immediately with no allocation or formatting.
+// Start mints an ID, stores the action as the context's op and writes a
+// "start" record; WithPackage stores the package. Every record (here, and
+// in internal/errorlog and internal/activitylog) carries the context's
+// trace, op and pkg: Fields (#605). Log writes one record per event, with
+// its key/values. A context with no
+// trace ID writes nothing, as before #601; so does any call when the
+// debug log is not open, with no formatting done.
 //
-// Output is plain text in a logfmt-inspired key=value format, with a
-// relative timestamp since the individual trace's Start() call. Example
-// line shape:
-//
-//	t7  00:00.012  key  action=refresh
-//
-// Start lines also carry a wall-clock timestamp for correlation with
-// other log sources.
+// IDs are "<prefix>-<n>": a random prefix per process and a counter
+// (D14), so an ID is unique across the processes that append to one
+// log. Before #601 they were t0, t1, … in every process.
 package trace
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
-	"io"
-	"sort"
-	"sync"
 	"sync/atomic"
-	"time"
+
+	"github.com/pramod/aur-curator/internal/applog"
+	"github.com/pramod/aur-curator/internal/domain"
 )
 
-// ctxKey is an unexported type used as the key for trace sessions in context values.
+// ctxKey is an unexported type used as the key for trace IDs in context values.
 type ctxKey struct{}
 
-// traceSession carries a trace ID and its own per-trace start time.
-// Each Start() call creates a new session so that elapsed times are
-// measured relative to that specific Start() invocation, not to
-// process launch or the first-ever trace.
-type traceSession struct {
-	id    string
-	start time.Time
+// opKey and pkgKey key a context's op (the action its trace started
+// with) and its package (#605).
+type (
+	opKey  struct{}
+	pkgKey struct{}
+)
+
+// processPrefix names this process in its trace IDs (D14).
+var processPrefix = newPrefix()
+
+// newPrefix is four random hex digits.
+func newPrefix() string {
+	b := make([]byte, 2)
+	if _, err := rand.Read(b); err != nil {
+		// crypto/rand does not fail on Linux; a fixed prefix still
+		// leaves the counter.
+		return "0000"
+	}
+	return hex.EncodeToString(b)
 }
 
 // globalCounter is the shared atomic counter for trace IDs.
 var globalCounter uint64
 
-// newTraceID generates the next incrementing trace ID.
-// IDs are short identifiers like t1, t2, t3.
+// newTraceID generates the next trace ID: the process's prefix and the
+// counter, e.g. "a3f9-0", "a3f9-1".
 func newTraceID() string {
 	n := atomic.AddUint64(&globalCounter, 1) - 1
-	return fmt.Sprintf("t%d", n)
+	return fmt.Sprintf("%s-%d", processPrefix, n)
 }
 
-// sink is the optional output destination. Set via SetSink in Stage 2.
-var (
-	sinkMu  sync.Mutex
-	sink    io.Writer
-	enabled atomic.Bool
-)
-
-// SetSink configures the output destination for trace lines.
-// Call this once during startup when --trace is enabled.
-func SetSink(w io.Writer) {
-	sinkMu.Lock()
-	defer sinkMu.Unlock()
-	sink = w
-	if w != nil {
-		enabled.Store(true)
-	} else {
-		enabled.Store(false)
-	}
-}
-
-// Start mints a new trace ID, stores a traceSession (id + per-trace start
-// time) in a new context derived from ctx, and writes a "start" line to
-// the sink if one is configured.
-// The action parameter describes what is being traced.
-//
-// The start line carries a wall-clock timestamp (wall=HH:MM:SS) so that
-// this trace can be correlated against other log sources such as
-// --debug-log. Subsequent Log lines for the same trace use only
-// relative timing.
+// Start mints a new trace ID and stores it, with action as the op, in a
+// context derived from ctx; a package ctx carries stays. It writes a
+// "start" record when the debug log is open; its time is when the trace
+// started, its op the action.
 func Start(ctx context.Context, action string) context.Context {
 	tid := newTraceID()
-	ts := traceSession{
-		id:    tid,
-		start: time.Now(),
+	ctx = context.WithValue(ctx, ctxKey{}, tid)
+	ctx = context.WithValue(ctx, opKey{}, action)
+	if applog.DebugEnabled() {
+		applog.Debug(Fields(ctx), "start")
 	}
-
-	ctx = context.WithValue(ctx, ctxKey{}, ts)
-
-	if enabled.Load() {
-		rel := formatElapsed(ts.start)
-		wall := ts.start.Format("15:04:05")
-		sinkMu.Lock()
-		defer sinkMu.Unlock()
-		if sink != nil {
-			_, _ = fmt.Fprintf(sink, "%-4s %-12s %-5s %s wall=%s\n", tid, rel, "start", "action="+action, wall)
-		}
-	}
-
 	return ctx
 }
 
-// Log records one trace line tagged with whatever trace ID is on ctx.
-// No-op-safe: if ctx carries no trace ID, Log does nothing.
-// When tracing is disabled globally (no sink set), Log returns immediately.
-//
-// kv is a list of alternating key, value arguments (key must be string).
-// Values are formatted via fmt.Sprintf("%v", v). Keys are sorted for
-// deterministic output.
+// WithPackage returns a context derived from ctx that carries pkg: every
+// record written with it has "pkg" (#605). Set where an operation, load
+// or check for pkg starts, and for each package a command goes through.
+// A nil ctx is taken as context.Background().
+func WithPackage(ctx context.Context, pkg domain.PackageName) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, pkgKey{}, string(pkg))
+}
+
+// Fields returns what ctx carries for a record: its trace ID, op and
+// package, each empty when ctx has none (a nil ctx has none).
+func Fields(ctx context.Context) applog.Fields {
+	if ctx == nil {
+		return applog.Fields{}
+	}
+	tid, _ := IDFromContext(ctx)
+	op, _ := ctx.Value(opKey{}).(string)
+	pkg, _ := ctx.Value(pkgKey{}).(string)
+	return applog.Fields{Trace: tid, Op: op, Pkg: pkg}
+}
+
+// Log writes one record for event with the trace ID on ctx, then kv
+// (alternating key, value; a key must be a string) in the order given.
+// Values are written as JSON, a duration or a fmt.Stringer as its
+// String() (internal/applog). Nothing is written when ctx carries no
+// trace ID or the debug log is not open.
 func Log(ctx context.Context, event string, kv ...any) {
-	if !enabled.Load() || ctx == nil {
+	if !applog.DebugEnabled() || ctx == nil {
 		return
 	}
-
-	ts, ok := ctx.Value(ctxKey{}).(traceSession)
-	if !ok {
+	f := Fields(ctx)
+	if f.Trace == "" {
 		return
 	}
-
-	tidStr := ts.id
-	if tidStr == "" {
-		return
-	}
-
-	// Parse kv pairs and sort keys for deterministic output.
-	type kvPair struct {
-		key   string
-		value string
-	}
-	var pairs []kvPair
+	attrs := make([]any, 0, len(kv))
 	for i := 0; i+1 < len(kv); i += 2 {
 		k, ok := kv[i].(string)
 		if !ok {
 			continue
 		}
-		pairs = append(pairs, kvPair{key: k, value: fmt.Sprintf("%v", kv[i+1])})
+		attrs = append(attrs, k, kv[i+1])
 	}
-	sort.Slice(pairs, func(i, j int) bool {
-		return pairs[i].key < pairs[j].key
-	})
-
-	var sb string
-	for _, p := range pairs {
-		sb += p.key + "=" + p.value + " "
-	}
-	if len(sb) > 0 {
-		sb = sb[:len(sb)-1]
-	}
-
-	rel := formatElapsed(ts.start)
-
-	sinkMu.Lock()
-	defer sinkMu.Unlock()
-	if sink != nil {
-		_, _ = fmt.Fprintf(sink, "%-4s %-12s %-5s %s\n", tidStr, rel, event, sb)
-	}
+	applog.Debug(f, event, attrs...)
 }
 
-// IDFromContext returns the trace ID (e.g. "t3") stored in ctx by Start().
+// IDFromContext returns the trace ID (e.g. "a3f9-3") stored in ctx by Start().
 // It returns ("", false) if the context carries no trace session.
 func IDFromContext(ctx context.Context) (string, bool) {
 	if ctx == nil {
 		return "", false
 	}
-	ts, ok := ctx.Value(ctxKey{}).(traceSession)
-	if !ok {
+	id, ok := ctx.Value(ctxKey{}).(string)
+	if !ok || id == "" {
 		return "", false
 	}
-	return ts.id, true
-}
-
-// formatElapsed returns a human-readable relative duration since t,
-// formatted as mm:ss.mmm.
-func formatElapsed(t time.Time) string {
-	if t.IsZero() {
-		return "00:00.000"
-	}
-	elapsed := time.Since(t)
-	secs := int(elapsed.Seconds())
-	mins := secs / 60
-	secs = secs % 60
-	msec := elapsed.Milliseconds() % 1000
-	return fmt.Sprintf("%02d:%02d.%03d", mins, secs, msec)
+	return id, true
 }

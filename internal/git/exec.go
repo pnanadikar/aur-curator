@@ -3,7 +3,6 @@ package git
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"os/exec"
 	"strings"
 
@@ -37,10 +36,7 @@ func (ExecRunner) Run(ctx context.Context, dir string, args ...string) (string, 
 		// Interrupted says it timed out (and after how long) or was
 		// cancelled, and keeps ctx.Err() for errors.Is (#417).
 		err = Interrupted(ctx, err)
-		if msg := strings.TrimSpace(sanitize.ForMessage(stderr.String())); msg != "" {
-			return "", fmt.Errorf("git %v: %w: %s", args, err, msg)
-		}
-		return "", fmt.Errorf("git %v: %w", args, err)
+		return "", newError(args, strings.TrimSpace(sanitize.ForMessage(stderr.String())), err)
 	}
 	race := "cmd"
 	if ctx.Err() != nil {

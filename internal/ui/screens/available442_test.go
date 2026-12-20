@@ -3,10 +3,9 @@ package screens
 import (
 	"context"
 	"errors"
+	"github.com/pramod/aur-curator/internal/applog/applogtest"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -44,19 +43,16 @@ func TestFormatAvailable442(t *testing.T) {
 // A failed AUR commit check is written to the error log, with the
 // package and the reason; nothing else is (#442).
 func TestLogAURCommitFailures442(t *testing.T) {
-	root := t.TempDir()
-	logAURCommitFailures(context.Background(), root, []aurinfo.VersionPair{
+	root := openLog601(t)
+	logAURCommitFailures(context.Background(), []aurinfo.VersionPair{
 		{Pkg: "yay", AURCommitErr: errors.New("timed out after 15s")},
 		{Pkg: "pfetch", AURStale: true},
 		{Pkg: "rua", ReviewErr: aurinfo.ErrNoReview},
 	})
-	data, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
-	if len(lines) != 1 || !strings.HasSuffix(lines[0], "[aur] AUR commit check failed for yay: timed out after 15s") {
-		t.Fatalf("errors.log:\n%s", data)
+	// A warning: the Dashboard carries on without the AUR commit (#607).
+	data := applogtest.Text(applogtest.Warnings(t, root))
+	if data != "WARN [aur] AUR commit not read cause=timed out after 15s err=timed out after 15s pkg=yay\n" {
+		t.Fatalf("warnings:\n%s", data)
 	}
 }
 
@@ -73,7 +69,7 @@ func TestLoadAURUpdatesLogsCommitFailures442(t *testing.T) {
 	heads := func(context.Context, domain.PackageName) (string, error) {
 		return "", errors.New("could not resolve host")
 	}
-	root := t.TempDir()
+	root := openLog601(t)
 	m := DashboardModel{deps: deps.Dependencies{
 		AUR:    aurinfo.NewClient(ts.URL, 5*time.Second, local, heads),
 		Config: domain.WorkspaceConfig{RootPath: root},
@@ -82,8 +78,8 @@ func TestLoadAURUpdatesLogsCommitFailures442(t *testing.T) {
 	if !ok || len(msg.Pairs) != 1 || msg.Pairs[0].AURCommitErr == nil {
 		t.Fatalf("msg %+v", msg)
 	}
-	data, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if err != nil || !strings.Contains(string(data), "AUR commit check failed for yay: could not resolve host") {
-		t.Fatalf("errors.log: %q, %v", data, err)
+	if data := applogtest.Text(applogtest.Warnings(t, root)); !strings.Contains(data, "[aur] AUR commit not read cause=could not resolve host") ||
+		!strings.Contains(data, " pkg=yay") {
+		t.Fatalf("warnings: %q", data)
 	}
 }

@@ -139,11 +139,11 @@ func (g ConfirmGate) Reset() ConfirmGate { return ConfirmGate{deps: g.deps, widt
 func (g ConfirmGate) Start(pkg domain.PackageName, onArtifacts bool) (ConfirmGate, tea.Cmd) {
 	g = g.Reset()
 	g.onArtifacts = onArtifacts
-	g.ctx = trace.Start(context.Background(), "confirm")
+	g.ctx = trace.WithPackage(trace.Start(context.Background(), "confirm"), pkg) // #605
 	g.pkg = pkg
 	g.run = nextConfirmGateRun()
 	g.stage = confirmGateInspecting
-	trace.Log(g.ctx, "key", "action", "pressed", "op", "confirm", "pkg", pkg)
+	trace.Log(g.ctx, "key", "action", "pressed")
 	modal := widgets.NewNoticeModal("Inspecting " + displayPath(string(pkg)) + "…")
 	modal.SetWidth(g.modalWidth())
 	g.modal = &modal
@@ -155,7 +155,7 @@ func (g ConfirmGate) Update(msg tea.Msg) (ConfirmGate, tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case confirmGateInspectedMsg:
 		if g.run == 0 || msg.run != g.run || msg.pkg != g.pkg || g.stage != confirmGateInspecting {
-			trace.Log(msg.TraceCtx, "confirmGate", "msg", "inspected", "pkg", msg.pkg, "result", "dropped-stale")
+			trace.Log(msg.TraceCtx, "confirmGate", "kind", "inspected", "result", "dropped-stale")
 			return g, nil, true
 		}
 		g.build, g.artifacts, g.inspections = msg.build, msg.artifacts, msg.inspections
@@ -182,7 +182,7 @@ func (g ConfirmGate) Update(msg tea.Msg) (ConfirmGate, tea.Cmd, bool) {
 	if g.stage == confirmGateInspecting {
 		// Enter or Esc on the notice abandons the run.
 		if result, _ := g.modal.Update(keyMsg); result.Confirmed || result.Cancelled {
-			trace.Log(g.ctx, "key", "action", "cancelled", "op", "confirm", "pkg", g.pkg, "stage", g.stage.String())
+			trace.Log(g.ctx, "key", "action", "cancelled", "stage", g.stage.String())
 			return g.Reset(), nil, true
 		}
 		return g, nil, true
@@ -193,7 +193,7 @@ func (g ConfirmGate) Update(msg tea.Msg) (ConfirmGate, tea.Cmd, bool) {
 		if g.onArtifacts {
 			return g, nil, true
 		}
-		trace.Log(g.ctx, "key", "action", "cancelled", "op", "confirm", "pkg", g.pkg, "then", "artifacts")
+		trace.Log(g.ctx, "key", "action", "cancelled", "then", "artifacts")
 		pkg := g.pkg
 		g = g.Reset()
 		g.pkg = pkg
@@ -214,12 +214,12 @@ func (g ConfirmGate) Update(msg tea.Msg) (ConfirmGate, tea.Cmd, bool) {
 		if g.build != nil {
 			id = g.build.ID
 		}
-		trace.Log(ctx, "key", "action", "fired", "op", "confirm", "pkg", pkg, "build", id)
+		trace.Log(ctx, "key", "action", "fired", "build", id)
 		return g.Reset(), func() tea.Msg {
 			return msgs.ConfirmRequestedMsg{Pkg: pkg, BuildID: id, TraceCtx: ctx}
 		}, true
 	case result.Cancelled:
-		trace.Log(g.ctx, "key", "action", "cancelled", "op", "confirm", "pkg", g.pkg, "stage", g.stage.String())
+		trace.Log(g.ctx, "key", "action", "cancelled", "stage", g.stage.String())
 		return g.Reset(), cmd, true
 	}
 	return g, cmd, true
@@ -295,14 +295,14 @@ func (g ConfirmGate) inspectCmd() tea.Cmd {
 		b, err := d.BuildEngine.BuildStore().GetLastSuccess(pkg)
 		if err != nil {
 			out.buildErr = err
-			_ = errorlog.Log(ctx, d.Config.RootPath, "inspect", fmt.Sprintf("%s: read last successful build: %v", pkg, err))
+			errorlog.Error(ctx, "inspect", "last successful build not read", err)
 			return out
 		}
 		out.build = b
 		arts, err := d.BuildEngine.ArtifactStore().GetArtifactsByPackage(pkg)
 		if err != nil {
 			out.artifactErr = err
-			_ = errorlog.Log(ctx, d.Config.RootPath, "inspect", fmt.Sprintf("%s: read artifacts: %v", pkg, err))
+			errorlog.Error(ctx, "inspect", "artifacts not read", err)
 		}
 		// Only the artifacts of the build being confirmed.
 		for _, a := range arts {
@@ -332,7 +332,7 @@ func (g ConfirmGate) installCmd() tea.Cmd {
 			s, err := d.Inspector.InstallScript(ctx, a.BuildID, a.Filename)
 			if err != nil {
 				fmt.Fprintf(&b, "%s\n\n", cannotInspect(err))
-				_ = errorlog.Log(ctx, d.Config.RootPath, "inspect", fmt.Sprintf("%s: %s: install script: %v", pkg, a.Filename, err))
+				errorlog.Error(ctx, "inspect", "install script not read", err, "file", a.Filename)
 				continue
 			}
 			b.WriteString(sanitize.Escape(s))

@@ -38,13 +38,12 @@ import (
 var ErrNotConfigured = errors.New("not configured")
 
 // Sources is what Load reads from: the stores and git provider of
-// deps.Dependencies (ReviewDB, BuildDB, Git), and the workspace root for
-// the error log. Load calls only their read methods.
+// deps.Dependencies (ReviewDB, BuildDB, Git). Load calls only their read
+// methods.
 type Sources struct {
-	Reviews  domain.ReviewStore
-	Builds   domain.BuildStore
-	Git      git.Provider
-	RootPath string
+	Reviews domain.ReviewStore
+	Builds  domain.BuildStore
+	Git     git.Provider
 }
 
 // Read names one of the reads a Snapshot is made of. ReadNone is the zero
@@ -202,7 +201,7 @@ func Load(ctx context.Context, src Sources, pkg domain.PackageName) Snapshot {
 		return g.LocalOnlyCommits(ctx, pkg)
 	})
 
-	logFailures(ctx, src.RootPath, s)
+	traceFailures(ctx, s)
 	return s
 }
 
@@ -309,18 +308,40 @@ func readReviewedVersions(r *domain.Review, read func(what, commit string) strin
 	return v
 }
 
-// logFailures traces each failed read of s and writes them all to the
-// error log as one entry, so the log grows by one line per failing load.
-func logFailures(ctx context.Context, rootPath string, s Snapshot) {
+// traceFailures traces each failed read of s. The error log is the
+// App's to write, once per failure (LogFailures, #607).
+func traceFailures(ctx context.Context, s Snapshot) {
+	for _, f := range s.Failures() {
+		trace.Log(ctx, "pkgstate_load", "read", f.Read.String(), "error", f.Err.Error())
+	}
+}
+
+// FailureKey says which reads of s failed and how: equal keys are the
+// same failure (#607). Empty when every read succeeded.
+func (s Snapshot) FailureKey() string {
+	var b strings.Builder
+	for _, f := range s.Failures() {
+		fmt.Fprintf(&b, "%s: %v\n", f.Read, f.Err)
+	}
+	return b.String()
+}
+
+// LogFailures writes s's failed reads to the error log as one record
+// (#607): "failed" names the reads, "cause" and "err" come from their
+// errors joined, each prefixed with its read. Nothing when none failed.
+// The App calls it when a package's failure is new or changed. The
+// record names s's package whatever ctx carries.
+func LogFailures(ctx context.Context, s Snapshot) {
 	failures := s.Failures()
 	if len(failures) == 0 {
 		return
 	}
-	parts := make([]string, 0, len(failures))
-	for _, f := range failures {
-		trace.Log(ctx, "pkgstate_load", "pkg", s.Pkg, "read", f.Read.String(), "error", f.Err.Error())
-		parts = append(parts, fmt.Sprintf("%s: %v", f.Read, f.Err))
+	ctx = trace.WithPackage(ctx, s.Pkg)
+	reads := make([]string, len(failures))
+	errs := make([]error, len(failures))
+	for i, f := range failures {
+		reads[i] = f.Read.String()
+		errs[i] = fmt.Errorf("%s: %w", f.Read, f.Err)
 	}
-	_ = errorlog.Logf(ctx, rootPath, "state", "load %q: %s", s.Pkg,
-		strings.ReplaceAll(strings.Join(parts, "; "), "\n", " "))
+	errorlog.Error(ctx, "state", "state not read", errors.Join(errs...), "failed", reads)
 }

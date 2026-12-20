@@ -174,7 +174,7 @@ func (c *Client) BulkCheck(ctx context.Context, pkgs []domain.PackageName) Check
 			pair.AURUnknown = true
 		}
 
-		local, reviewErr := c.resolveLocal(ctx, pkg)
+		local, reviewErr := c.resolveLocal(trace.WithPackage(ctx, pkg), pkg) // #605
 		pair.ReviewErr = reviewErr
 		pair.ReviewedCommit = local.Commit
 		pair.LocalVersion = local.Version
@@ -218,7 +218,7 @@ func (c *Client) askAURCommits(ctx context.Context, pairs []VersionPair) {
 			defer func() { <-sem }()
 			rctx, cancel := git.WithTimeout(ctx, remoteHeadTimeout)
 			defer cancel()
-			p.AURCommit, p.AURCommitErr = c.remoteHead(rctx, p.Pkg)
+			p.AURCommit, p.AURCommitErr = c.remoteHead(trace.WithPackage(rctx, p.Pkg), p.Pkg) // #605
 		}()
 	}
 	wg.Wait()

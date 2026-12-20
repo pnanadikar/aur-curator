@@ -16,11 +16,13 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	aurlog "github.com/pramod/aur-curator/internal/activitylog"
+	"github.com/pramod/aur-curator/internal/applog"
 	"github.com/pramod/aur-curator/internal/debug"
 	"github.com/pramod/aur-curator/internal/deps"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/errorlog"
 	"github.com/pramod/aur-curator/internal/git"
+	"github.com/pramod/aur-curator/internal/logview"
 	"github.com/pramod/aur-curator/internal/overlay"
 	"github.com/pramod/aur-curator/internal/review"
 	"github.com/pramod/aur-curator/internal/sanitize"
@@ -148,8 +150,8 @@ func (a App) toolDone(msg msgs.ToolDoneMsg) (tea.Model, tea.Cmd) {
 	if msg.Pkg != "" {
 		what = fmt.Sprintf("%s for %q", msg.What, msg.Pkg)
 	}
-	_ = errorlog.Log(context.Background(), a.deps.Config.RootPath, "tool",
-		sanitize.ForMessage(fmt.Sprintf("%s: %v: %s", what, msg.Err, stderr)))
+	errorlog.Error(context.Background(), "tool", what+" failed", msg.Err,
+		"stderr", sanitize.ForMessage(stderr))
 	reason := msg.Err.Error()
 	if i := strings.LastIndex(stderr, "\n"); stderr != "" {
 		reason = stderr[i+1:]
@@ -537,10 +539,11 @@ func (a App) handleToasts(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	case msgs.ToolDoneMsg:
 		m, cmd := a.toolDone(msg)
 		return m, cmd, true
+	// Both menus are views of aur-curator.log, by level (#611).
 	case msgs.OpenErrorLogMsg:
-		return a, screens.OpenLog("error log", errorlog.Path(a.deps.Config.RootPath)), true
+		return a, screens.OpenLog("error log", logview.Errors, applog.MainPath(a.deps.Config.RootPath)), true
 	case msgs.OpenActivityLogMsg:
-		return a, screens.OpenLog("activity log", a.deps.Config.ActivityLogPath), true
+		return a, screens.OpenLog("activity log", logview.Activity, applog.MainPath(a.deps.Config.RootPath)), true
 	case startupNoticeMsg:
 		m, cmd := a.setToastFor(msg.text, startupNoticeDuration)
 		return m, cmd, true
@@ -594,12 +597,8 @@ func (a App) onOperationCompleted(msg msgs.OperationCompletedMsg) (App, tea.Cmd)
 func (a App) onOperationFailed(msg msgs.OperationFailedMsg) (App, tea.Cmd) {
 	var queueCmd tea.Cmd
 	op := *a.ops.active
-	_ = errorlog.Log(
-		msg.TraceCtx,
-		a.deps.Config.RootPath,
-		op.Kind.String(),
-		fmt.Sprintf("%q: %s", op.Pkg, msg.Err.Error()),
-	)
+	// The operation's context names the package (#605).
+	errorlog.Error(msg.TraceCtx, op.Kind.String(), op.Kind.String()+" failed", msg.Err)
 	a.ops.Complete()
 	a.ops.MarkFailed(op, msg.Err)
 	var next App
@@ -625,14 +624,10 @@ func (a App) onOperationCancelled(msg msgs.OperationCancelledMsg) (App, tea.Cmd)
 		return a, nil
 	}
 	op := *a.ops.active
-	_ = aurlog.Log(
-		msg.TraceCtx,
-		a.deps.Config.ActivityLogPath,
-		op.Kind.String(),
-		string(op.Pkg),
-		"status", "cancelled",
-		"reason", "user_abort",
-	)
+	// A cancel changed nothing: not activity, a debug record (#609).
+	if msg.TraceCtx != nil {
+		trace.Log(msg.TraceCtx, "cancelled", "kind", op.Kind.String(), "reason", "user_abort")
+	}
 	a.ops.MarkCancelled(op)
 	a.ops.Complete()
 	var next App
@@ -682,7 +677,9 @@ var withCancel = context.WithCancel
 // the Operation, for ^T. A request refused as already queued has its
 // context cancelled at once: nothing else holds it (#577).
 func (a App) enqueueRequest(op Operation) (App, tea.Cmd) {
-	ctx, cancel := withCancel(op.TraceCtx)
+	// Every record of the operation names its package, whichever screen
+	// started it (#605).
+	ctx, cancel := withCancel(trace.WithPackage(op.TraceCtx, op.Pkg))
 	op.TraceCtx, op.Cancel = ctx, cancel
 	ok, depth := a.ops.Enqueue(op)
 	if !ok {
@@ -806,7 +803,7 @@ func (a App) handleQuitConfirmKey(msg tea.KeyMsg) (App, tea.Cmd, bool) {
 // screen.
 func (a App) handleCancelKey() (App, tea.Cmd, bool) {
 	if a.ops.active != nil {
-		trace.Log(a.ops.active.TraceCtx, "key", "action", "fired", "op", "cancel", "pkg", string(a.ops.active.Pkg))
+		trace.Log(a.ops.active.TraceCtx, "key", "action", "fired", "kind", "cancel")
 	}
 	if a.ops.CancelActive() {
 		return a, nil, true
@@ -821,7 +818,7 @@ func (a App) handleCancelKey() (App, tea.Cmd, bool) {
 func (a App) handleWindowSize(msg tea.WindowSizeMsg) (App, tea.Cmd) {
 	a.width = msg.Width
 	a.height = msg.Height
-	debug.Logf("app", "forwarding resize to %s (content area: W=%d H=%d)", a.screen, msg.Width, max(a.height-a.topHeight()-a.bottomHeight(), 0))
+	debug.Logf("app", "forwarding resize to screen %d (content area: W=%d H=%d)", a.screen, msg.Width, max(a.height-a.topHeight()-a.bottomHeight(), 0))
 	var cmd tea.Cmd
 	switch a.screen {
 	case msgs.ScreenDashboard:
@@ -861,8 +858,8 @@ func (a App) handleBack(msg msgs.BackMsg) (tea.Model, tea.Cmd) {
 	a.history = a.history[:len(a.history)-1]
 	a.screen = prev
 	{
-		ctx := trace.Start(context.Background(), "nav_back")
-		trace.Log(ctx, "handoff", "from", "BackMsg", "to", prev, "changed", msg.Changed, "pkg", a.detail.Package())
+		ctx := trace.WithPackage(trace.Start(context.Background(), "nav_back"), a.detail.Package()) // #605
+		trace.Log(ctx, "handoff", "from", "BackMsg", "to", prev, "changed", msg.Changed)
 	}
 	if prev == msgs.ScreenPackageDetail && !a.detail.Loaded() {
 		// Left while loading, or its load failed: its load messages
@@ -1061,10 +1058,12 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 				if errors.Is(err, context.Canceled) {
 					return msgs.OperationCancelledMsg{OpID: op.ID, TraceCtx: ctx}
 				}
-				_ = aurlog.Log(ctx, a.deps.Config.ActivityLogPath, "build", string(op.Pkg), "status", "failed", "error", err.Error(), "localCommits", localCommits)
+				// The failure is its error record, written by
+				// onOperationFailed; it is not activity (#609).
+				trace.Log(ctx, "build", "status", "failed", "local_commits", localCommits)
 				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: err, TraceCtx: ctx}
 			}
-			_ = aurlog.Log(ctx, a.deps.Config.ActivityLogPath, "build", string(op.Pkg), "status", string(build.Status), "localCommits", localCommits)
+			aurlog.Log(ctx, "build", string(op.Pkg), a.buildActivity(ctx, build, localCommits)...)
 			return msgs.OperationCompletedMsg{OpID: op.ID, Build: build, TraceCtx: ctx}
 		case OpConfirm:
 			fail := func(err error) tea.Msg { return a.gateFailed(ctx, op, "confirm", err) }
@@ -1089,7 +1088,7 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 			if err := a.deps.BuildDB.SaveLastSuccess(op.Pkg, ls); err != nil {
 				return fail(fmt.Errorf("save last success: %w", err))
 			}
-			_ = aurlog.Log(ctx, a.deps.Config.ActivityLogPath, "confirm", string(op.Pkg), "status", "success")
+			aurlog.Log(ctx, "confirm", string(op.Pkg), "build_id", string(ls.ID), "commit", ls.ReviewedCommit)
 			return msgs.OperationCompletedMsg{OpID: op.ID, TraceCtx: ctx}
 		case OpPublish:
 			fail := func(err error) tea.Msg { return a.gateFailed(ctx, op, "publish", err) }
@@ -1115,7 +1114,8 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 			if err := a.deps.BuildDB.SaveLastSuccess(op.Pkg, ls); err != nil {
 				return fail(fmt.Errorf("save last success: %w", err))
 			}
-			_ = aurlog.Log(ctx, a.deps.Config.ActivityLogPath, "publish", string(op.Pkg), "status", "success")
+			version, files := a.buildFiles(ctx, ls)
+			aurlog.Log(ctx, "publish", string(op.Pkg), "build_id", string(ls.ID), "version", version, "files", files, "repo", a.deps.Repo.Location)
 			return msgs.OperationCompletedMsg{OpID: op.ID, TraceCtx: ctx}
 		case OpFetch:
 			if a.deps.Git == nil {
@@ -1131,6 +1131,13 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 					return msgs.OperationCancelledMsg{OpID: op.ID, TraceCtx: ctx}
 				}
 				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: err, TraceCtx: ctx}
+			}
+			// A fetch that changed something is activity; one that found
+			// nothing new is not (#609).
+			if kv := res.ActivityFields(); kv != nil {
+				aurlog.Log(ctx, "fetch", string(op.Pkg), kv...)
+			} else if !res.EmptyResult {
+				trace.Log(ctx, "fetch", "result", "up-to-date")
 			}
 			// The result is the lane's text after "fetch: " (#580).
 			switch {
@@ -1163,7 +1170,7 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 				}
 				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: err, TraceCtx: ctx}
 			}
-			trace.Log(gitCtx, "handoff", "to", "store", "from", "reviews", "via", "RunAnalyzers", "pkg", op.Pkg, "result", analysis.Status)
+			trace.Log(gitCtx, "handoff", "to", "store", "from", "reviews", "via", "RunAnalyzers", "result", analysis.Status)
 			return msgs.OperationCompletedMsg{OpID: op.ID, Result: analysis, TraceCtx: ctx}
 		case OpMerge:
 			if a.deps.Git == nil {
@@ -1179,14 +1186,20 @@ func (a App) executeOperation(op Operation) tea.Cmd {
 			if review.Status != domain.ReviewApproved {
 				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("review status is %s, not approved", review.Status), TraceCtx: ctx}
 			}
+			// master before and after: the merge's activity record (#609).
+			from := headText(gitCtx, a.deps.Git, op.Pkg)
 			if err := a.deps.Git.Merge(gitCtx, op.Pkg, review.UpstreamCommit); err != nil {
 				if errors.Is(err, context.Canceled) {
 					return msgs.OperationCancelledMsg{OpID: op.ID, TraceCtx: ctx}
 				}
-				_ = aurlog.Log(gitCtx, a.deps.Config.ActivityLogPath, "merge", string(op.Pkg), "status", "failed", "error", err.Error())
+				// Its error record is onOperationFailed's (#609).
 				return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: err, TraceCtx: ctx}
 			}
-			_ = aurlog.Log(gitCtx, a.deps.Config.ActivityLogPath, "merge", string(op.Pkg))
+			localCommits := unknown
+			if n, lcErr := a.deps.Git.LocalOnlyCommits(gitCtx, op.Pkg); lcErr == nil {
+				localCommits = fmt.Sprint(n)
+			}
+			aurlog.Log(gitCtx, "merge", string(op.Pkg), "from", from, "to", headText(gitCtx, a.deps.Git, op.Pkg), "local_commits", localCommits)
 			return msgs.OperationCompletedMsg{OpID: op.ID, Review: review, TraceCtx: ctx}
 		}
 		return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: fmt.Errorf("unknown operation kind: %d", int(op.Kind)), TraceCtx: ctx}
@@ -1233,12 +1246,13 @@ func (a App) requireBuildOfHead(ctx context.Context, pkg domain.PackageName, ls 
 	return nil
 }
 
-// gateFailed records a refused or failed Confirm/Publish in the activity
-// log and returns the operation's failure message. Nothing is written to
-// any build record on this path. The error is not prefixed with verb:
-// the lane and the banner name the kind (messages.md P4, #581).
+// gateFailed returns a refused or failed Confirm/Publish's failure
+// message; onOperationFailed writes its error record, and it is not
+// activity (#609). Nothing is written to any build record on this path.
+// The error is not prefixed with verb: the lane and the banner name the
+// kind (messages.md P4, #581).
 func (a App) gateFailed(ctx context.Context, op Operation, verb string, err error) tea.Msg {
-	_ = aurlog.Log(ctx, a.deps.Config.ActivityLogPath, verb, string(op.Pkg), "status", "failed", "error", err.Error())
+	trace.Log(ctx, verb, "status", "failed")
 	return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: err, TraceCtx: ctx}
 }
 

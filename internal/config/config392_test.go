@@ -78,7 +78,6 @@ func TestLoad392_EveryFieldLoads(t *testing.T) {
 		"giteaBaseURL":           `"https://git.example.com"`,
 		"giteaOrg":               `"myorg"`,
 		"giteaToken":             `"s3cret-value"`,
-		"activityLogPath":        `"/tmp/activity.log"`,
 		"buildNetwork":           `["yay","tor-browser-bin"]`,
 	}
 
@@ -113,8 +112,8 @@ func TestLoad392_EveryFieldLoads(t *testing.T) {
 	cfg := loadTestConfig(t, dir, "config.json", sb.String())
 
 	// Assert every field equals its fixture value. Exact comparison, not
-	// just non-zero: a defaulted field (BuilderBackend, RepoDBName,
-	// ActivityLogPath) would be non-zero even if the loader dropped it.
+	// just non-zero: a defaulted field (BuilderBackend, RepoDBName) would
+	// be non-zero even if the loader dropped it.
 	v := reflect.ValueOf(cfg)
 	for i := 0; i < v.NumField(); i++ {
 		f := v.Type().Field(i)

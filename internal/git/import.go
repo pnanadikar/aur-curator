@@ -70,12 +70,15 @@ func (p *provider) Import(ctx context.Context, packageName domain.PackageName) e
 	ctx, cancel := ImportTimeoutCtx(ctx)
 	defer cancel()
 
-	ctx = trace.Start(ctx, "import")
+	if _, ok := trace.IDFromContext(ctx); !ok {
+		ctx = trace.Start(ctx, "import") // the caller's, when it has one (#605)
+	}
+	ctx = trace.WithPackage(ctx, packageName)
 
 	var completed []string
 	var cleanup importCleanup
 
-	// fail reports a failed step: the step line on stdout, an errors.log
+	// fail reports a failed step: the step line on stdout, an error log
 	// entry, and the returned error — a timeout error if the Import
 	// deadline caused it, otherwise importFailure with sentinel. Every
 	// failure path goes through here, so none skips the log (#401).
@@ -100,14 +103,14 @@ func (p *provider) Import(ctx context.Context, packageName domain.PackageName) e
 		return fail(verifyStep, nil, err)
 	}
 	_, _ = fmt.Fprintf(os.Stdout, "%s ... done\n", verifyStep)
-	trace.Log(ctx, "handoff", "to", "forge", "from", "aur", "via", "checkAURPackageExists", "pkg", packageName)
+	trace.Log(ctx, "handoff", "to", "forge", "from", "aur", "via", "checkAURPackageExists")
 
 	cloneURL, err := p.forge.CreateRepository(ctx, string(packageName))
 	if err != nil {
 		return fail("create Gitea repository", ErrCreateRepository, err)
 	}
 	_, _ = fmt.Fprintf(os.Stdout, "create Gitea repository ... done\n")
-	trace.Log(ctx, "handoff", "to", "clone", "from", "forge", "via", "CreateRepository", "pkg", packageName)
+	trace.Log(ctx, "handoff", "to", "clone", "from", "forge", "via", "CreateRepository")
 	completed = append(completed, "create Gitea repository")
 	cleanup.giteaRepo = cloneURL
 
@@ -116,14 +119,14 @@ func (p *provider) Import(ctx context.Context, packageName domain.PackageName) e
 		return fail("resolve repository path", ErrResolveRepository, err)
 	}
 	_, _ = fmt.Fprintf(os.Stdout, "resolve repository path ... done\n")
-	trace.Log(ctx, "handoff", "to", "clone", "from", "catalog", "via", "RepositoryPath", "pkg", packageName, "path", repo)
+	trace.Log(ctx, "handoff", "to", "clone", "from", "catalog", "via", "RepositoryPath", "path", repo)
 	completed = append(completed, "resolve repository path")
 
 	preSteps := []importStep{
 		{
 			name:       "clone AUR repository",
 			dir:        filepath.Dir(repo),
-			args:       []string{"clone", fmt.Sprintf("https://aur.archlinux.org/%s.git", packageName), repo},
+			args:       []string{"clone", AURCloneURL(packageName), repo},
 			err:        ErrCloneRepository,
 			createsDir: true,
 		},
@@ -156,7 +159,7 @@ func (p *provider) Import(ctx context.Context, packageName domain.PackageName) e
 			cleanup.localDir = repo
 		}
 		if i < len(preSteps)-1 {
-			trace.Log(ctx, "handoff", "to", preSteps[i+1].name, "from", s.name, "via", "git", "pkg", packageName)
+			trace.Log(ctx, "handoff", "to", preSteps[i+1].name, "from", s.name, "via", "git")
 		}
 	}
 
@@ -219,15 +222,15 @@ func (p *provider) Import(ctx context.Context, packageName domain.PackageName) e
 		_, _ = fmt.Fprintf(os.Stdout, "%s ... done\n", s.name)
 		completed = append(completed, s.name)
 		if i < len(postSteps)-1 {
-			trace.Log(ctx, "handoff", "to", postSteps[i+1].name, "from", s.name, "via", "git", "pkg", packageName)
+			trace.Log(ctx, "handoff", "to", postSteps[i+1].name, "from", s.name, "via", "git")
 		}
 	}
 
-	trace.Log(ctx, "handoff", "to", "complete", "from", "commit", "via", "Import", "pkg", packageName)
+	trace.Log(ctx, "handoff", "to", "complete", "from", "commit", "via", "Import")
 	return nil
 }
 
-// stepTimedOut is the errors.log cause for an Import step that timed
+// stepTimedOut is the error log cause for an Import step that timed
 // out. An error the git runner already labelled ("git [clone …]: timed
 // out after 2m0s", #417) is kept as it is, so the line says it timed out
 // once; any other is labelled with the time Import had been running.
@@ -282,14 +285,14 @@ func importFailure(packageName string, sentinel, cause error, completed []string
 // the cause, which steps completed before failure, and the cleanup
 // guidance — matching the information in the returned error.
 func (p *provider) logFailure(ctx context.Context, packageName domain.PackageName, completed []string, cleanup importCleanup, cause error) {
-	msg := fmt.Sprintf("import %q failed: %v", packageName, cause)
+	var kv []any
 	if len(completed) > 0 {
-		msg += fmt.Sprintf("; completed before failure: %s", strings.Join(completed, ", "))
+		kv = append(kv, "completed", strings.Join(completed, ", "))
 	}
 	if g := cleanup.guidance(); g != "" {
-		msg += "; " + g
+		kv = append(kv, "cleanup", g)
 	}
-	_ = errorlog.Log(ctx, p.rootPath, "import", msg)
+	errorlog.Error(ctx, "import", "import failed", cause, kv...) // #607
 }
 
 // aurPackageResponse is the AUR RPC v5 "info" response shape for a single
@@ -331,4 +334,10 @@ func (p *provider) checkAURPackageExists(ctx context.Context, packageName domain
 		return fmt.Errorf("import %q: package not found on AUR — check the package name and try again: %w", packageName, ErrPackageNotFound)
 	}
 	return nil
+}
+
+// AURCloneURL is the AUR git URL Import clones pkg from: the import's
+// activity record names it as its source (#609).
+func AURCloneURL(pkg domain.PackageName) string {
+	return fmt.Sprintf("https://aur.archlinux.org/%s.git", pkg)
 }

@@ -43,10 +43,9 @@ func deriveViaDashboard(t *testing.T, store *mockBuildStore, head string) lifecy
 	t.Helper()
 	review := &domain.Review{Status: domain.ReviewApproved, FindingsStatus: domain.FindingsRun, UpstreamCommit: "u"}
 	src := pkgstate.Sources{
-		Reviews:  &fixedReviewStore{review: review},
-		Builds:   store,
-		Git:      &headGit{head: head, merged: true},
-		RootPath: t.TempDir(),
+		Reviews: &fixedReviewStore{review: review},
+		Builds:  store,
+		Git:     &headGit{head: head, merged: true},
 	}
 	m := dashboard404(t, pkgstate.Load(t.Context(), src, "test-pkg"))
 	return m.cardRow("test-pkg").State

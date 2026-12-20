@@ -1,326 +1,189 @@
 package trace
 
 import (
-	"bytes"
 	"context"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/pramod/aur-curator/internal/applog"
+	"github.com/pramod/aur-curator/internal/applog/applogtest"
 )
 
-// reset clears global trace state for test isolation.
-func reset() {
-	sinkMu.Lock()
-	defer sinkMu.Unlock()
-	sink = nil
-	enabled.Store(false)
-	globalCounter = 0
+// The log writer is global: tests that open it do not run in parallel.
+
+// debugRecords opens the writer with a debug log on a fresh root and
+// returns a function reading the debug log's records.
+func debugRecords(t *testing.T) func() []applogtest.Record {
+	t.Helper()
+	return debugLog(t).records
+}
+
+type debugFile struct {
+	t    *testing.T
+	path string
+}
+
+func (d debugFile) records() []applogtest.Record { return applogtest.Records(d.t, d.path) }
+
+// raw is the debug log as written.
+func (d debugFile) raw() string {
+	b, err := os.ReadFile(d.path)
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	return string(b)
+}
+
+func debugLog(t *testing.T) debugFile {
+	t.Helper()
+	root := t.TempDir()
+	applogtest.Open(t, root, true)
+	return debugFile{t: t, path: applog.DebugPath(root)}
 }
 
 func TestLogIsNoOpWithUntaggedContext(t *testing.T) {
-	reset()
-
-	var buf bytes.Buffer
-	SetSink(&buf)
-
+	recs := debugRecords(t)
 	Log(context.Background(), "test", "key", "val")
-
-	if got := buf.Len(); got != 0 {
-		t.Errorf("expected no output with untagged context, got %d bytes", got)
+	if got := recs(); len(got) != 0 {
+		t.Errorf("untagged context wrote %v", got)
 	}
 }
 
-func TestStartProducesContextThatLogCanTag(t *testing.T) {
-	reset()
+// TestNothingWithoutDebugLog601: with no debug log, Start and Log write
+// nothing, to either file.
+func TestNothingWithoutDebugLog601(t *testing.T) {
+	root := t.TempDir()
+	applogtest.Open(t, root, false)
+	ctx := Start(context.Background(), "fetch")
+	Log(ctx, "event", "k", "v")
+	if got := applogtest.Main(t, root); len(got) != 0 {
+		t.Errorf("aur-curator.log = %v, want nothing", got)
+	}
+	if _, ok := IDFromContext(ctx); !ok {
+		t.Error("Start minted no ID with the debug log off")
+	}
+}
 
-	var buf bytes.Buffer
-	SetSink(&buf)
-
+// TestStartAndLog601: a start record with the action, then the event,
+// both with the trace ID and the action as op (#605), at DEBUG; the start
+// record has no field of its own.
+func TestStartAndLog601(t *testing.T) {
+	recs := debugRecords(t)
 	ctx := Start(context.Background(), "test-action")
 	Log(ctx, "event-one", "foo", "bar")
+	id, _ := IDFromContext(ctx)
 
-	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
-	if len(lines) < 2 {
-		t.Fatalf("expected at least 2 lines, got %d", len(lines))
+	got := recs()
+	if len(got) != 2 {
+		t.Fatalf("records = %v, want start and event-one", got)
 	}
-
-	if !strings.Contains(lines[0], "start") || !strings.Contains(lines[0], "action=test-action") {
-		t.Errorf("first line should be start line: %q", lines[0])
+	if got[0].Str("msg") != "start" || len(got[0]) != 5 {
+		t.Errorf("start record = %v, want time, level, msg, trace, op", got[0])
 	}
-
-	if !strings.Contains(lines[1], "event-one") || !strings.Contains(lines[1], "foo=bar") {
-		t.Errorf("second line should be Log event: %q", lines[1])
+	if got[1].Str("msg") != "event-one" || got[1].Str("foo") != "bar" {
+		t.Errorf("event record = %v", got[1])
 	}
-
-	id1 := strings.Fields(lines[0])[0]
-	id2 := strings.Fields(lines[1])[0]
-	if id1 != id2 {
-		t.Errorf("trace IDs should match: %q vs %q", id1, id2)
-	}
-}
-
-func TestLogWithDisabledSink(t *testing.T) {
-	reset()
-
-	Log(context.Background(), "should-not-appear", "key", "val")
-}
-
-func TestLogKeyValueFormatting(t *testing.T) {
-	reset()
-
-	var buf bytes.Buffer
-	SetSink(&buf)
-
-	ctx := Start(context.Background(), "kv-test")
-	Log(ctx, "kv-event", "z_key", "z_val", "a_key", "a_val", "m_key", "m_val")
-
-	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
-	var kvLine string
-	for _, line := range lines {
-		if strings.Contains(line, "kv-event") {
-			kvLine = line
-			break
+	for _, r := range got {
+		if r.Str("trace") != id || r.Str("op") != "test-action" || r.Str("level") != "DEBUG" {
+			t.Errorf("record %v: want trace %q, op test-action, at DEBUG", r, id)
+		}
+		if _, ok := r["pkg"]; ok {
+			t.Errorf("record %v has a pkg; the context has none", r)
 		}
 	}
-	if kvLine == "" {
-		t.Fatal("kv-event line not found")
-	}
+}
 
-	aIdx := strings.Index(kvLine, "a_key=a_val")
-	mIdx := strings.Index(kvLine, "m_key=m_val")
-	zIdx := strings.Index(kvLine, "z_key=z_val")
-	if aIdx < 0 || mIdx < 0 || zIdx < 0 {
-		t.Errorf("expected all key=value pairs in line: %q", kvLine)
+// TestKeyValues601: the caller's keys in the caller's order, values as
+// JSON; a non-string key is skipped.
+func TestKeyValues601(t *testing.T) {
+	d := debugLog(t)
+	ctx := Start(context.Background(), "a")
+	Log(ctx, "ev", "zebra", "z", "apple", "a", 42, "dropped", "count", 42, "ratio", 3.14)
+
+	r := d.records()[1]
+	if r.Str("zebra") != "z" || r.Str("apple") != "a" || r["count"] != float64(42) || r["ratio"] != 3.14 {
+		t.Errorf("record = %v", r)
 	}
-	if aIdx > mIdx || mIdx > zIdx {
-		t.Errorf("keys should be sorted alphabetically: %q", kvLine)
+	if _, ok := r["dropped"]; ok {
+		t.Errorf("a non-string key's value was kept: %v", r)
+	}
+	b := d.raw()
+	if i, j := strings.Index(b, `"zebra"`), strings.Index(b, `"apple"`); i < 0 || j < 0 || i > j {
+		t.Errorf("keys not in call order: %s", b)
 	}
 }
 
-func TestMultipleStartsProduceDistinctIDs(t *testing.T) {
-	reset()
-
-	var buf bytes.Buffer
-	SetSink(&buf)
-
-	ctx1 := Start(context.Background(), "action-1")
-	Log(ctx1, "msg", "n", "1")
-
-	ctx2 := Start(context.Background(), "action-2")
-	Log(ctx2, "msg", "n", "2")
-
-	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
-	if len(lines) < 4 {
-		t.Fatalf("expected 4 lines, got %d", len(lines))
+// TestIDs601: IDs are distinct, "<prefix>-<n>", with one prefix per
+// process (D14).
+func TestIDs601(t *testing.T) {
+	re := regexp.MustCompile(`^([0-9a-f]{4})-(\d+)$`)
+	id1, _ := IDFromContext(Start(context.Background(), "a"))
+	id2, _ := IDFromContext(Start(context.Background(), "b"))
+	m1, m2 := re.FindStringSubmatch(id1), re.FindStringSubmatch(id2)
+	if m1 == nil || m2 == nil {
+		t.Fatalf("IDs %q, %q are not <prefix>-<n>", id1, id2)
 	}
-
-	id1 := strings.Fields(lines[0])[0]
-	id2 := strings.Fields(lines[2])[0]
 	if id1 == id2 {
-		t.Errorf("different Start calls should produce different IDs: %q == %q", id1, id2)
+		t.Errorf("two Starts gave one ID %q", id1)
 	}
-}
-
-func TestLogNonStringValue(t *testing.T) {
-	reset()
-
-	var buf bytes.Buffer
-	SetSink(&buf)
-
-	ctx := Start(context.Background(), "numeric-test")
-	Log(ctx, "num-event", "count", 42, "ratio", 3.14)
-
-	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
-	var eventLine string
-	for _, line := range lines {
-		if strings.Contains(line, "num-event") {
-			eventLine = line
-			break
-		}
-	}
-	if eventLine == "" {
-		t.Fatal("num-event line not found")
-	}
-	if !strings.Contains(eventLine, "count=42") {
-		t.Errorf("expected count=42 in line: %q", eventLine)
-	}
-	if !strings.Contains(eventLine, "ratio=3.14") {
-		t.Errorf("expected ratio=3.14 in line: %q", eventLine)
-	}
-}
-
-// TestPerTraceRelativeClock verifies that two traces started at different
-// times each measure elapsed time relative to their own Start() call,
-// not relative to each other or to process launch.
-func TestPerTraceRelativeClock(t *testing.T) {
-	reset()
-
-	var buf bytes.Buffer
-	SetSink(&buf)
-
-	// First trace: starts and logs immediately.
-	ctx1 := Start(context.Background(), "slow-action")
-	time.Sleep(20 * time.Millisecond)
-	Log(ctx1, "delayed", "trace", "1")
-
-	// Second trace: starts after the first's delayed log.
-	ctx2 := Start(context.Background(), "fast-action")
-	Log(ctx2, "immediate", "trace", "2")
-
-	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
-	if len(lines) < 4 {
-		t.Fatalf("expected 4 lines, got %d", len(lines))
-	}
-
-	// line 0: start for trace 1 (rel ~0.000)
-	// line 1: Log for trace 1 (rel ~20ms)
-	// line 2: start for trace 2 (rel ~0.000)
-	// line 3: Log for trace 2 (rel ~0.000 — no sleep between Start and Log)
-
-	// The second trace's start line should have elapsed ~0.000
-	// since its own Start() was called just before logging.
-	secondStart := lines[2]
-	if !strings.Contains(secondStart, "00:00.000") && !strings.Contains(secondStart, "00:00.00") {
-		t.Errorf("second trace start should show ~0 elapsed, got: %q", secondStart)
-	}
-
-	// The second trace's Log line should also show ~0 elapsed.
-	secondLog := lines[3]
-	secondStartFields := strings.Fields(secondStart)
-	if len(secondStartFields) > 1 {
-		firstElapsed := secondStartFields[1]
-		secondLogFields := strings.Fields(secondLog)
-		if len(secondLogFields) > 1 {
-			secondElapsed := secondLogFields[1]
-			// The second trace's Log elapsed should be very close to its start elapsed
-			// (both ~0 since no sleep between start and log).
-			t.Logf("second start elapsed: %s, second log elapsed: %s", firstElapsed, secondElapsed)
-		}
-	}
-
-	// The first trace's Log line should show a larger elapsed than the
-	// second trace's Log line (because of the 20ms sleep).
-	// line 1 = trace1 delayed log, line 3 = trace2 immediate log
-	trace1Log := lines[1]
-	trace1LogFields := strings.Fields(trace1Log)
-	if len(trace1LogFields) > 1 {
-		trace1Elapsed := trace1LogFields[1]
-		secondLogFields := strings.Fields(secondLog)
-		if len(secondLogFields) > 1 {
-			trace2Elapsed := secondLogFields[1]
-			// trace1Elapsed should be >= 00:00.020 while trace2Elapsed should be ~00:00.000
-			t.Logf("trace1 delayed elapsed: %s, trace2 immediate elapsed: %s", trace1Elapsed, trace2Elapsed)
-		}
+	if m1[1] != m2[1] || m1[1] != processPrefix {
+		t.Errorf("prefixes %q, %q, want the process's %q", m1[1], m2[1], processPrefix)
 	}
 }
 
 func TestIDFromContextReturnsIDForStartedContext(t *testing.T) {
-	reset()
-
-	var buf bytes.Buffer
-	SetSink(&buf)
-
-	ctx := Start(context.Background(), "id-test")
-
+	d := debugLog(t)
+	ctx := Start(context.Background(), "a")
 	id, ok := IDFromContext(ctx)
-	if !ok {
-		t.Fatal("expected IDFromContext to return ok=true for started context")
+	if !ok || id == "" {
+		t.Fatalf("IDFromContext = %q, %v", id, ok)
 	}
-	if id == "" {
-		t.Fatal("expected non-empty trace ID")
-	}
-	if !strings.HasPrefix(id, "t") {
-		t.Errorf("expected trace ID to start with 't', got %q", id)
-	}
-
-	// Verify the returned ID matches what appears in the trace output.
-	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
-	if len(lines) < 1 {
-		t.Fatal("expected at least one trace line")
-	}
-	startID := strings.Fields(lines[0])[0]
-	if id != startID {
-		t.Errorf("IDFromContext returned %q but trace output shows %q", id, startID)
+	if got := d.records()[0].Str("trace"); got != id {
+		t.Errorf("IDFromContext %q, start record's trace %q", id, got)
 	}
 }
 
 func TestIDFromContextReturnsFalseForUntaggedContext(t *testing.T) {
-	reset()
-
-	_, ok := IDFromContext(context.Background())
-	if ok {
-		t.Error("expected IDFromContext to return ok=false for untagged context")
+	if id, ok := IDFromContext(context.Background()); ok || id != "" {
+		t.Errorf("IDFromContext(Background) = %q, %v", id, ok)
 	}
 }
 
 func TestIDFromContextPreservedThroughWithCancel(t *testing.T) {
-	reset()
-
-	var buf bytes.Buffer
-	SetSink(&buf)
-
-	parent := Start(context.Background(), "fetch")
-	ctx, cancel := context.WithCancel(parent)
+	parent := Start(context.Background(), "a")
+	child, cancel := context.WithCancel(parent)
 	defer cancel()
-
-	id, ok := IDFromContext(ctx)
-	if !ok {
-		t.Fatal("expected IDFromContext to return ok=true for WithCancel-wrapped context")
-	}
-	if id == "" {
-		t.Fatal("expected non-empty trace ID from WithCancel-wrapped context")
-	}
-
-	// Verify it matches the parent's ID.
-	parentID, parentOK := IDFromContext(parent)
-	if !parentOK {
-		t.Fatal("expected parent context to have trace ID")
-	}
-	if id != parentID {
-		t.Errorf("WithCancel context ID %q != parent ID %q", id, parentID)
+	pid, _ := IDFromContext(parent)
+	cid, ok := IDFromContext(child)
+	if !ok || cid != pid {
+		t.Errorf("child ID %q, %v; parent %q", cid, ok, pid)
 	}
 }
 
 func TestIDFromContextReturnsFalseForNilContext(t *testing.T) {
-	reset()
-
-	_, ok := IDFromContext(nil) //nolint:staticcheck // intentionally testing nil handling
-	if ok {
-		t.Error("expected IDFromContext to return ok=false for nil context")
+	if _, ok := IDFromContext(nil); ok { //nolint:staticcheck // intentionally testing nil handling
+		t.Error("IDFromContext(nil) = true")
 	}
 }
 
-// TestStartLineHasWallClock verifies that the start line carries a
-// wall=HH:MM:SS field while subsequent Log lines for the same trace
-// do not contain a wall= field.
-func TestStartLineHasWallClock(t *testing.T) {
-	reset()
-
-	var buf bytes.Buffer
-	SetSink(&buf)
-
-	ctx := Start(context.Background(), "wall-test")
-	Log(ctx, "first-event", "foo", "bar")
-	Log(ctx, "second-event", "baz", "qux")
-
-	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
-	if len(lines) < 3 {
-		t.Fatalf("expected 3 lines, got %d", len(lines))
+// TestFields605: Start stores the action as op and keeps a package the
+// context has; WithPackage stores the package and keeps the trace; a nil
+// context has no fields and WithPackage takes it as Background.
+func TestFields605(t *testing.T) {
+	if f := Fields(nil); f != (applog.Fields{}) { //nolint:staticcheck // a nil context is what is tested
+		t.Errorf("Fields(nil) = %+v, want none", f)
 	}
-
-	// Start line should contain wall=HH:MM:SS.
-	startLine := lines[0]
-	if !strings.Contains(startLine, "wall=") {
-		t.Errorf("start line should contain wall= field: %q", startLine)
+	ctx := WithPackage(Start(context.Background(), "fetch"), "yay")
+	id, _ := IDFromContext(ctx)
+	if f := Fields(ctx); f.Trace != id || f.Op != "fetch" || f.Pkg != "yay" {
+		t.Errorf("Fields = %+v, want trace %q, op fetch, pkg yay", f, id)
 	}
-
-	// Log lines should NOT contain wall=.
-	for i, line := range lines {
-		if i == 0 {
-			continue // skip start line
-		}
-		if strings.Contains(line, "wall=") {
-			t.Errorf("Log line %d should not contain wall= field: %q", i, line)
-		}
+	if f := Fields(Start(WithPackage(context.Background(), "yay"), "check1")); f.Op != "check1" || f.Pkg != "yay" {
+		t.Errorf("Start over a package: %+v, want op check1, pkg yay", f)
+	}
+	if f := Fields(WithPackage(nil, "yay")); f.Pkg != "yay" || f.Trace != "" { //nolint:staticcheck // a nil context is what is tested
+		t.Errorf("WithPackage(nil) = %+v, want pkg yay and no trace", f)
 	}
 }

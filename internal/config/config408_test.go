@@ -127,7 +127,7 @@ func load408(t *testing.T, extra map[string]string) configResult {
 	p := filepath.Join(t.TempDir(), "c.jsonc")
 	writeConfig(t, p, sb.String())
 	cfg, err := Load(p)
-	return configResult{cfg: cfg.RootPath + "|" + cfg.RepositoryPath + "|" + cfg.ActivityLogPath + "|" +
+	return configResult{cfg: cfg.RootPath + "|" + cfg.RepositoryPath + "|" +
 		cfg.GiteaBaseURL + "|" + cfg.GiteaOrg + "|" + cfg.GiteaToken.Value() + "|" + cfg.RepoDBName + "|" + cfg.BuilderBackend,
 		err: err, warn: warn.String()}
 }
@@ -150,7 +150,6 @@ func TestLoad408_Errors(t *testing.T) {
 		{"blank giteaOrg", map[string]string{"giteaOrg": `" "`}, "giteaOrg is required"},
 		{"relative rootPath", map[string]string{"rootPath": `"aur"`}, "rootPath: must be an absolute path"},
 		{"~user not expanded", map[string]string{"repositoryPath": `"~bob/repo"`}, "repositoryPath: must be an absolute path"},
-		{"relative activityLogPath", map[string]string{"activityLogPath": `"log/activity.log"`}, "activityLogPath: must be an absolute path"},
 		{"same paths", map[string]string{"repositoryPath": `"/srv/aur/"`}, "must not be the same as rootPath"},
 		{"repo inside root", map[string]string{"repositoryPath": `"/srv/aur/repo"`}, "repositoryPath /srv/aur/repo must not be inside rootPath"},
 		{"root inside repo", map[string]string{"rootPath": `"/srv/repo/aur"`}, "rootPath /srv/repo/aur must not be inside repositoryPath"},
@@ -180,8 +179,8 @@ func TestLoad408_Errors(t *testing.T) {
 }
 
 // TestLoad408_Accepted: values Load accepts, and what it makes of them.
-// The fields are rootPath|repositoryPath|activityLogPath|giteaBaseURL|
-// giteaOrg|giteaToken|repoDBName|builderBackend.
+// The fields are rootPath|repositoryPath|giteaBaseURL|giteaOrg|
+// giteaToken|repoDBName|builderBackend.
 func TestLoad408_Accepted(t *testing.T) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -193,15 +192,15 @@ func TestLoad408_Accepted(t *testing.T) {
 		want  string
 	}{
 		{"defaults", nil,
-			"/srv/aur|/srv/repo|/srv/aur/.aur-curator/activity.log|https://git.example.com|aur|tok|custom.db.tar.gz|makepkg"},
+			"/srv/aur|/srv/repo|https://git.example.com|aur|tok|custom.db.tar.gz|makepkg"},
 		{"trimmed and cleaned", map[string]string{
 			"rootPath": `" /srv//aur/ "`, "giteaBaseURL": `" http://localhost:3000 "`, "giteaOrg": `" aur "`,
 			"giteaToken": `" tok "`, "repoDBName": `" mine.db.tar.gz "`, "builderBackend": `" makepkg "`},
-			"/srv/aur|/srv/repo|/srv/aur/.aur-curator/activity.log|http://localhost:3000|aur|tok|mine.db.tar.gz|makepkg"},
-		{"tilde expanded", map[string]string{"rootPath": `"~/aur"`, "activityLogPath": `"~"`},
-			home + "/aur|/srv/repo|" + home + "|https://git.example.com|aur|tok|custom.db.tar.gz|makepkg"},
+			"/srv/aur|/srv/repo|http://localhost:3000|aur|tok|mine.db.tar.gz|makepkg"},
+		{"tilde expanded", map[string]string{"rootPath": `"~/aur"`},
+			home + "/aur|/srv/repo|https://git.example.com|aur|tok|custom.db.tar.gz|makepkg"},
 		{"sibling with shared prefix is not inside", map[string]string{"repositoryPath": `"/srv/aur-repo"`},
-			"/srv/aur|/srv/aur-repo|/srv/aur/.aur-curator/activity.log|https://git.example.com|aur|tok|custom.db.tar.gz|makepkg"},
+			"/srv/aur|/srv/aur-repo|https://git.example.com|aur|tok|custom.db.tar.gz|makepkg"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -217,21 +216,24 @@ func TestLoad408_Accepted(t *testing.T) {
 }
 
 // TestLoad408_UnknownKeysWarn: unknown keys (including the removed
-// analyzerConfig and uiPreferences) are named in sorted order, once each,
-// and do not stop the load.
+// activityLogPath, analyzerConfig and uiPreferences) are named in sorted
+// order, once each, and do not stop the load. A removed key's value is
+// not checked: a relative activityLogPath, an error until #602, loads.
 func TestLoad408_UnknownKeysWarn(t *testing.T) {
-	r := load408(t, map[string]string{"uiPreferences": `{}`, "analyzerConfig": `{"a":1}`, "automerg": `true`})
+	r := load408(t, map[string]string{"uiPreferences": `{}`, "analyzerConfig": `{"a":1}`, "automerg": `true`,
+		"activityLogPath": `"log/activity.log"`})
 	if r.err != nil {
 		t.Fatalf("Load error = %v", r.err)
 	}
+	z := strings.Index(r.warn, `unknown key "activityLogPath"`)
 	a := strings.Index(r.warn, `unknown key "analyzerConfig"`)
 	b := strings.Index(r.warn, `unknown key "automerg"`)
 	c := strings.Index(r.warn, `unknown key "uiPreferences"`)
-	if a < 0 || b < 0 || c < 0 || a > b || b > c {
-		t.Errorf("warnings = %q, want analyzerConfig, automerg, uiPreferences in that order", r.warn)
+	if z < 0 || a < 0 || b < 0 || c < 0 || z > a || a > b || b > c {
+		t.Errorf("warnings = %q, want activityLogPath, analyzerConfig, automerg, uiPreferences in that order", r.warn)
 	}
-	if n := strings.Count(r.warn, "unknown key"); n != 3 {
-		t.Errorf("%d unknown-key warnings, want 3: %q", n, r.warn)
+	if n := strings.Count(r.warn, "unknown key"); n != 4 {
+		t.Errorf("%d unknown-key warnings, want 4: %q", n, r.warn)
 	}
 }
 
@@ -240,7 +242,7 @@ func TestLoad408_UnknownKeysWarn(t *testing.T) {
 func TestLoad408_KnownKeysNoWarning(t *testing.T) {
 	r := load408(t, map[string]string{
 		"repoDBName": `"custom.db.tar.gz"`, "builderBackend": `"makepkg"`, "autoMerge": `false`,
-		"autoAnalyzeAfterImport": `false`, "activityLogPath": `"/srv/log/activity.log"`,
+		"autoAnalyzeAfterImport": `false`,
 	})
 	if r.err != nil {
 		t.Fatalf("Load error = %v", r.err)

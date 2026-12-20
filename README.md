@@ -162,7 +162,6 @@ Optional settings:
 | `autoMerge` | `false` | Merge as soon as you Approve a review, instead of waiting for you to press Merge. Nothing is ever merged without an Approve. |
 | `autoAnalyzeAfterImport` | `false` | Run the analyzers right after an Import. |
 | `buildNetwork` | none | Packages that keep the network for their whole build, not only while their sources are downloaded, e.g. `["yay"]`. List one only after checking in its PKGBUILD why it needs the network. |
-| `activityLogPath` | `<rootPath>/.aur-curator/activity.log` | Human-readable log of every import, decision, merge, build, confirm and publish. |
 
 The file is JSON with comments (`//` and `/* */`). Trailing commas are not
 allowed. Paths must be absolute or start with `~/`. `repoDBName` must end
@@ -472,29 +471,42 @@ you to aur-curator.
 
 ## Logs and troubleshooting
 
-aur-curator keeps two logs all the time, both in `<rootPath>/.aur-curator/`:
+aur-curator keeps one log all the time,
+`<rootPath>/.aur-curator/aur-curator.log`: one JSON record per line, read
+in two views.
 
-- **`activity.log`**: one line for every import, review decision, merge,
-  build, confirm and publish, successful or not. This is your record of
-  what was decided and done, similar to `/var/log/pacman.log`. Its
-  location can be changed with `activityLogPath`.
-- **`errors.log`**: failures only, with details. Look here first when an
-  operation fails.
+- **The error log**: failures (ERROR) and things that were degraded but
+  carried on (WARN), each with what failed, its cause and the whole
+  error. Look here first when an operation fails.
+- **The activity log**: one record for every change: import, review
+  decision, merge, build, confirm, publish, remove, and a fetch that
+  brought something new, each with what changed (commits, version,
+  files). This is your record of what was decided and done, similar to
+  `/var/log/pacman.log`. Failures are in the error log, not here.
 
 In the TUI, the Nav Menu opens them in your pager (`$PAGER`, else
-`less -R`): `5` the error log, `6` the activity log. Messages that have
-more in the error log say so: `(see the error log, menu 5)`.
+`less -R`): `5` the error log, `6` the activity log, newest first, one
+line per record. Messages that have more in the error log say so:
+`(see the error log, menu 5)`. The log is rotated at startup once it is
+over 5 MiB, keeping three gzip'd copies (`aur-curator.log.1.gz` to
+`.3.gz`); both views read those too.
 
-To investigate or report a problem, turn on tracing and reproduce it:
+To investigate or report a problem, turn on the debug log and reproduce
+it:
 
 ```sh
-aur-curator --trace /tmp/aur-curator-trace.log <config-file>
+aur-curator --debug <config-file>
 ```
 
-The trace records each operation step by step. Lines belonging to one
-operation share an ID, so you can follow a single Fetch or Build through
-the file. Setting `AUR_CURATOR_TRACE=1` instead writes the trace to
-`<rootPath>/.aur-curator/trace.log`.
+or set `AUR_CURATOR_DEBUG=1`. The debug log,
+`<rootPath>/.aur-curator/debug.log`, holds every record, the step-by-step
+trace of each operation included: records belonging to one operation
+share a `trace` ID, so you can follow a single Fetch or Build through the
+file. With [lnav](https://lnav.org), `lnav -i
+contrib/lnav/aur-curator.json` installs a format for both files.
+
+The logs of v1 (`errors.log`, `activity.log`, `trace.log`) are left where
+they were; nothing reads them, and you can delete them.
 
 ## Versioning
 

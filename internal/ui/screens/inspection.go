@@ -34,6 +34,7 @@ type artifactInspection struct {
 // kept with its artifact and written to the error log; the others are
 // still inspected. nil when no Inspector is configured (tests).
 func inspectArtifacts(ctx context.Context, d deps.Dependencies, pkg domain.PackageName, arts []domain.Artifact) []artifactInspection {
+	ctx = trace.WithPackage(ctx, pkg) // #605
 	if d.Inspector == nil || len(arts) == 0 {
 		return nil
 	}
@@ -42,15 +43,15 @@ func inspectArtifacts(ctx context.Context, d deps.Dependencies, pkg domain.Packa
 		r, err := d.Inspector.Inspect(ctx, a.BuildID, a.Filename)
 		out[i] = artifactInspection{report: r, err: err}
 		if err != nil {
-			trace.Log(ctx, "inspect", "pkg", pkg, "file", a.Filename, "error", err.Error())
-			_ = errorlog.Log(ctx, d.Config.RootPath, "inspect", fmt.Sprintf("%s: %s: %v", pkg, a.Filename, err))
+			trace.Log(ctx, "inspect", "file", a.Filename, "error", err.Error())
+			errorlog.Error(ctx, "inspect", "artifact not inspected", err, "file", a.Filename)
 		}
 		// The checksum of the file just inspected, not the record's (#565).
 		file := filepath.Join(store.NewStorePaths(d.Config.RootPath).BuildArtifactsDir(a.BuildID), a.Filename)
 		out[i].sum, out[i].sumErr = checksum.File(file)
 		if out[i].sumErr != nil {
-			trace.Log(ctx, "inspect", "pkg", pkg, "file", a.Filename, "checksum_error", out[i].sumErr.Error())
-			_ = errorlog.Log(ctx, d.Config.RootPath, "inspect", fmt.Sprintf("%s: %s: checksum: %v", pkg, a.Filename, out[i].sumErr))
+			trace.Log(ctx, "inspect", "file", a.Filename, "checksum_error", out[i].sumErr.Error())
+			errorlog.Error(ctx, "inspect", "checksum not computed", out[i].sumErr, "file", a.Filename)
 		}
 	}
 	return out

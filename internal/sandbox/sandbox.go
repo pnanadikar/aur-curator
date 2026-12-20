@@ -76,7 +76,8 @@ type Policy struct {
 	// Home is the user's home path. Inside it is an empty tmpfs.
 	Home string
 	// Masks cover paths in system trees that must stay unreadable:
-	// the config file, activityLogPath, repositoryPath.
+	// the config file, repositoryPath. The logs are under rootPath,
+	// hidden with it (#602).
 	Masks []Mask
 	// ReadOnly are extra read-only binds: the makepkg configuration
 	// file, the keybox, a resolv.conf target under /run.

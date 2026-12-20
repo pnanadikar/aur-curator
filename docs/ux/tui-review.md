@@ -365,8 +365,8 @@ Below that, an optional notes input:
   empty) stored in `Review.ReviewerNotes`. The review closes and returns
   to Package Details.
   If the decision cannot be saved, the screen stays open and shows why
-  as its error banner (`⚠ Approve failed: <error>`); the error log and
-  the activity log have it (#582). When the review changed meanwhile,
+  as its error banner (`⚠ Approve failed: <error>`); the error log has
+  it (#582; a failure is not activity, #609). When the review changed meanwhile,
   nothing is recorded and the banner reads `⚠ Approve failed: the review
   changed (now <version>, <commit>); nothing was recorded — check the new
   changes` (#399; one row, #581).

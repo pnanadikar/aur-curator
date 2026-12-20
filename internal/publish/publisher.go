@@ -77,7 +77,8 @@ func NewPublisher(
 // neither the package nor "publish": the App's lane and banner name both
 // (messages.md P4, #581). Only the App calls Publish.
 func (p *impl) Publish(ctx context.Context, pkgName string) error {
-	trace.Log(ctx, "publish", "phase", "start", "pkg", pkgName)
+	ctx = trace.WithPackage(ctx, domain.PackageName(pkgName)) // #605
+	trace.Log(ctx, "publish", "phase", "start")
 
 	// Resolve the LastSuccess Build record.
 	build, err := p.buildStore.GetLastSuccess(domain.PackageName(pkgName))
@@ -117,7 +118,7 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 		}
 		// A record with no checksum never matches: sum is never empty.
 		if sum != a.Checksum {
-			trace.Log(ctx, "publish", "phase", "verify", "pkg", pkgName, "file", a.Filename, "status", "mismatch", "file_sha256", sum, "record_sha256", a.Checksum)
+			trace.Log(ctx, "publish", "phase", "verify", "file", a.Filename, "status", "mismatch", "file_sha256", sum, "record_sha256", a.Checksum)
 			return fmt.Errorf("%s is not the file that was built: its SHA-256 differs from its artifact record; remedy: rebuild, Confirm, Publish", a.Filename)
 		}
 		artifactPaths = append(artifactPaths, path)
@@ -154,8 +155,8 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 		dstPaths = append(dstPaths, dstPath)
 	}
 	for _, stale := range files.staleBackups {
-		trace.Log(ctx, "publish", "phase", "stale-backup", "pkg", pkgName, "path", stale, "status", "removed")
-		_ = errorlog.Log(ctx, p.workspaceDir, "publish", fmt.Sprintf("%s: removed %s, left by an earlier publish that did not finish", pkgName, stale))
+		trace.Log(ctx, "publish", "phase", "stale-backup", "path", stale, "status", "removed")
+		errorlog.Warn(ctx, "publish", "removed a file left by an earlier publish that did not finish", nil, "path", stale) // #607
 	}
 	trace.Log(ctx, "publish", "artifacts", "placed", "count", len(dstPaths), "changed", len(files.placed))
 
@@ -194,13 +195,13 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 
 	// The db now names the new files: the backups are no longer needed.
 	for _, err := range files.commit() {
-		trace.Log(ctx, "publish", "phase", "cleanup", "pkg", pkgName, "status", "failed", "error", err.Error())
-		_ = errorlog.Log(ctx, p.workspaceDir, "publish", fmt.Sprintf("%s: %v", pkgName, err))
+		trace.Log(ctx, "publish", "phase", "cleanup", "status", "failed", "error", err.Error())
+		errorlog.Error(ctx, "publish", "backup not removed", err)
 	}
 	if syncErr != nil {
 		return syncErr
 	}
-	trace.Log(ctx, "publish", "phase", "done", "pkg", pkgName, "artifactCount", len(artifactPaths))
+	trace.Log(ctx, "publish", "phase", "done", "artifactCount", len(artifactPaths))
 	return nil
 }
 
@@ -211,11 +212,11 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 func (p *impl) undo(ctx context.Context, pkgName string, files *repoFiles, cause error) error {
 	errs := files.rollback()
 	if len(errs) == 0 {
-		trace.Log(ctx, "publish", "phase", "rollback", "pkg", pkgName, "status", "ok", "count", len(files.placed))
+		trace.Log(ctx, "publish", "phase", "rollback", "status", "ok", "count", len(files.placed))
 		return cause
 	}
 	for _, err := range errs {
-		trace.Log(ctx, "publish", "phase", "rollback", "pkg", pkgName, "status", "failed", "error", err.Error())
+		trace.Log(ctx, "publish", "phase", "rollback", "status", "failed", "error", err.Error())
 	}
 	return fmt.Errorf("%w; repository not fully restored: %w", cause, errors.Join(errs...))
 }

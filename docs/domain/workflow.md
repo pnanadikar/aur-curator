@@ -161,8 +161,8 @@ them, and never claims more than git can establish.
   local commit(s) not on upstream. Build anyway?" The check runs live at the
   key press, not from the value shown on screen. This is one stage of the
   Build confirmation flow (§ Build Confirmation).
-- The build's activity-log line records the count actually built
-  (`localCommits`: the count, or `unknown`).
+- The build's activity record records the count actually built
+  (`local_commits`: the count, or `unknown`; #609).
 - Merge cannot fast-forward past them (§ Merge).
 
 How a user keeps a change of their own across AUR updates (rebase onto
@@ -236,7 +236,7 @@ Notes:
 12. A cancelled build is not recorded (#304); every other cancelled operation leaves no state change.
 13. CLI only. aur-curator does not uninstall the package; it reports whether it is installed. The shared package repository is deliberately untouched (§ Remove Mechanics).
 14. Before it changes anything, Publish checks every package file in the build's directory against its artifact record: the file's SHA-256 must be the one the build recorded when it copied the file there. A file that differs, or a record with no checksum, refuses the publish with "`<file>` is not the file that was built …; remedy: rebuild, Confirm, Publish", and the repository is untouched (#561). Anything that can rewrite a package file can also rewrite its record, so this catches damage and mistakes, not an attacker on the machine. Publish records every change it makes to the repository directory and undoes them all if any copy or `repo-add` fails (#379), so a failed publish never leaves a file that differs from the database entry naming it. Per artifact: a file already there with the same content is left alone, except that its mode is set to `0644`; a different file with the same name (a rebuild of the same commit) is renamed to `<file>.aur-curator-backup` first, and put back on failure or deleted on success; a new file is removed again on failure. New content goes in through a temporary file (`.aur-curator-publish-*`) that is synced to disk and then renamed into place, so a file is never half-written, not even after a power loss. Once every file is in place, Publish syncs the repository directory, which makes the renames durable, and only then runs `repo-add`; a failure there undoes the changes like a failed copy. `repo-add` syncs nothing it writes, so after it succeeds Publish syncs the whole filesystem the repository is on (`syncfs`), and reports success only then. If that last sync fails, the database already names the new files: nothing is undone, Publish fails, the build is not marked Published, and `check` reports the package as in the database but not marked Published; publishing again fixes it (#552). Undoing changes and deleting backups do not sync: a power loss right after them can bring back a backup or a rolled-back file, which the next publish and `check` already handle. If restoring fails, the error says so and `check` reports the mismatch. A backup that already exists was left by a publish that was killed before it finished; Publish deletes it (error log entry) and goes ahead, since it is about to replace the file and the database entry anyway. If that publish fails too, the restored file may not be the one the database names: `check` reports it, and publishing again fixes it. A stray `.aur-curator-publish-*` temporary file left by a kill is never named by the database and can simply be deleted. Every package file Publish puts in the repository is mode `0644`, readable like the database files `repo-add` writes; publishing again repairs a file published `0600` by an earlier version (#480).
-15. Analyze, Approve and Reject act only on the review the Review screen shows: each passes that review's ID, and if the stored review has a different one — a Fetch replaced it after the screen loaded it — the action is refused, records nothing, and is logged (activity log and error log, like note 9's refusals). The guard is enforced in the Review Engine (`RunAnalyzers`, `RecordDecision`), not only in the UI. The Review screen stays open, reloads the stored review, and shows the refusal as its error banner (#399). An Approve or Reject that fails for any other reason (the review cannot be written, say) is logged and shown the same way, and the screen stays open so it can be tried again (#582).
+15. Analyze, Approve and Reject act only on the review the Review screen shows: each passes that review's ID, and if the stored review has a different one — a Fetch replaced it after the screen loaded it — the action is refused, records nothing, and is logged (the error log, like note 9's refusals; a failure is not activity, #609). The guard is enforced in the Review Engine (`RunAnalyzers`, `RecordDecision`), not only in the UI. The Review screen stays open, reloads the stored review, and shows the refusal as its error banner (#399). An Approve or Reject that fails for any other reason (the review cannot be written, say) is logged and shown the same way, and the screen stays open so it can be tried again (#582).
 16. One writer per package (#545). Approve and Reject are saved by the App, never alongside another write to the same package: a decision made while an operation for that package is running (in practice a Fetch started elsewhere; an Analyze started on the Review screen blocks its keys) is held and saved as soon as that operation ends, whether it completed, failed or was cancelled, and before the queue starts anything else. A toast says so. When it runs, note 15's check applies, so a Fetch that replaced the review refuses the held decision. No operation starts while a decision is being saved. Quitting while a decision is being saved waits for it; quitting while one is held asks first, and says the decision is not saved yet.
 
 ### Dashboard / Package Details
@@ -280,8 +280,10 @@ Lifecycle). If a read that the state depends on fails, the screens show
 the state as *unknown*. Merge, Build, Confirm and Publish are then
 unavailable, with the failed read as the reason. Fetch, Refresh and
 navigation stay available. A read the state does not depend on (HEAD,
-with a Pending review) does not make it unknown. Each failure is written
-to the error log, and every failed read is also shown where the package
+with a Pending review) does not make it unknown. A failure is written to
+the error log when a load first sees it and again when it changes; the
+same failure on a later load goes to the debug log only (#607). Every
+failed read is also shown where the package
 is: a `⚠` in its Dashboard row and a warning row on Package Details, and
 the status bar names the package. A package whose clone cannot be read is
 listed like any other, never left out (#404).
@@ -477,8 +479,8 @@ after an explicit interactive confirmation:
 1. Check whether the package is installed, with `pacman -Q <pkg>` (no
    root needed). aur-curator does not uninstall it, just as it does not
    install it (§ Installation). If it is installed, Remove's summary ends
-   with *Still installed: run `sudo pacman -Rs <pkg>`*, and the activity
-   log records `installed=yes`. If the check itself fails, the summary says
+   with *Still installed: run `sudo pacman -Rs <pkg>`*, and Remove's
+   activity record has the installed version as `installed` (#609). If the check itself fails, the summary says
    so ("could not check whether <pkg> is installed") — it is never
    silently skipped. An installed package that is no longer curated
    simply receives no further updates from the shared repository;
@@ -512,9 +514,11 @@ If any step above fails — the Gitea API is unreachable, the local
 directory can't be deleted due to a permissions issue — aur-curator does not attempt automatic rollback of the
 steps that already succeeded, for the same reason Import doesn't:
 manual verification and cleanup is preferable to complex rollback logic
-at this scale. Each outcome (success, failure, or skip) is recorded to
-the activity log and, for failures, the error log, so the user can see
-exactly which steps completed and which didn't. Silence about partial
+at this scale. One activity record says what was deleted (`remote`,
+`builds`, `review`, `build`, `artifacts`, `store`, `clone`), written
+whenever anything was, a partial removal too; each failure is an error
+record with its cause; each step's outcome is in the debug log (#609).
+So the user can see exactly which steps completed and which didn't. Silence about partial
 state is not acceptable here either — the same standard as § Partial
 Import Failure above.
 
@@ -734,8 +738,9 @@ moved?", which aur-curator does not ask.
 - **Dashboard**: the Available column and the AUR card
   (`tui-dashboard-wireframe.md` § Available). The check runs when the
   Dashboard starts and on Refresh (`r`). A failed request is written to
-  the error log, and so is each package whose AUR commit could not be
-  read (#442). The Dashboard's State column also shows versions, read
+  `aur-curator.log` as a warning (WARN: the Dashboard carries on without
+  it), and so is each package whose AUR commit could not be read (#442,
+  #607). The Dashboard's State column also shows versions, read
   from git at the review's commits or at local `master` HEAD
   (`tui-dashboard-wireframe.md` § State). They are for display only and
   never take part in this comparison.
@@ -958,6 +963,8 @@ checksum never matches a database entry. If the repository database or a
 repository file cannot be read, the affected comparisons are skipped and
 reported as a finding — never counted as a match or a mismatch.
 
-Every deletion and every failure is written to the activity log. Any
+Every deletion is written to the activity log; every failure and
+finding to the error log, a finding's details (paths, checksums) to the
+debug log (#609). Any
 finding, or any report-only problem, makes `check` exit 1. Otherwise it
 exits 0.

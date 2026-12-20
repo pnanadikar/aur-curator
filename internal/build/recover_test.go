@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pramod/aur-curator/internal/applog/applogtest"
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/store"
 	jsonstore "github.com/pramod/aur-curator/internal/store/json"
@@ -199,5 +200,25 @@ func TestRecoverInterruptedSaveFailure(t *testing.T) {
 	// The record on disk still points at old-fail, so it must survive.
 	if !exists(f.paths.BuildArtifactsDir("old-fail")) {
 		t.Fatal("previous failure's directory was purged although the save failed")
+	}
+}
+
+// TestRecoverInterruptedIsActivity609: each recovered build is an
+// activity record naming the build (#609). Not parallel: it reads the log.
+func TestRecoverInterruptedIsActivity609(t *testing.T) {
+	root := t.TempDir()
+	applogtest.Open(t, root, false)
+	f := newRecoverFixture(t)
+	f.buildDir(t, "interrupted", "partial makepkg output\n")
+	f.save(t, "pkg", &domain.Build{ID: "interrupted", PackageName: "pkg", Status: domain.BuildRunning})
+	f.save(t, "done", &domain.Build{ID: "ok", PackageName: "done", Status: domain.BuildSuccess})
+
+	if _, err := f.engine.RecoverInterrupted(context.Background(), []domain.PackageName{"pkg", "done"}); err != nil {
+		t.Fatal(err)
+	}
+	act := applogtest.Activity(t, root)
+	if len(act) != 1 || act[0].Str("msg") != "build" || act[0].Str("pkg") != "pkg" ||
+		act[0].Str("build_id") != "interrupted" || act[0].Str("status") != "interrupted" {
+		t.Fatalf("activity = %v, want one interrupted build record for pkg", act)
 	}
 }

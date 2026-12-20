@@ -2,8 +2,6 @@ package screens
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -16,17 +14,15 @@ import (
 // #582 — the build gate's checks that fail without asking the user go to
 // the error log, not only the trace.
 
-// errorLog582 returns root's error log lines; none when it does not exist.
+// errorLog582 returns root's error log lines, "[source] msg" (#601); none
+// when there are no ERROR records.
 func errorLog582(t *testing.T, root string) []string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if errors.Is(err, os.ErrNotExist) {
+	data := errorLog601(t, root)
+	if data == "" {
 		return nil
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	return strings.Split(strings.TrimSpace(string(data)), "\n")
+	return strings.Split(strings.TrimSpace(data), "\n")
 }
 
 // failingLastSuccess582 is a build store whose last success cannot be read.
@@ -48,20 +44,20 @@ func TestBuildGateStatusFailureLogged582(t *testing.T) {
 		want string
 	}{
 		{"failed", gateGit{statusErr: errors.New("index unreadable")},
-			"yay: git status before Build failed; uncommitted changes not checked: index unreadable"},
+			"git status before Build failed; uncommitted changes not checked cause=index unreadable err=index unreadable pkg=yay"},
 		{"clean", gateGit{status: &git.RepositoryStatus{Clean: true}}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
+			root := openLog601(t)
 			tc.gp.mockGitProvider = &mockGitProvider{}
 			_, cmd := NewBuildGate(deps.Dependencies{Git: tc.gp, Config: domain.WorkspaceConfig{RootPath: root}}).Start("yay")
 			cmd()
 			lines := errorLog582(t, root)
 			switch {
 			case tc.want == "" && len(lines) != 0:
-				t.Fatalf("errors.log: %q, want nothing", lines)
-			case tc.want != "" && (len(lines) != 1 || !strings.Contains(lines[0], " [build] ") || !strings.HasSuffix(lines[0], tc.want)):
-				t.Fatalf("errors.log: %q, want one [build] line ending %q", lines, tc.want)
+				t.Fatalf("error log: %q, want nothing", lines)
+			case tc.want != "" && (len(lines) != 1 || !strings.HasPrefix(lines[0], "[build] ") || !strings.HasSuffix(lines[0], tc.want)):
+				t.Fatalf("error log: %q, want one [build] line ending %q", lines, tc.want)
 			}
 		})
 	}
@@ -79,13 +75,13 @@ func TestBuildGateRebuildReadFailuresLogged582(t *testing.T) {
 		want string
 	}{
 		{"last success unreadable", failingLastSuccess582{&mockBuildStore{}}, gateGit{head: "abc"},
-			"yay: last successful build not read before Build; rebuild not checked: build.json: permission denied"},
+			"last successful build not read before Build; rebuild not checked cause=build.json: permission denied err=build.json: permission denied pkg=yay"},
 		{"HEAD unreadable", &mockBuildStore{lastSuccess: built}, gateGit{headErr: errors.New("bad object HEAD")},
-			"yay: local HEAD not read before Build; rebuild not checked: bad object HEAD"},
+			"local HEAD not read before Build; rebuild not checked cause=bad object HEAD err=bad object HEAD pkg=yay"},
 		{"never built", &mockBuildStore{}, gateGit{head: "abc"}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
+			root := openLog601(t)
 			tc.gp.mockGitProvider = &mockGitProvider{}
 			eng := build.NewEngine(&mockBuilder{}, tc.bs, &mockArtStore{}, tc.gp, nil)
 			g := gateAt("yay", buildGateRebuildChecking)
@@ -97,9 +93,9 @@ func TestBuildGateRebuildReadFailuresLogged582(t *testing.T) {
 			lines := errorLog582(t, root)
 			switch {
 			case tc.want == "" && len(lines) != 0:
-				t.Fatalf("errors.log: %q, want nothing", lines)
-			case tc.want != "" && (len(lines) != 1 || !strings.Contains(lines[0], " [build] ") || !strings.HasSuffix(lines[0], tc.want)):
-				t.Fatalf("errors.log: %q, want one [build] line ending %q", lines, tc.want)
+				t.Fatalf("error log: %q, want nothing", lines)
+			case tc.want != "" && (len(lines) != 1 || !strings.HasPrefix(lines[0], "[build] ") || !strings.HasSuffix(lines[0], tc.want)):
+				t.Fatalf("error log: %q, want one [build] line ending %q", lines, tc.want)
 			}
 		})
 	}

@@ -69,7 +69,7 @@ func NewDependencies(
 	// An unmapped finding category is a bug: ranked High, and logged once
 	// per category per run (#475).
 	policyEngine := policy.NewEngine(domain.PolicyConfig{}, policy.WithUnmappedHook(func(category string) {
-		_ = errorlog.Log(context.Background(), cfg.RootPath, "policy",
+		errorlog.Log(context.Background(), "policy",
 			fmt.Sprintf("finding category %q has no severity mapping; ranked High", category))
 	}))
 	aurClient := aurinfo.NewClient("https://aur.archlinux.org/rpc/", 15*time.Second, aurinfo.NewGitLocalResolver(provider, reviewStore), provider.UpstreamHead)
@@ -82,7 +82,6 @@ func NewDependencies(
 		RootPath:       cfg.RootPath,
 		RepositoryPath: cfg.RepositoryPath,
 		ConfigFile:     configPath,
-		ActivityLog:    cfg.ActivityLogPath,
 		Helper:         helperPath(),
 		Home:           homeDir(),
 	}

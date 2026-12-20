@@ -70,7 +70,7 @@ func TestFileChecksum565(t *testing.T) {
 // TestInspectArtifactsChecksum565: the file's checksum is read with its
 // inspection; a file that cannot be read is logged.
 func TestInspectArtifactsChecksum565(t *testing.T) {
-	root := t.TempDir()
+	root := openLog601(t)
 	paths := store.NewStorePaths(root)
 	want := writeArtifactFile(t, paths, "b1", "a.pkg", "a")
 	d := deps.Dependencies{Inspector: &fakeInspector{}, Config: domain.WorkspaceConfig{RootPath: root}}
@@ -81,9 +81,9 @@ func TestInspectArtifactsChecksum565(t *testing.T) {
 	if got[1].sumErr == nil || !errors.Is(got[1].sumErr, fs.ErrNotExist) {
 		t.Fatalf("missing file: %+v", got[1])
 	}
-	log, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if err != nil || !strings.Contains(string(log), "x: gone.pkg: checksum: ") {
-		t.Errorf("error log %q %v", log, err)
+	if log := errorLog601(t, root); !strings.Contains(log, "[inspect] checksum not computed ") || !strings.Contains(log, " file=gone.pkg") ||
+		!strings.Contains(log, " pkg=x") {
+		t.Errorf("error log %q", log)
 	}
 }
 

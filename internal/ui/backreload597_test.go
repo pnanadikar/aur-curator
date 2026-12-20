@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/pramod/aur-curator/internal/pkgstate"
+	"github.com/pramod/aur-curator/internal/trace"
 	"github.com/pramod/aur-curator/internal/ui/msgs"
 	"github.com/pramod/aur-curator/internal/ui/screens"
 )
@@ -62,7 +63,12 @@ func back597(t *testing.T, d screens.PackageDetailModel, changed bool) (App, []t
 func TestBackReloadsUnloadedDetail597(t *testing.T) {
 	for _, state := range []string{"loading", "failed"} {
 		a, out := back597(t, detail597(t, state), false)
-		if !slices.Contains(out, tea.Msg(msgs.SnapshotWantedMsg{Pkg: "foo"})) {
+		// One "load" trace for the screen's load and its snapshot (#605).
+		if !slices.ContainsFunc(out, func(m tea.Msg) bool {
+			w, ok := m.(msgs.SnapshotWantedMsg)
+			f := trace.Fields(w.TraceCtx)
+			return ok && w.Pkg == "foo" && f.Trace != "" && f.Op == "load" && f.Pkg == "foo"
+		}) {
 			t.Errorf("%s: no load started: %#v", state, out)
 		}
 		if a.detail.Loaded() || !strings.Contains(a.detail.View(), "Loading foo…") {

@@ -92,21 +92,22 @@ func (a ArchiveInspector) artifact(buildID domain.BuildID, filename string) (dir
 	return dir, file, nil
 }
 
+// policy is the sandbox bsdtar runs in: dir read-only, the build's
+// masks, no network.
+func (a ArchiveInspector) policy(dir string) sandbox.Policy {
+	return sandbox.Policy{
+		Workspace: dir,
+		Home:      a.Paths.Home,
+		Masks:     a.Paths.masks(),
+		Helper:    a.Paths.Helper,
+		Env:       []string{"PATH=" + os.Getenv("PATH"), "HOME=" + a.Paths.Home, "LC_ALL=C"},
+	}
+}
+
 // bsdtar runs bsdtar with args in the sandbox over dir and returns its
 // stdout, at most limit bytes.
 func (a ArchiveInspector) bsdtar(ctx context.Context, dir string, limit int64, args ...string) ([]byte, error) {
-	p := sandbox.Policy{
-		Workspace: dir,
-		Home:      a.Paths.Home,
-		Masks: []sandbox.Mask{
-			{Path: a.Paths.ConfigFile},
-			{Path: a.Paths.ActivityLog},
-			{Path: a.Paths.RepositoryPath, Dir: true},
-		},
-		Helper: a.Paths.Helper,
-		Env:    []string{"PATH=" + os.Getenv("PATH"), "HOME=" + a.Paths.Home, "LC_ALL=C"},
-	}
-	cmd, err := sandbox.Command(ctx, p, "bsdtar", args...)
+	cmd, err := sandbox.Command(ctx, a.policy(dir), "bsdtar", args...)
 	if err != nil {
 		return nil, fmt.Errorf("inspect: %w", err)
 	}

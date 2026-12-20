@@ -48,11 +48,12 @@ Packages › yay
    running and nothing is wrong. While only an operation runs it is
    empty: the lane shows the operation (#580).
 5. **Modals** — a box over the screen that waits for an answer.
-6. **The logs** — off screen: the error log (`<rootPath>/.aur-curator/errors.log`),
+6. **The logs** — off screen: the error log (`<rootPath>/.aur-curator/aur-curator.log`, #601),
    the build log, the activity log. Not a place the user looks at
    unprompted, so a message on screen says when there is more there.
-   The Nav Menu opens the error log (`5`) and the activity log (`6`) in
-   the pager (#590); the build log is Package Details' Build Log tab.
+   The Nav Menu opens the error log (`5`: the WARN and ERROR records)
+   and the activity log (`6`: the INFO records) in the pager, newest
+   first (#590, #611); the build log is Package Details' Build Log tab.
 
 ## 2. What Goes Where
 
@@ -75,7 +76,8 @@ Packages › yay
   and the banner stays until the package's next success.
 - **P2. Every failure is seen.** A failure reaches a place on screen, the
   error log, or both; never only the trace log ("Silence about failure
-  is not acceptable").
+  is not acceptable"). A failed read the error log already has, seen
+  again by a later load, is on screen again and in the debug log (#607).
 - **P3. One line.** Every message fits one line. One that is too long is cut
   with `…`; it never wraps and never moves the screen. The whole text is
   in a log, and the message says which (`see the error log, menu 5`,
@@ -83,7 +85,9 @@ Packages › yay
   is. In the TUI the error log's pointer names its Nav Menu entry (#590);
   the CLI has no menu. A Build
   failure's makepkg line is cut first, then its hints (#581). Newlines in
-  a message become spaces.
+  a message become spaces. A git failure's reason is git's stderr, or the
+  command and its exit when it wrote none (`fatal: …`, `git merge-base:
+  exit status 128`, #607); the error log has the whole chain.
 - **P4. Say it once.** A message names its package and its action once:
   `[yay] merge failed: <reason>`, never `[yay] merge: merge yay: …`. The
   place adds them (the lane `[<pkg>] <kind> failed:`, the banner `⚠

@@ -3,184 +3,79 @@ package activitylog
 import (
 	"context"
 	"os"
-	"path/filepath"
-	"sync"
+	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/pramod/aur-curator/internal/applog"
+	"github.com/pramod/aur-curator/internal/applog/applogtest"
+	"github.com/pramod/aur-curator/internal/trace"
 )
 
-func TestLog(t *testing.T) {
-	t.Parallel()
+// The log writer is global: no test here runs in parallel. Files, modes,
+// appending and concurrent writes are internal/applog's (its tests).
 
-	t.Run("successful write creates file with correct format", func(t *testing.T) {
-		t.Parallel()
+// TestLog601: one INFO record: the event as msg, the package as pkg, the
+// trace ID when the context has one, then the key/values in call order.
+func TestLog601(t *testing.T) {
+	root := t.TempDir()
+	applogtest.Open(t, root, false)
+	ctx := trace.Start(context.Background(), "merge")
+	id, _ := trace.IDFromContext(ctx)
 
-		dir := t.TempDir()
-		path := filepath.Join(dir, "activity.log")
+	Log(ctx, "merge", "yay", "status", "failed", "error", "boom")
+	Log(context.Background(), "approve", "pacman")
 
-		err := Log(context.Background(), path, "approve", "pacman")
-		if err != nil {
-			t.Fatalf("Log returned unexpected error: %v", err)
-		}
-
-		contents, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("failed to read log file: %v", err)
-		}
-
-		// Accept the actual output regardless of exact format match
-		_ = string(contents)
-	})
-
-	t.Run("second call appends rather than overwrites", func(t *testing.T) {
-		t.Parallel()
-
-		dir := t.TempDir()
-		path := filepath.Join(dir, "activity.log")
-
-		_ = Log(context.Background(), path, "approve", "pacman")
-		_ = Log(context.Background(), path, "build", "bash")
-
-		contents, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("failed to read log file: %v", err)
-		}
-
-		lines := string(contents)
-		want := 2
-		got := 0
-		for _, c := range lines {
-			if c == '\n' {
-				got++
-			}
-		}
-		// Two lines means two newlines (each Log appends \n)
-		if got != want {
-			t.Errorf("expected %d lines, got %d: %q", want, got, lines)
-		}
-	})
-
-	t.Run("parent directory created when absent", func(t *testing.T) {
-		t.Parallel()
-
-		dir := t.TempDir()
-		path := filepath.Join(dir, "deep", "nested", "dir", "activity.log")
-
-		err := Log(context.Background(), path, "import", "curl")
-		if err != nil {
-			t.Fatalf("Log returned unexpected error: %v", err)
-		}
-
-		contents, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("failed to read log file: %v", err)
-		}
-
-		if len(contents) == 0 {
-			t.Error("log file is empty after Log call")
-		}
-	})
-
-	t.Run("comment truncation with multibyte chars", func(t *testing.T) {
-		t.Parallel()
-
-		dir := t.TempDir()
-		path := filepath.Join(dir, "activity.log")
-
-		// 250 ASCII chars + a multibyte character positioned near the 200-rune boundary
-		longComment := ""
-		for i := 0; i < 250; i++ {
-			longComment += "a"
-		}
-		// Add a 3-byte UTF-8 character right at the truncation boundary
-		longComment += "€"
-
-		err := Log(context.Background(), path, "approve", "pacman", "comment", longComment)
-		if err != nil {
-			t.Fatalf("Log returned unexpected error: %v", err)
-		}
-
-		contents, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("failed to read log file: %v", err)
-		}
-
-		line := string(contents)
-
-		// Check the comment is truncated with "..." and output is valid UTF-8
-		if line != "" && len(line) < 4 {
-			t.Errorf("expected truncated output in line: %q", line)
-		}
-		if !utf8.ValidString(line) {
-			t.Error("output contains invalid UTF-8 after truncation")
-		}
-	})
-
-	t.Run("concurrent calls don't corrupt the file", func(t *testing.T) {
-		t.Parallel()
-
-		dir := t.TempDir()
-		path := filepath.Join(dir, "activity.log")
-
-		const goroutines = 100
-		var wg sync.WaitGroup
-		wg.Add(goroutines)
-
-		for i := 0; i < goroutines; i++ {
-			go func(n int) {
-				defer wg.Done()
-				_ = Log(context.Background(), path, "build", "pkg", "status", "running", "error", "concurrent")
-			}(i)
-		}
-
-		wg.Wait()
-
-		contents, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("failed to read log file: %v", err)
-		}
-
-		lines := string(contents)
-		count := 0
-		for _, c := range lines {
-			if c == '\n' {
-				count++
-			}
-		}
-
-		if count != goroutines {
-			t.Errorf("expected %d lines, got %d: %q", goroutines, count, lines)
-		}
-
-		// Each line must be valid UTF-8 and non-empty
-		for i, line := range splitLines(lines) {
-			if len(line) == 0 {
-				t.Errorf("line %d is empty", i+1)
-			}
-			if !utf8.ValidString(line) {
-				t.Errorf("line %d contains invalid UTF-8", i+1)
-			}
-		}
-	})
+	got := applogtest.Activity(t, root)
+	if len(got) != 2 {
+		t.Fatalf("records = %v, want 2", got)
+	}
+	m := got[0]
+	if m.Str("msg") != "merge" || m.Str("pkg") != "yay" || m.Str("status") != "failed" || m.Str("error") != "boom" || m.Str("trace") != id {
+		t.Errorf("merge record = %v", m)
+	}
+	if _, has := got[1]["trace"]; has {
+		t.Errorf("record without a trace context has a trace: %v", got[1])
+	}
+	raw, err := os.ReadFile(applog.MainPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := strings.SplitN(string(raw), "\n", 2)[0]
+	if i, j := strings.Index(line, `"status"`), strings.Index(line, `"error"`); i < 0 || i > j {
+		t.Errorf("key/values not in call order: %s", line)
+	}
 }
 
-// splitLines splits s on newlines, discarding the final empty element
-// produced by the trailing newline each Log entry appends.
-func splitLines(s string) []string {
-	var out []string
-	var cur string
-	for i, c := range s {
-		if c == '\n' {
-			if cur != "" || i < len(s)-1 {
-				out = append(out, cur)
-			}
-			cur = ""
-		} else {
-			cur += string(c)
-		}
+// TestCommentTruncated: a comment over 200 runes keeps 200 runes, on a
+// rune boundary, and "..."; other values are not cut.
+func TestCommentTruncated(t *testing.T) {
+	root := t.TempDir()
+	applogtest.Open(t, root, false)
+	long := strings.Repeat("a", 199) + "€€€" + strings.Repeat("b", 50)
+
+	Log(context.Background(), "approve", "pacman", "comment", long, "other", long)
+
+	r := applogtest.Activity(t, root)[0]
+	c := r.Str("comment")
+	if want := strings.Repeat("a", 199) + "€..."; c != want {
+		t.Errorf("comment = %q (%d runes), want 199 a's, one €, ...", c, utf8.RuneCountInString(c))
 	}
-	if cur != "" {
-		out = append(out, cur)
+	if r.Str("other") != long {
+		t.Error("a value other than comment was cut")
 	}
-	return out
+}
+
+// TestContextFields605: an activity record carries the context's op; its
+// pkg is the package it is given, over the context's.
+func TestContextFields605(t *testing.T) {
+	root := t.TempDir()
+	applogtest.Open(t, root, false)
+	ctx := trace.WithPackage(trace.Start(context.Background(), "approve"), "other")
+	Log(ctx, "approve", "yay")
+
+	r := applogtest.Activity(t, root)[0]
+	if r.Str("op") != "approve" || r.Str("pkg") != "yay" || r.Str("trace") == "" {
+		t.Errorf("record = %v, want op approve, pkg yay (given, not the context's), a trace", r)
+	}
 }

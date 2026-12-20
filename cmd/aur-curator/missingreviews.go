@@ -32,28 +32,30 @@ type missingReviewCreator interface {
 // Fetch is saving. During a session, only Fetch creates a missing review
 // (workflow.md T2). A review that exists but cannot be read is left alone;
 // the Dashboard reports it when it loads the package.
-func createMissingReviews(cfg domain.WorkspaceConfig, pkgCatalog catalog.PackageCatalog, reviews missingReviewCreator) string {
+func createMissingReviews(pkgCatalog catalog.PackageCatalog, reviews missingReviewCreator) string {
 	ctx := trace.Start(context.Background(), "create-missing-reviews")
 	// Rejected names are not packages; the Dashboard reports them (#504).
 	pkgs, _, err := pkgCatalog.Packages(ctx)
 	if err != nil {
-		_ = errorlog.Log(ctx, cfg.RootPath, "review", fmt.Sprintf("list packages: %v", err))
+		errorlog.Error(ctx, "review", "packages not listed", err)
 		return fmt.Sprintf("Could not check for missing reviews: %v", err)
 	}
 
 	var created, failed []string
 	for _, pkg := range pkgs {
+		ctx := trace.WithPackage(ctx, pkg) // #605
 		_, err := reviews.GetReview(ctx, pkg)
 		if !errors.Is(err, domain.ErrNotFound) {
 			continue
 		}
-		if err := createReview(ctx, reviews, pkg); err != nil {
+		r, err := createReview(ctx, reviews, pkg)
+		if err != nil {
 			failed = append(failed, string(pkg))
-			_ = errorlog.Log(ctx, cfg.RootPath, "review", fmt.Sprintf("create the missing review for %q: %v", pkg, err))
+			errorlog.Error(ctx, "review", "missing review not created", err)
 			continue
 		}
 		created = append(created, string(pkg))
-		_ = aurlog.Log(ctx, cfg.ActivityLogPath, "review", string(pkg), "status", "created")
+		aurlog.Log(ctx, "review", string(pkg), "review", string(r.ID), "commit", r.UpstreamCommit)
 	}
 
 	notice := missingReviewsNotice(created, failed)
@@ -63,11 +65,10 @@ func createMissingReviews(cfg domain.WorkspaceConfig, pkgCatalog catalog.Package
 
 // createReview creates pkg's review under its own git timeout, as import
 // does.
-func createReview(ctx context.Context, reviews missingReviewCreator, pkg domain.PackageName) error {
+func createReview(ctx context.Context, reviews missingReviewCreator, pkg domain.PackageName) (*domain.Review, error) {
 	gitCtx, cancel := git.GitTimeoutCtx(ctx)
 	defer cancel()
-	_, err := reviews.EnsureReview(gitCtx, pkg)
-	return err
+	return reviews.EnsureReview(gitCtx, pkg)
 }
 
 // missingReviewsNotice is the startup notice for createMissingReviews:

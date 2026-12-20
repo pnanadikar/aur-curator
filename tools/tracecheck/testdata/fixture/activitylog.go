@@ -8,8 +8,9 @@ import (
 
 type fakeActivitylogCtx context.Context
 
-func activitylogCalls(ctx fakeActivitylogCtx, path string, kv []string) {
-	aurlog.Log(ctx, path, "import", "pkg", "status", "success")             // well-formed
-	aurlog.Log(ctx, path, "import", "pkg", "status", "fail", "ACTIVITYLOG") // odd: bare label
-	aurlog.Log(ctx, path, "import", "pkg", kv...)                           // spread: skipped
+func activitylogCalls(ctx fakeActivitylogCtx, kv []string) {
+	aurlog.Log(ctx, "import", "pkg", "status", "success")             // well-formed
+	aurlog.Log(ctx, "import", "pkg", "status", "fail", "ACTIVITYLOG") // odd: bare label
+	aurlog.Log(ctx, "import", "pkg", kv...)                           // spread: skipped
+	aurlog.Log(ctx, "import", "pkg", "pkg", "RESERVED_PKG")           // "pkg" is the record's
 }

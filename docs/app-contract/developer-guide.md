@@ -49,21 +49,25 @@ what they use through constructors.
 ```text
 sandbox-exec | sandbox-probe             hidden first argument: the in-sandbox helper (§ Sandbox); no config, no lock
 config.Load(path)                        WorkspaceConfig (plain function, no provider interface)
-  → trace / debug sinks                  --trace, --debug-log, AUR_CURATOR_TRACE, AUR_CURATOR_DEBUG
+  → workspace lock                       every command and the TUI (#601: taken in main)
+  → applog.Open(root, debug log)         rotate, then open (domain.md § Workspace → Logs); the debug
+                                         log when --debug or AUR_CURATOR_DEBUG=1 (#510)
   → catalog.NewFilesystemCatalog(root)
   → git.NewGiteaForge(baseURL, org, token)
-  → git.New(catalog, ExecRunner{}, forge, root)
+  → git.New(catalog, ExecRunner{}, forge)
   → command:
-       TUI       lock → NewDependencies → recover interrupted builds → create missing reviews (#547) → ui.NewApp → tea.Program
-       import    lock → provider.Import → NewDependencies → EnsureReview [→ RunAnalyzers]
-       remove    lock → NewDependencies → confirm → forge + stores + files
-       check     lock → NewDependencies → consistency checks (4: sandbox self-test)
-       update    lock → NewDependencies → AUR check → prompts → FetchAndReview
-       outdated  lock → review store → AUR check → print the stale packages
+       TUI       NewDependencies → recover interrupted builds → create missing reviews (#547) → ui.NewApp → tea.Program
+       import    provider.Import → NewDependencies → EnsureReview [→ RunAnalyzers]
+       remove    NewDependencies → confirm → forge + stores + files
+       check     NewDependencies → consistency checks (4: sandbox self-test)
+       update    NewDependencies → AUR check → prompts → FetchAndReview
+       outdated  review store → AUR check → print the stale packages
 ```
 
-Every command takes `<rootPath>/.aur-curator/workspace.lock` first: one
-running aur-curator per workspace.
+`main` takes `<rootPath>/.aur-curator/workspace.lock` for every command
+before anything else touches the workspace: one running aur-curator per
+workspace. The logs open after it, so a process the lock refuses never
+rotates the running one's logs (#601).
 
 ### What `NewDependencies` builds
 
@@ -75,7 +79,7 @@ running aur-curator per workspace.
 | `Analyzers` | `analyzer.New()` | no analyzer settings |
 | `Policy` | `policy.NewEngine(domain.PolicyConfig{}, policy.WithUnmappedHook(…))` | no user overrides are loaded yet; the hook writes an unmapped finding category to the error log (#475) |
 | `Reviews` | `*review.Engine` | concrete type |
-| `Builder` | `build.NewMakepkgBuilder(build.SandboxPaths{…})`: `rootPath`, `repositoryPath`, the config file path (absolute), `activityLogPath`, this binary (`os.Executable()`, symlinks resolved) and the home directory | always makepkg in the bubblewrap sandbox (§ Sandbox, #496); `config.Load` accepts no other `builderBackend` (#408). `main` passes the config file path, which nothing else in `deps` needs |
+| `Builder` | `build.NewMakepkgBuilder(build.SandboxPaths{…})`: `rootPath`, `repositoryPath`, the config file path (absolute), this binary (`os.Executable()`, symlinks resolved) and the home directory | always makepkg in the bubblewrap sandbox (§ Sandbox, #496); `config.Load` accepts no other `builderBackend` (#408). `main` passes the config file path, which nothing else in `deps` needs |
 | `BuildEngine` | `*build.Engine` (builder, build and artifact stores, Git, paths) | concrete type; screens reach the stores through it too |
 | `Repo` | `domain.PackageRepository{Location: repositoryPath}` | |
 | `Publisher` | `publish.NewPublisher(...)` | |
@@ -207,9 +211,10 @@ warning rows go through `widgets.FitLine`, which cuts with `…` and keeps
 a pointer such as `(see the error log, menu 5)`. A failed lane and a banner add
 the package and the kind; the error under them names neither (P4).
 `widgets.FailureReason` gives the text they show: an error with a
-`Reason()` (makepkg's, `domain.md` § Build) gives its own short form,
-any other its whole text on one line. The error log always gets the
-whole error.
+`Reason()` gives its own short form (makepkg's, `domain.md` § Build;
+git's, its stderr, or the command and its exit when it wrote none,
+#607), any other its whole text on one line. The error log always gets
+the whole error (`err`), and its `cause`.
 
 ---
 
@@ -240,10 +245,15 @@ Review, which is a focused task that ends in a decision and is left with
 `Esc`. `5` and `6` open a log in the pager, not a screen, so they go into
 no history (#590): the screen sends `OpenErrorLogMsg` or
 `OpenActivityLogMsg`, and the App, which has the paths, returns
-`screens.OpenLog`. That command reads the log (missing or empty: a
-toast, no pager), writes it through `sanitize.Escape` to a private temp
-file named `….log` and opens that, as `v` does (`tui-review.md` § Your
-Own Tools). The Build confirmation flow (local commits, dirty tree, rebuild,
+`screens.OpenLog` with the view (`logview.Errors` for `5`,
+`logview.Activity` for `6`, #611). That command reads `aur-curator.log`
+and its rotated copies, has `internal/logview` turn them into the view's
+text (`tui-dashboard-wireframe.md` § 1: the records of its levels,
+newest first, one line each, every value Go-quoted, then
+`sanitize.Escape`), and writes that to a private temp file named
+`….log` and opens it, as `v` does (`tui-review.md` § Your Own Tools). A
+view with no record is a toast, and no pager. `internal/logview` is
+pure: bytes in, text out; the reading is `OpenLog`'s. The Build confirmation flow (local commits, dirty tree, rebuild,
 `workflow.md`) is one shared component, `BuildGate`, used by both the
 Dashboard and Package Details.
 
@@ -316,8 +326,8 @@ is queued behind others, a toast shows how many are ahead.
    started, and returns `executeOperation(op)` as a `tea.Cmd`. That Cmd
    only does I/O; it never touches queue state.
 3. The Cmd returns a Completed, Failed or Cancelled message. App clears the
-   active operation, updates the lane (Failed also writes `errors.log`;
-   Cancelled writes the activity log), then calls `drainQueueCmd` again.
+   active operation, updates the lane (Failed also writes the error log;
+   Cancelled writes the debug log only, #609), then calls `drainQueueCmd` again.
 4. `Ctrl+T` calls the active operation's cancel function; the operation
    returns `OperationCancelledMsg` — Fetch, Analyze, Merge and Build map an
    error matching `context.Canceled` to it, not to `OperationFailedMsg`
@@ -339,8 +349,8 @@ App runs them too, under one rule: one writer per package (#545,
   Review screen handles it as it handles a failed save (#554). A
   decision `RecordDecision` refuses because the review changed (#399)
   is different: that save started, so it ends with `DecisionSavedMsg`.
-  Every save that fails, refused or not, is written to the activity log
-  and the error log by `recordDecisionCmd`; the Review screen stays open
+  Every save that fails, refused or not, is written to the error log by
+  `recordDecisionCmd` (a failure is not activity, #609); the Review screen stays open
   and shows it as its banner (#582). A `DecisionRefusedMsg` is shown the
   same way but not logged: nothing failed.
   `requestDecision` holds a decision whose package has the
@@ -425,8 +435,12 @@ state is *unknown*, with the failed read as its reason ("could not read
 the review", "could not check merge state", "could not read master
 HEAD", "could not read the last build"). Unknown is a display, not a
 lifecycle state, and nothing is stored. A read the state does not use
-(HEAD with a Pending review, say) does not make it unknown. Each failed
-read is written to `errors.log` once per load.
+(HEAD with a Pending review, say) does not make it unknown. A failed
+read is written to the error log when a load first sees it for the
+package and again when it changes: the App keeps each package's last
+logged failure (in memory, per process), a load with the same failure
+writes it to the debug log only, and a clean load clears it (#607). It
+is on screen on every load (below).
 
 ### Availability
 
@@ -648,11 +662,15 @@ The only backend is JSON files under a single workspace-level root,
 │   ├── build.log            build output log
 │   ├── work/                disposable build checkout (see git-command-walkthrough.md)
 │   └── *.pkg.tar.zst        built package files
-├── activity.log             always-on lifecycle log
-├── errors.log               always-on failure log
-├── trace.log                when tracing is on
+├── aur-curator.log          always: the activity record (INFO) and the error log (WARN, ERROR), JSON lines
+├── aur-curator.log.N.gz     rotated copies, N = 1 (newest) to 3
+├── debug.log                when the debug log is on: every record, DEBUG included
+├── debug.log.N.gz           rotated copies, N = 1 (newest) to 3
 └── workspace.lock           one running aur-curator per workspace
 ```
+
+The logs before #601 (`errors.log`, `activity.log`, `trace.log`) are left
+in place; nothing writes or reads them.
 
 Store records are keyed differently: reviews and builds by package name,
 artifacts by artifact ID (found by package through `Artifact.PackageName`,

@@ -3,12 +3,12 @@ package pkgstate
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/pramod/aur-curator/internal/applog/applogtest"
 	"github.com/pramod/aur-curator/internal/domain"
 )
 
@@ -50,29 +50,37 @@ func newFixture(t *testing.T) *fixture {
 				commitHead:     pkgbuild("1.1", "2"),
 			},
 		},
-		root: t.TempDir(),
+		root: openLog(t),
 	}
 }
 
+// openLog is a fresh workspace root with the log writer open on it. The
+// writer is global: these tests do not run in parallel.
+func openLog(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	applogtest.Open(t, root, false)
+	return root
+}
+
 func (f *fixture) sources() Sources {
-	return Sources{Reviews: f.reviews, Builds: f.builds, Git: f.git, RootPath: f.root}
+	return Sources{Reviews: f.reviews, Builds: f.builds, Git: f.git}
 }
 
 func (f *fixture) load() Snapshot {
 	return Load(context.Background(), f.sources(), "yay")
 }
 
-// errorLogLines returns the lines of the workspace's error log.
+// errorLogLines returns the workspace's error log, one "[source] msg"
+// line per ERROR record (#601). The writer must be open on root
+// (newFixture opens it).
 func errorLogLines(t *testing.T, root string) []string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if errors.Is(err, os.ErrNotExist) {
+	text := applogtest.Text(applogtest.Errors(t, root))
+	if text == "" {
 		return nil
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	return strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+	return strings.Split(strings.TrimRight(text, "\n"), "\n")
 }
 
 // values returns s without its errors, and the reads that failed, so two
@@ -211,13 +219,7 @@ func TestLoadOneFailingRead(t *testing.T) {
 				t.Errorf("git calls = %v, want %v", f.git.calls, tt.calls)
 			}
 
-			lines := errorLogLines(t, f.root)
-			if len(lines) != 1 {
-				t.Fatalf("error log has %d lines, want 1: %q", len(lines), lines)
-			}
-			if !strings.Contains(lines[0], `"yay"`) || !strings.Contains(lines[0], tt.read.String()+": ") || !strings.Contains(lines[0], "boom") {
-				t.Errorf("error log line %q does not name the package, the read and the error", lines[0])
-			}
+			checkFailureRecord(t, f.root, got, []string{tt.read.String()}, "boom")
 		})
 	}
 }
@@ -266,8 +268,8 @@ func TestLoadNoReviewedCommitSkipsMergeCheck(t *testing.T) {
 }
 
 func TestLoadNilSourcesAreFailedReads(t *testing.T) {
-	root := t.TempDir()
-	got := Load(context.Background(), Sources{RootPath: root}, "yay")
+	root := openLog(t)
+	got := Load(context.Background(), Sources{}, "yay")
 
 	_, failed := values(got)
 	want := []Read{ReadReview, ReadHead, ReadLastSuccess, ReadLatest, ReadCommitsBehind, ReadLocalCommits}
@@ -279,8 +281,37 @@ func TestLoadNilSourcesAreFailedReads(t *testing.T) {
 			t.Errorf("%v error = %v, want ErrNotConfigured", f.Read, f.Err)
 		}
 	}
-	if lines := errorLogLines(t, root); len(lines) != 1 {
-		t.Errorf("error log has %d lines, want 1: %q", len(lines), lines)
+	reads := make([]string, len(want))
+	for i, r := range want {
+		reads[i] = r.String()
+	}
+	checkFailureRecord(t, root, got, reads, ErrNotConfigured.Error())
+}
+
+// checkFailureRecord: Load wrote no error record; LogFailures writes one,
+// naming the package, the failed reads and the cause, with each read's
+// error in err (#607).
+func checkFailureRecord(t *testing.T, root string, s Snapshot, reads []string, cause string) {
+	t.Helper()
+	if lines := errorLogLines(t, root); len(lines) != 0 {
+		t.Fatalf("Load wrote the error log: %q", lines)
+	}
+	LogFailures(context.Background(), s)
+	recs := applogtest.Errors(t, root)
+	if len(recs) != 1 {
+		t.Fatalf("records = %v, want one", recs)
+	}
+	r := recs[0]
+	if r.Str("pkg") != "yay" || r.Str("msg") != "state not read" || r.Str("cause") != cause {
+		t.Errorf("record = %v, want pkg yay, msg \"state not read\", cause %q", r, cause)
+	}
+	if got := fmt.Sprint(r["failed"]); got != fmt.Sprint(reads) {
+		t.Errorf("failed = %s, want %v", got, reads)
+	}
+	for _, read := range reads {
+		if !strings.Contains(r.Str("err"), read+": ") {
+			t.Errorf("err %q lacks %q", r.Str("err"), read+": ")
+		}
 	}
 }
 

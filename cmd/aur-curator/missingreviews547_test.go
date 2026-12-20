@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pramod/aur-curator/internal/applog/applogtest"
 	"github.com/pramod/aur-curator/internal/catalog"
 	"github.com/pramod/aur-curator/internal/domain"
 )
@@ -36,7 +37,7 @@ func (f *fakeReviews547) EnsureReview(_ context.Context, pkg domain.PackageName)
 	if f.fail[pkg] {
 		return nil, errors.New("git diff failed")
 	}
-	return &domain.Review{PackageName: pkg}, nil
+	return &domain.Review{ID: domain.ReviewID(pkg) + "@c1", PackageName: pkg, UpstreamCommit: "c1"}, nil
 }
 
 // errCatalog547 fails every listing.
@@ -56,17 +57,8 @@ func workspace547(t *testing.T, dirs ...string) domain.WorkspaceConfig {
 			t.Fatal(err)
 		}
 	}
-	return domain.WorkspaceConfig{RootPath: root, ActivityLogPath: filepath.Join(root, "activity.log")}
-}
-
-// readLog547 returns the file's content, or "" if it does not exist.
-func readLog547(t *testing.T, path string) string {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		t.Fatal(err)
-	}
-	return string(data)
+	applogtest.Open(t, root, false) // the log writer is global: not parallel
+	return domain.WorkspaceConfig{RootPath: root}
 }
 
 // TestCreateMissingReviews547: only packages with no review get one; an
@@ -80,7 +72,7 @@ func TestCreateMissingReviews547(t *testing.T) {
 		unreadable: map[domain.PackageName]bool{"unreadable": true},
 		fail:       map[domain.PackageName]bool{"failing": true},
 	}
-	notice := createMissingReviews(cfg, catalog.NewFilesystemCatalog(cfg.RootPath), reviews)
+	notice := createMissingReviews(catalog.NewFilesystemCatalog(cfg.RootPath), reviews)
 
 	got := map[domain.PackageName]bool{}
 	for _, p := range reviews.ensured {
@@ -94,10 +86,10 @@ func TestCreateMissingReviews547(t *testing.T) {
 			t.Errorf("notice %q lacks %q", notice, want)
 		}
 	}
-	if activity := readLog547(t, cfg.ActivityLogPath); !strings.Contains(activity, "missing") || strings.Contains(activity, "failing") {
+	if activity := applogtest.Text(applogtest.Activity(t, cfg.RootPath)); !strings.Contains(activity, "missing") || strings.Contains(activity, "failing") {
 		t.Errorf("activity log %q: want an entry for missing only", activity)
 	}
-	if errs := readLog547(t, filepath.Join(cfg.RootPath, ".aur-curator", "errors.log")); !strings.Contains(errs, `"failing"`) {
+	if errs := applogtest.Text(applogtest.Errors(t, cfg.RootPath)); !strings.Contains(errs, "[review] missing review not created ") || !strings.Contains(errs, " pkg=failing") {
 		t.Errorf("error log %q lacks the failure for failing", errs)
 	}
 }
@@ -107,7 +99,7 @@ func TestCreateMissingReviews547(t *testing.T) {
 func TestCreateMissingReviewsNothingMissing547(t *testing.T) {
 	cfg := workspace547(t, "yay", "paru")
 	reviews := &fakeReviews547{have: map[domain.PackageName]bool{"yay": true, "paru": true}}
-	if notice := createMissingReviews(cfg, catalog.NewFilesystemCatalog(cfg.RootPath), reviews); notice != "" {
+	if notice := createMissingReviews(catalog.NewFilesystemCatalog(cfg.RootPath), reviews); notice != "" {
 		t.Errorf("notice %q, want none", notice)
 	}
 	if len(reviews.ensured) != 0 {
@@ -120,11 +112,11 @@ func TestCreateMissingReviewsNothingMissing547(t *testing.T) {
 func TestCreateMissingReviewsCatalogFails547(t *testing.T) {
 	cfg := workspace547(t)
 	reviews := &fakeReviews547{}
-	notice := createMissingReviews(cfg, errCatalog547{}, reviews)
+	notice := createMissingReviews(errCatalog547{}, reviews)
 	if !strings.Contains(notice, "Could not check for missing reviews") {
 		t.Errorf("notice %q, want the catalog failure", notice)
 	}
-	if errs := readLog547(t, filepath.Join(cfg.RootPath, ".aur-curator", "errors.log")); !strings.Contains(errs, "list packages") {
+	if errs := applogtest.Text(applogtest.Errors(t, cfg.RootPath)); !strings.Contains(errs, "[review] packages not listed ") {
 		t.Errorf("error log %q lacks the catalog failure", errs)
 	}
 	if len(reviews.ensured) != 0 {

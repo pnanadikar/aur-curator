@@ -33,13 +33,29 @@ type MakepkgError struct {
 	Hints  []Hint
 }
 
-// Error is the whole failure, for the logs.
+// Error is the whole failure, for the logs: what failed, makepkg's exit
+// and its stderr. The hints are not part of it: a hint is a possibility,
+// not the cause, and the record carries it as "hint" (LogFields, #607).
 func (e *MakepkgError) Error() string {
-	var tail strings.Builder
-	for _, h := range e.Hints {
-		tail.WriteString("; " + h.Full)
+	return fmt.Sprintf("%s: %v: %s", e.Failed, e.Err, sanitize.ForMessage(e.Stderr))
+}
+
+// Cause is makepkg's last "==> ERROR:" line, the record's "cause"
+// (errorlog.Causer, #607); with none, its last stderr line that says
+// something.
+func (e *MakepkgError) Cause() string { return errorLine(e.Stderr) }
+
+// LogFields is the hints' full forms, as "hint" (errorlog.Fielder,
+// #607): none when there are none.
+func (e *MakepkgError) LogFields() []any {
+	if len(e.Hints) == 0 {
+		return nil
 	}
-	return fmt.Sprintf("%s: %v: %s%s", e.Failed, e.Err, sanitize.ForMessage(e.Stderr), tail.String())
+	full := make([]string, len(e.Hints))
+	for i, h := range e.Hints {
+		full[i] = h.Full
+	}
+	return []any{"hint", strings.Join(full, "; ")}
 }
 
 // Unwrap returns makepkg's exit error.

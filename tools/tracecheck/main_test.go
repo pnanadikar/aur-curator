@@ -10,8 +10,8 @@ import (
 
 // TestScanFixture checks the scanner against testdata/fixture, which holds
 // well-formed calls, malformed calls, spread calls, an aliased import,
-// activitylog.Log and procgroup.Run fixtures, and a non-matching Log method
-// as a decoy.
+// activitylog.Log and procgroup.Run fixtures, a non-matching Log method
+// as a decoy, reserved keys and an import of log/slog (#601).
 func TestScanFixture(t *testing.T) {
 	t.Parallel()
 
@@ -21,22 +21,25 @@ func TestScanFixture(t *testing.T) {
 		t.Fatalf("scan: %v", err)
 	}
 
-	// well-formed + malformed + spread + aliased + activitylog + procgroup;
-	// the decoy is not counted.
-	if total != 9 {
-		t.Errorf("total = %d, want 9", total)
+	// well-formed + malformed + spread + aliased + activitylog + procgroup
+	// + reserved; the decoy is not counted.
+	if total != 18 {
+		t.Errorf("total = %d, want 18", total)
 	}
-	if bad != 4 {
-		t.Errorf("bad = %d, want 4\noutput:\n%s", bad, out.String())
+	// 5 odd, 6 reserved keys (op and pkg since #605, an error record's
+	// cause and err since #607), 1 log/slog import.
+	if bad != 12 {
+		t.Errorf("bad = %d, want 12\noutput:\n%s", bad, out.String())
 	}
 
 	report := out.String()
-	for _, want := range []string{"LABEL_PLAIN", "LABEL_ALIASED", "ACTIVITYLOG", "PROCGROUP"} {
+	for _, want := range []string{"LABEL_PLAIN", "LABEL_ALIASED", "ACTIVITYLOG", "PROCGROUP",
+		"RESERVED_PKG", "RESERVED_MSG", "RESERVED_OP", "RESERVED_PKG_TRACE", "RESERVED_CAUSE", "RESERVED_ERR", "ODD_WARN", "slogimport.go: imports log/slog"} {
 		if !strings.Contains(report, want) {
 			t.Errorf("report missing malformed call %q\noutput:\n%s", want, report)
 		}
 	}
-	for _, unwanted := range []string{`"pkg", "yay"`, "kv...", `"odd"`} {
+	for _, unwanted := range []string{`"name", "yay"`, "kv...", `"odd"`, `"kind", "fine"`} {
 		if strings.Contains(report, unwanted) {
 			t.Errorf("report flags a call it should not: %q\noutput:\n%s", unwanted, report)
 		}

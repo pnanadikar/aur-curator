@@ -2,8 +2,6 @@ package ui
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -14,7 +12,7 @@ import (
 // TestToolDoneFailureToastsAndLogs: a failed tool's last stderr line is
 // the toast; the error log keeps the whole of it (#488).
 func TestToolDoneFailureToastsAndLogs(t *testing.T) {
-	root := t.TempDir()
+	root := openLog601(t)
 	a := App{deps: Dependencies{Config: domain.WorkspaceConfig{RootPath: root}}}
 
 	m, cmd := a.toolDone(msgs.ToolDoneMsg{
@@ -25,13 +23,10 @@ func TestToolDoneFailureToastsAndLogs(t *testing.T) {
 	if got.toast != "Diff tool failed: No known diff tool is available." || cmd == nil {
 		t.Errorf("toast %q, cmd %v", got.toast, cmd)
 	}
-	log, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	log := errorLog601(t, root)
 	for _, want := range []string{"[tool]", `Diff tool for "foo"`, "exit status 128", "diff.tool' is not configured"} {
-		if !strings.Contains(string(log), want) {
-			t.Errorf("errors.log misses %q:\n%s", want, log)
+		if !strings.Contains(log, want) {
+			t.Errorf("error log misses %q:\n%s", want, log)
 		}
 	}
 }
@@ -47,32 +42,30 @@ func TestToolDoneFailureWithoutStderr(t *testing.T) {
 
 // TestToolDoneSuccessIsSilent: a tool that exited cleanly needs nothing.
 func TestToolDoneSuccessIsSilent(t *testing.T) {
-	root := t.TempDir()
+	root := openLog601(t)
 	a := App{deps: Dependencies{Config: domain.WorkspaceConfig{RootPath: root}}}
 	m, cmd := a.toolDone(msgs.ToolDoneMsg{What: "Pager", Pkg: "foo", Stderr: "chatter"})
 	if m.(App).toast != "" || cmd != nil {
 		t.Errorf("toast %q, cmd %v", m.(App).toast, cmd)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".aur-curator", "errors.log")); !os.IsNotExist(err) {
-		t.Error("errors.log written for a successful tool")
+	if log := errorLog601(t, root); log != "" {
+		t.Errorf("error log written for a successful tool:\n%s", log)
 	}
 }
 
 // A tool opened for no package (a log from the Nav Menu) is logged
 // without `for ""` (#590).
 func TestToolDoneWithoutPackage590(t *testing.T) {
-	root := t.TempDir()
+	root := openLog601(t)
 	a := App{deps: Dependencies{Config: domain.WorkspaceConfig{RootPath: root}}}
 
 	m, _ := a.toolDone(msgs.ToolDoneMsg{What: "Opening the error log", Err: errors.New("read x: is a directory")})
 	if got := m.(App).toast; got != "Opening the error log failed: read x: is a directory" {
 		t.Errorf("toast %q", got)
 	}
-	log, err := os.ReadFile(filepath.Join(root, ".aur-curator", "errors.log"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(log), "[tool] Opening the error log: read x: is a directory") || strings.Contains(string(log), `for ""`) {
-		t.Errorf("errors.log:\n%s", log)
+	log := errorLog601(t, root)
+	if !strings.Contains(log, "[tool] Opening the error log failed ") || !strings.Contains(log, " err=read x: is a directory") ||
+		strings.Contains(log, `for ""`) {
+		t.Errorf("error log:\n%s", log)
 	}
 }

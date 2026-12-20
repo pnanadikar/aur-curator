@@ -239,9 +239,7 @@ func TestCheckRepository(t *testing.T) {
 			}
 			bs, as := tc.bs()
 			pkgs := []domain.PackageName{"duplicati-bin", "pfetch", "never-built"}
-			logPath := filepath.Join(t.TempDir(), "activity.log")
-
-			got := checkRepository(context.Background(), logPath, repo, "custom.db.tar.gz", bs, as, pkgs)
+			got := checkRepository(context.Background(), repo, "custom.db.tar.gz", bs, as, pkgs)
 
 			if got.fileProblems != tc.want.fileProblems || got.notMarked != tc.want.notMarked || got.notInRepo != tc.want.notInRepo {
 				t.Errorf("counts file=%d notMarked=%d notInRepo=%d, want %d/%d/%d; findings: %q",

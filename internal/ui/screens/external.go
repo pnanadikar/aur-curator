@@ -2,10 +2,12 @@ package screens
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -14,7 +16,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/pramod/aur-curator/internal/domain"
-	"github.com/pramod/aur-curator/internal/sanitize"
+	"github.com/pramod/aur-curator/internal/logview"
 	"github.com/pramod/aur-curator/internal/ui/msgs"
 )
 
@@ -132,29 +134,51 @@ func pageCopy(pkg domain.PackageName, pattern, content string) tea.Msg {
 	return runTool(what, pkg, pagerCmd(path), func() { _ = os.Remove(path) })()
 }
 
-// OpenLog opens the log at path in the pager, from the Nav Menu (#590):
-// name is how messages call it ("error log", "activity log"). The pager
-// gets a copy, not the log: the log holds text from git, makepkg and the
-// AUR, so hidden characters are shown as escapes (sanitize.Escape), as
-// for the review screens' pager (#491). The copy is named "….log", so a
-// pager such as bat can highlight it. A log that does not exist yet or is
-// empty opens no pager: a toast says so. Any other read error is a failed
-// ToolDoneMsg ("Opening the <name>"), which App toasts and logs.
+// OpenLog opens view of the log at path in the pager, from the Nav Menu
+// (#590): name is how messages call it ("error log", "activity log").
+// It reads path and its rotated copies (path.1.gz to .3.gz), and
+// internal/logview turns them into the view: its records, newest first,
+// every value Go-quoted and hidden characters shown as escapes
+// (sanitize.Escape), for the log holds text from git, makepkg and the AUR
+// (#491, #611). The pager gets that text in a copy named "….log", so a
+// pager such as bat can highlight it. A view with nothing in it (no log
+// yet, or no record of its levels) opens no pager: a toast says so. A
+// current file that cannot be read is a failed ToolDoneMsg ("Opening the
+// <name>"), which App toasts and logs; a rotated copy that cannot be read
+// is a line in the view.
 //
 // The returned command does the reading; OpenLog itself does no I/O.
-func OpenLog(name, path string) tea.Cmd {
+func OpenLog(name string, view logview.View, path string) tea.Cmd {
 	return func() tea.Msg {
+		var sources []logview.Source
 		data, err := os.ReadFile(path)
-		if errors.Is(err, fs.ErrNotExist) || (err == nil && len(data) == 0) {
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			return toolFailed("Opening the "+name, "", err)()
+		default:
+			sources = append(sources, logview.Source{Name: filepath.Base(path), Data: data})
+		}
+		for n := 1; n <= rotatedCopies; n++ {
+			rotated := fmt.Sprintf("%s.%d.gz", path, n)
+			data, err := os.ReadFile(rotated)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			sources = append(sources, logview.Source{Name: filepath.Base(rotated), Data: data, Gzip: true, Err: err})
+		}
+		text, lines := logview.Render(view, sources)
+		if lines == 0 {
 			return msgs.ToastMsg{Text: "The " + name + " is empty"}
 		}
-		if err != nil {
-			return toolFailed("Opening the "+name, "", err)()
-		}
 		pattern := "aur-curator-*-" + unsafeNameChars.ReplaceAllString(name, "-") + ".log"
-		return pageCopy("", pattern, sanitize.Escape(string(data)))
+		return pageCopy("", pattern, text)
 	}
 }
+
+// rotatedCopies is how many rotated copies of the log OpenLog reads: as
+// many as applog keeps (domain.md § Workspace → Logs).
+const rotatedCopies = 3
 
 // pagerName is the temp file's name ending for a tab: its label made safe
 // for a file name, with .diff when the tab shows a diff.

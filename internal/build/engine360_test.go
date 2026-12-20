@@ -86,7 +86,8 @@ func TestRunBuildFailureKeepsWorkspace(t *testing.T) {
 	builder := newFakeBuilder("content")
 	builder.failNext = true
 	engine := NewEngine(builder, bstore, jsonstore.NewArtifactStore(paths), &fakeGitProviderForBuild{}, paths)
-	if _, err := engine.RunBuild(context.Background(), "failpkg"); err == nil {
+	_, buildErr := engine.RunBuild(context.Background(), "failpkg")
+	if buildErr == nil {
 		t.Fatal("expected error from failed build")
 	}
 
@@ -95,6 +96,19 @@ func TestRunBuildFailureKeepsWorkspace(t *testing.T) {
 		t.Fatalf("Get: %v", err)
 	}
 	assertKeptAndNoted(t, tmpDir, paths, loaded)
+
+	// The failure's error record names the workspace as "kept"; the
+	// error's text is the failure's own (#607).
+	var kept *WorkspaceKeptError
+	if !errors.As(buildErr, &kept) || kept.Dir != paths.BuildWorkDir(loaded.ID) {
+		t.Fatalf("error %v: want a WorkspaceKeptError for %s", buildErr, paths.BuildWorkDir(loaded.ID))
+	}
+	if f := kept.LogFields(); len(f) != 2 || f[0] != "kept" || f[1] != kept.Dir {
+		t.Errorf("LogFields = %q, want kept %s", f, kept.Dir)
+	}
+	if buildErr.Error() != kept.Err.Error() || strings.Contains(buildErr.Error(), "kept") {
+		t.Errorf("error text %q: want the failure's own, without the workspace", buildErr.Error())
+	}
 }
 
 // TestRunBuildCopyFailureKeepsWorkspace: a failure after makepkg succeeded

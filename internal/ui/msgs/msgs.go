@@ -140,6 +140,10 @@ type SnapshotLoadedMsg struct {
 	Pkg      domain.PackageName
 	Gen      uint64
 	Snapshot pkgstate.Snapshot
+	// TraceCtx is the load's context, its trace and package (#605): the
+	// App logs the snapshot's failures and a dropped load under it
+	// (#607). Nil on a snapshot the App forwards to the screens.
+	TraceCtx context.Context
 }
 
 // MergeRequestedMsg requests a package merge.
@@ -169,7 +173,7 @@ type OperationFailedMsg struct {
 // cancellation. Unlike OperationFailedMsg, this is not an error — the
 // operation was intentionally aborted by the user and should be logged
 // as status=cancelled reason=user_abort in the activity log, not as a
-// failure in errors.log.
+// failure in the error log.
 type OperationCancelledMsg struct {
 	OpID     string
 	TraceCtx context.Context

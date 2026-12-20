@@ -303,7 +303,7 @@ func (m DashboardModel) loadPackagesCmd(ctx context.Context) tea.Cmd {
 		trace.Log(ctx, "loadPackagesCmd", "state", "entered")
 		failed := func(err error) tea.Msg {
 			trace.Log(ctx, "loadPackagesCmd", "state", "failed", "error", err.Error())
-			_ = errorlog.Logf(ctx, m.deps.Config.RootPath, "catalog", "package list not loaded: %v", err)
+			errorlog.Error(ctx, "catalog", "package list not loaded", err)
 			return PackagesLoadedMsg{Err: err, TraceCtx: ctx}
 		}
 		pkgs, rejected, err := catalog.Packages(ctx)
@@ -315,11 +315,13 @@ func (m DashboardModel) loadPackagesCmd(ctx context.Context) tea.Cmd {
 		// A directory whose name is not a package name is left out like a
 		// package with bad remotes, and named the same way (#504, #513).
 		for _, r := range rejected {
+			ctx := trace.WithPackage(ctx, domain.PackageName(r.Name)) // #605
 			skipped = append(skipped, domain.PackageName(r.Name))
-			trace.Log(ctx, "loadPackagesCmd", "pkg", r.Name, "validated", "no", "reason", "invalid-name")
-			_ = errorlog.Logf(ctx, m.deps.Config.RootPath, "catalog", "skipped %q: %v", r.Name, r.Err)
+			trace.Log(ctx, "loadPackagesCmd", "validated", "no", "reason", "invalid-name")
+			errorlog.Warn(ctx, "catalog", "package skipped", r.Err) // degraded: the rest load (#607)
 		}
 		for _, pkg := range pkgs {
+			ctx := trace.WithPackage(ctx, pkg) // #605
 			meta, metaErr := m.deps.Git.Metadata(ctx, pkg)
 			// Git not starting, or the load's context ending, would fail
 			// every package the same way: end the load with that one
@@ -332,25 +334,25 @@ func (m DashboardModel) loadPackagesCmd(ctx context.Context) tea.Cmd {
 				// right is unknown, and a failed read is never a fact: the
 				// package is listed, and its own snapshot shows its failed
 				// reads (#404, Decision 15).
-				trace.Log(ctx, "loadPackagesCmd", "pkg", pkg, "validated", "unknown", "error", metaErr.Error())
-				_ = errorlog.Logf(ctx, m.deps.Config.RootPath, "catalog", "remotes of %q not checked: %v", pkg, metaErr)
+				trace.Log(ctx, "loadPackagesCmd", "validated", "unknown", "error", metaErr.Error())
+				errorlog.Error(ctx, "catalog", "remotes not checked", metaErr)
 				valid = append(valid, pkg)
 				continue
 			}
 			if metaErr != nil || meta == nil || !git.HasExpectedRemotes(*meta) {
 				// A remote is missing: the clone is not a curated one.
 				skipped = append(skipped, pkg)
-				trace.Log(ctx, "loadPackagesCmd", "pkg", pkg, "validated", "no")
+				trace.Log(ctx, "loadPackagesCmd", "validated", "no")
 				reason := "no origin/upstream remotes found"
 				if metaErr != nil {
 					reason = metaErr.Error()
 				}
-				_ = errorlog.Logf(ctx, m.deps.Config.RootPath, "catalog", "skipped %q: %s", pkg, reason)
+				errorlog.Warn(ctx, "catalog", "package skipped", nil, "reason", reason) // #607
 				continue
 			}
 			// Loading only reads: a missing review is created at
 			// startup, before the program starts, or by Fetch (#547).
-			trace.Log(ctx, "loadPackagesCmd", "pkg", pkg, "validated", "yes")
+			trace.Log(ctx, "loadPackagesCmd", "validated", "yes")
 			valid = append(valid, pkg)
 		}
 		return PackagesLoadedMsg{Packages: valid, Skipped: skipped, TraceCtx: ctx}
@@ -492,10 +494,11 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 		if key.Matches(keyMsg, m.keys.fetchKey) {
 			entries := m.pkgList.VisibleEntries()
 			if len(entries) > 0 && m.pkgList.Cursor() < len(entries) {
-				ctx := trace.Start(context.Background(), "fetch")
-				trace.Log(ctx, "key", "action", "fired", "op", "fetch", "pkg", entries[m.pkgList.Cursor()].Name)
+				pkg := entries[m.pkgList.Cursor()].Name
+				ctx := trace.WithPackage(trace.Start(context.Background(), "fetch"), pkg) // #605
+				trace.Log(ctx, "key", "action", "fired")
 				return m, func() tea.Msg {
-					return msgs.FetchRequestedMsg{Pkg: entries[m.pkgList.Cursor()].Name, TraceCtx: ctx}
+					return msgs.FetchRequestedMsg{Pkg: pkg, TraceCtx: ctx}
 				}
 			}
 		}
@@ -526,8 +529,8 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 			if len(entries) > 0 && m.pkgList.Cursor() < len(entries) {
 				pkg := entries[m.pkgList.Cursor()].Name
 				if m.rowAvailability(pkg).Publish.Enabled {
-					ctx := trace.Start(context.Background(), "publish")
-					trace.Log(ctx, "key", "action", "fired", "op", "publish", "pkg", pkg)
+					ctx := trace.WithPackage(trace.Start(context.Background(), "publish"), pkg) // #605
+					trace.Log(ctx, "key", "action", "fired")
 					return m, func() tea.Msg {
 						return msgs.PublishRequestedMsg{Pkg: pkg, TraceCtx: ctx}
 					}
@@ -539,8 +542,8 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 			if len(entries) > 0 && m.pkgList.Cursor() < len(entries) {
 				pkg := entries[m.pkgList.Cursor()].Name
 				if m.rowAvailability(pkg).Merge.Enabled {
-					ctx := trace.Start(context.Background(), "merge")
-					trace.Log(ctx, "key", "action", "fired", "op", "merge", "pkg", pkg)
+					ctx := trace.WithPackage(trace.Start(context.Background(), "merge"), pkg) // #605
+					trace.Log(ctx, "key", "action", "fired")
 					return m, func() tea.Msg {
 						return msgs.MergeRequestedMsg{Pkg: pkg, TraceCtx: ctx}
 					}
@@ -1053,10 +1056,8 @@ func (m DashboardModel) reloadForOp(ctx context.Context, opID string) tea.Cmd {
 	if !ok {
 		return nil
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	trace.Log(ctx, "dashboard", "reload", "snapshot", "pkg", pkg)
+	ctx = trace.WithPackage(ctx, pkg) // a nil ctx becomes Background; #605
+	trace.Log(ctx, "dashboard", "reload", "snapshot")
 	return wantSnapshotCmd(ctx, pkg)
 }
 
@@ -1140,19 +1141,19 @@ func (m DashboardModel) loadAURUpdatesCmd(ctx context.Context, packages []domain
 			trace.Log(ctx, "dashboard", "loadAURUpdatesCmd", "BulkCheck", "error", result.Err.Error())
 		}
 		if result.Err != nil {
-			_ = errorlog.Logf(ctx, m.deps.Config.RootPath, "aur", "AUR update check failed: %v", result.Err)
+			errorlog.Warn(ctx, "aur", "AUR update check failed", result.Err) // degraded: the Dashboard carries on (#607)
 		}
-		logAURCommitFailures(ctx, m.deps.Config.RootPath, result.Pairs)
+		logAURCommitFailures(ctx, result.Pairs)
 		return msgs.AURUpdateMsg{Pairs: result.Pairs, Err: result.Err, TraceCtx: ctx}
 	}
 }
 
 // logAURCommitFailures writes each package whose AUR commit could not be
 // read to the error log: the Available column shows only "?" (#442).
-func logAURCommitFailures(ctx context.Context, root string, pairs []aurinfo.VersionPair) {
+func logAURCommitFailures(ctx context.Context, pairs []aurinfo.VersionPair) {
 	for _, p := range pairs {
 		if p.AURCommitErr != nil {
-			_ = errorlog.Logf(ctx, root, "aur", "AUR commit check failed for %s: %v", p.Pkg, p.AURCommitErr)
+			errorlog.Warn(trace.WithPackage(ctx, p.Pkg), "aur", "AUR commit not read", p.AURCommitErr) // #607
 		}
 	}
 }
