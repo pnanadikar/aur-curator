@@ -84,6 +84,31 @@ func (p VersionPair) SameVersion() bool {
 	return !unknown && !differ
 }
 
+// WithReviewed returns p for a review that now covers commit, with the
+// version at it (version is "" and versionErr says why when it is
+// unknown): a Fetch, or any later load of the review, after the check
+// (#615). The AUR's side is the check's, so the result is what a new
+// check would give unless the AUR has moved since. When the check had no
+// reviewed commit (ReviewErr), it did not ask the AUR's commit, so there
+// is nothing to compare and p is returned unchanged.
+func (p VersionPair) WithReviewed(commit, version string, versionErr error) VersionPair {
+	if p.ReviewErr != nil {
+		return p
+	}
+	p.ReviewedCommit = commit
+	p.LocalVersion = version
+	p.LocalErr = versionErr
+	p.AURStale = stale(p.AURCommit, commit)
+	return p
+}
+
+// stale reports whether the AUR commit, when known, differs from the
+// reviewed commit (workflow.md § Comparison, #442). aur is "" when it was
+// not asked or could not be read.
+func stale(aur, reviewed string) bool {
+	return aur != "" && aur != reviewed
+}
+
 // CheckResult bundles the bulk check output and any transient error.
 // When Err is non-nil the AUR request failed and all packages should be
 // treated as unknown.
@@ -188,7 +213,7 @@ func (c *Client) BulkCheck(ctx context.Context, pkgs []domain.PackageName) Check
 		// AURCommit is "" when it was not asked (not on the AUR, no
 		// reviewed commit) or could not be read.
 		p := &pairs[i]
-		p.AURStale = p.AURCommit != "" && p.AURCommit != p.ReviewedCommit
+		p.AURStale = stale(p.AURCommit, p.ReviewedCommit)
 	}
 
 	return CheckResult{Pairs: pairs}

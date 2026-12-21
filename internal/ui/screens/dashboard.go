@@ -3,6 +3,7 @@ package screens
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -435,6 +436,7 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 			m.snaps = make(map[domain.PackageName]pkgstate.Snapshot)
 		}
 		m.snaps[msg.Pkg] = msg.Snapshot
+		m.followReview(msg.Snapshot)
 		m.allData = m.allData || m.hasAllSnapshots()
 		m.rebuild(context.Background(), "SnapshotLoadedMsg")
 		return m, nil
@@ -814,22 +816,20 @@ func (m *DashboardModel) buildEntries(ctx context.Context, caller string) {
 	for i, pkg := range m.packages {
 		entries[i] = m.entry(pkg)
 	}
-	m.pkgList = widgets.NewLifecycleList(entries)
-	m.pkgList.SetSort(m.toolbar.Sort())
-
-	// Filter by the active card predicate.
+	// Filter by the active card predicate: every package, not the first
+	// page of a list (#617). The list sorts them.
 	if m.cardFilter != nil {
-		visibleEntries := m.pkgList.VisibleEntries()
-		filtered := make([]widgets.LifecycleEntry, 0, len(visibleEntries))
-		for _, e := range visibleEntries {
+		filtered := make([]widgets.LifecycleEntry, 0, len(entries))
+		for _, e := range entries {
 			if m.cardFilter(m.cardRow(e.Name)) {
 				filtered = append(filtered, e)
 			}
 		}
-		m.pkgList = widgets.NewLifecycleList(filtered)
-		m.pkgList.SetSort(m.toolbar.Sort())
-		debug.Logf("dashboard", "buildEntries: cardFilter=%q → %d/%d entries filtered", m.cardID, len(filtered), len(visibleEntries))
+		debug.Logf("dashboard", "buildEntries: cardFilter=%q → %d/%d entries filtered", m.cardID, len(filtered), len(entries))
+		entries = filtered
 	}
+	m.pkgList = widgets.NewLifecycleList(entries)
+	m.pkgList.SetSort(m.toolbar.Sort())
 
 	// NewLifecycleList reset pageSize to its constructor default; restore the
 	// height-derived value. Before the first WindowSizeMsg lastHeight is 0 and
@@ -902,6 +902,34 @@ func (m *DashboardModel) lookupAUR(pkg domain.PackageName) (aurinfo.VersionPair,
 		}
 	}
 	return aurinfo.VersionPair{}, false
+}
+
+// followReview brings the last AUR check's result for snap's package up
+// to date with its review (#615): a Fetch replaces the review, so the
+// AUR's commit is no longer new, and Available and the AUR card must say
+// so without a new check. No review (none, or it was not read: Review is
+// then nil), or one naming no commit, tells nothing new: the check's
+// result stays.
+func (m *DashboardModel) followReview(snap pkgstate.Snapshot) {
+	r := snap.Review
+	if r == nil || r.UpstreamCommit == "" {
+		return
+	}
+	for i, p := range m.aurUpdates {
+		if p.Pkg != snap.Pkg {
+			continue
+		}
+		var versionErr error
+		version := snap.Versions.Reviewed
+		if version == "" {
+			versionErr = snap.VersionsErr
+		}
+		// A new slice: the old one is the AURUpdateMsg's (#615).
+		m.aurUpdates = slices.Clone(m.aurUpdates)
+		m.aurUpdates[i] = p.WithReviewed(r.UpstreamCommit, version, versionErr)
+		m.aurStaleByPkg[snap.Pkg] = m.aurUpdates[i].AURStale
+		return
+	}
 }
 
 // availableFor returns the Available column value for pkg (#331).
@@ -1075,12 +1103,8 @@ func (m *DashboardModel) rebuild(ctx context.Context, caller string) {
 	}
 	m.buildEntries(ctx, caller)
 	if selectedPkg != "" {
-		for i, e := range m.pkgList.VisibleEntries() {
-			if e.Name == selectedPkg {
-				m.pkgList.SetCursor(i)
-				break
-			}
-		}
+		// On any page, not just the first (#616).
+		m.pkgList.Select(selectedPkg)
 	}
 }
 

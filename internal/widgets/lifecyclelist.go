@@ -285,11 +285,38 @@ func (l *LifecycleList) SetWidth(w int) {
 // Width returns the width set by SetWidth; 0 means no limit.
 func (l LifecycleList) Width() int { return l.width }
 
-// SetPageSize sets the number of rows per page and resets the cursor.
+// SetPageSize sets the number of rows per page. The cursor stays on the
+// same row of the whole list: its page and position are worked out again
+// for the new size (#616). A resize, such as the
+// operations panel growing when an operation starts, must not move it.
 func (l *LifecycleList) SetPageSize(n int) {
+	pos := l.page*l.pageSize + l.cursor
 	l.pageSize = n
-	l.cursor = 0
-	l.page = 0
+	if n <= 0 {
+		l.page, l.cursor = 0, 0
+		return
+	}
+	l.setPosition(pos)
+}
+
+// Select moves the cursor to the package named name, on whatever page of
+// the filtered, sorted list it is, and reports whether it is there. When
+// it is not, the cursor does not move (#616).
+func (l *LifecycleList) Select(name domain.PackageName) bool {
+	for i, e := range l.sorted(l.filtered()) {
+		if e.Name == name {
+			l.setPosition(i)
+			return true
+		}
+	}
+	return false
+}
+
+// setPosition puts the cursor on row pos of the filtered, sorted list.
+// The page size must be positive.
+func (l *LifecycleList) setPosition(pos int) {
+	l.page = pos / l.pageSize
+	l.cursor = pos % l.pageSize
 }
 
 // PageSize returns the current page size.

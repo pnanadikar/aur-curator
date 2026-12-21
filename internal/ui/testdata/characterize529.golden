@@ -3353,8 +3353,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
-| │> pkg-a                     Review Pending  Review        ?          No         Not Run                                               │
-| │  pkg-b                     Review Pending  Review        ?          No         Not Run                                               │
+| │  pkg-a                     Review Pending  Review        ?          No         Not Run                                               │
+| │> pkg-b                     Review Pending  Review        ?          No         Not Run                                               │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
@@ -3416,8 +3416,8 @@ view:
 | │ [ Packages: 2 ]  | AUR: 0 | Fetched: 0 | To review: 2 | Approved: 0 | Merged: 0 | Built: 0 | Confirmed: 0 | Failed: 0                │
 | │Filter: Packages  Sort: (·) Alphabetical   ( ) Lifecycle                                                                              │
 | │  Package                   State           Next Action   Available  Published  Risk       Local  Behind                              │
-| │> pkg-a                     Review Pending  Review        ?          No         Not Run                                               │
-| │  pkg-b                     Review Pending  Review        ?          No         Not Run                                               │
+| │  pkg-a                     Review Pending  Review        ?          No         Not Run                                               │
+| │> pkg-b                     Review Pending  Review        ?          No         Not Run                                               │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
 | │                                                                                                                                      │
