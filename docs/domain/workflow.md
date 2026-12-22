@@ -131,12 +131,21 @@ app. Conflict resolution is deliberately not built into the TUI at this scale.
 Merge must fast-forward to `Review.UpstreamCommit` — the commit that was
 actually reviewed and approved — not to the moving `upstream/master` ref, so
 that only reviewed commits can ever be merged. Merge never pushes local
-commits as part of a review: if `master` already contains the reviewed commit,
-nothing is merged, and the push is retried only when `master` is exactly at
-that commit.
+commits as part of a review: it pushes the reviewed commit itself, and if
+`master` already contains the reviewed commit, nothing is merged and nothing
+is pushed.
 
-For an imported package, Merge creates local `master` for the first time
-(from the reviewed upstream commit) and performs the first push to `origin`.
+Merge pushes the reviewed commit to `origin` first, and moves local `master`
+only after the push succeeded (#624). A failed or cancelled push changes
+nothing local: the package stays Approved (T9) and Merge can run again. If
+the push succeeds but `master` does not move (the local step fails, or the
+app is killed in between), `origin` is ahead of `master` and the package is
+still Approved; the next Merge's push sends nothing, then it moves `master`.
+A failed local step says so: "reviewed commit `<short>` is on origin, but
+local master was not updated: run Merge again".
+
+For an imported package, Merge pushes the first content to `origin`, then
+replaces Import's placeholder `master` with the reviewed commit.
 
 ## Local Commits Not on Upstream
 

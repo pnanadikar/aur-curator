@@ -54,6 +54,33 @@ func validPGPKeys(srcinfo string) ([]string, error) {
 // sandbox.
 const keyboxName = "pubring.kbx"
 
+// MissingKeysError is validpgpkeys naming keys the user's GnuPG does not
+// have: the build stops before makepkg runs (exportKeys). aur-curator
+// never imports a key: importing it is the user's decision to trust it,
+// so the Build Log says how to check each key first (#621).
+type MissingKeysError struct {
+	// Missing are the keys' fingerprints, in validpgpkeys order.
+	Missing []string
+}
+
+// Error is the whole failure, for the logs: the fingerprints and where
+// the advice is.
+func (e *MissingKeysError) Error() string {
+	return fmt.Sprintf("validpgpkeys: not in your GnuPG keyring: %s (check them, then import them: see the Build Log)", strings.Join(e.Missing, ", "))
+}
+
+// Reason is the failure's row, in parts that widgets.FitLine cuts first
+// to last: how many keys are missing, what to do, the pointer. The
+// fingerprints are left to the Build Log: three of them fill a row
+// (#621).
+func (e *MissingKeysError) Reason() []string {
+	return []string{
+		fmt.Sprintf("reading the keys: %d not in your keyring", len(e.Missing)),
+		"; check them, then import them",
+		buildLogPointer,
+	}
+}
+
 // exportKeys copies the keys named by fprs from the user's GnuPG (on
 // the host, whatever it uses: a classic keybox or keyboxd) into a new
 // home directory dir, and returns the path of the keybox written
@@ -75,7 +102,7 @@ func exportKeys(ctx context.Context, fprs []string, dir string) (string, error) 
 		}
 	}
 	if len(missing) > 0 {
-		return "", fmt.Errorf("validpgpkeys: not in your GnuPG keyring: %s (import them with gpg --recv-keys, after checking them)", strings.Join(missing, ", "))
+		return "", &MissingKeysError{Missing: missing}
 	}
 
 	var exported, stderr bytes.Buffer

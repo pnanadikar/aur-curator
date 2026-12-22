@@ -3,6 +3,7 @@ package git
 import (
 	"bytes"
 	"context"
+	"os"
 	"os/exec"
 	"strings"
 
@@ -18,9 +19,17 @@ type ExecRunner struct{}
 // Git spawns child processes (git-remote-https, curl) that exec.CommandContext
 // does not kill. procgroup.Run puts the process in its own group and kills the
 // entire group when the context is cancelled.
+//
+// git never prompts (#623): it runs in a background process group, so a
+// prompt it wrote on the terminal (over the TUI) could never be answered;
+// git stopped on the read until a cancel or the timeout. With
+// GIT_TERMINAL_PROMPT=0 it fails at once with "terminal prompts
+// disabled". The rest of the environment is the user's, credential
+// helpers included; the variable, last, overrides a user's own setting.
 func (ExecRunner) Run(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // git itself; this package builds the arguments
 	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

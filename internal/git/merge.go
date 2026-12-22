@@ -29,19 +29,58 @@ func (e *NotFastForwardError) Error() string {
 		e.LocalCommits, ShortHash(e.Commit))
 }
 
+// LocalUpdateError is a Merge whose push succeeded but whose local step
+// failed: the reviewed commit is on origin, local master was not moved to
+// it (#624). The package is still Approved, and Merge again finishes it:
+// its push sends nothing, then it moves master.
+type LocalUpdateError struct {
+	Commit string // reviewed commit, full SHA
+	Err    error  // the local step's error
+}
+
+// localUpdateReason is the first line of the row: what was left and what
+// to do. The package is not named (messages.md P4, #581).
+func (e *LocalUpdateError) localUpdateReason() string {
+	return fmt.Sprintf("reviewed commit %s is on origin, but local master was not updated: run Merge again", ShortHash(e.Commit))
+}
+
+// Error is the row's first line followed by the local step's error, for
+// the error log.
+func (e *LocalUpdateError) Error() string {
+	return fmt.Sprintf("%s: %v", e.localUpdateReason(), e.Err)
+}
+
+// Reason is what the lane shows (widgets.FailureReason, #607): what was
+// left, then the local step's own reason (git's line).
+func (e *LocalUpdateError) Reason() []string {
+	var r interface{ Reason() []string }
+	if errors.As(e.Err, &r) {
+		return append([]string{e.localUpdateReason()}, r.Reason()...)
+	}
+	return []string{e.localUpdateReason(), e.Err.Error()}
+}
+
+// Unwrap returns the local step's error, so a cancel or timeout is still
+// seen as one.
+func (e *LocalUpdateError) Unwrap() error { return e.Err }
+
 // Merge moves local master to commit — the reviewed upstream commit
-// (Review.UpstreamCommit) — and pushes the result to origin. It never
-// merges the moving upstream/master ref, so only a reviewed commit can
-// reach the trusted history (workflow.md § Merge).
+// (Review.UpstreamCommit) — and pushes it to origin. It never merges the
+// moving upstream/master ref, so only a reviewed commit can reach the
+// trusted history (workflow.md § Merge).
 //
-// For a freshly-imported package (master absent, or Import's empty-tree
-// placeholder — see isEmptyMaster), master is reset to commit and pushed
-// with upstream tracking. Otherwise master is fast-forwarded to commit.
-// If master has commits of its own, the fast-forward is impossible and
-// Merge returns *NotFastForwardError without changing anything. If
-// master already contains commit, nothing is merged; the push is
-// retried only when master is exactly at commit, so Merge never pushes
-// local commits that are not part of the review.
+// It decides everything from local master first. If master has commits
+// of its own, the fast-forward is impossible and Merge returns
+// *NotFastForwardError. If master already contains commit, nothing is
+// merged and nothing is pushed, so Merge never pushes local commits that
+// are not part of the review. Otherwise it pushes commit itself to
+// origin's master, and only then moves local master: reset to commit for
+// a freshly-imported package (master absent, or Import's empty-tree
+// placeholder — see isEmptyMaster), a fast-forward otherwise (#624).
+//
+// So a failed or cancelled push changes nothing local: the package stays
+// Approved and Merge can run again. A failed local step after the push
+// returns *LocalUpdateError; Merge again finishes it.
 //
 // Its errors name neither the package nor "merge": the App's lane and
 // banner name both (messages.md P4, #581). Only the App calls Merge.
@@ -75,54 +114,46 @@ func (p *provider) Merge(ctx context.Context, packageName domain.PackageName, co
 		return fmt.Errorf("check master state: %w", err)
 	}
 
-	if firstMerge {
-		trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "reset")
-		if _, err := p.runner.Run(ctx, repo, "reset", "--hard", target); err != nil {
-			return fmt.Errorf("create master: %w", err)
-		}
-		trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "push")
-		if _, err := p.runner.Run(ctx, repo, "push", "-u", "origin", "master"); err != nil {
-			return fmt.Errorf("local master updated, but push to origin failed: %w", err)
-		}
-		return nil
-	}
-
-	mbOut, err := p.runner.Run(ctx, repo, "merge-base", "master", target)
-	if err != nil {
-		return fmt.Errorf("find merge base with %s: %w", target, err)
-	}
-	mergeBase := strings.TrimSpace(mbOut)
-
-	switch {
-	case mergeBase == target && local != target:
-		// The reviewed commit is already in master, and master has
-		// commits of its own on top. Nothing to merge; pushing would
-		// publish those local commits as part of this review, so don't.
-		trace.Log(ctx, "result", "outcome", "already-contained")
-		return nil
-	case mergeBase == target:
-		// master is exactly at the reviewed commit — an earlier merge
-		// succeeded locally. Retry the push below.
-	case mergeBase == local:
-		trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "merge")
-		if _, err := p.runner.Run(ctx, repo, "merge", "--ff-only", target); err != nil {
-			return err
-		}
-	default:
-		countOut, err := p.runner.Run(ctx, repo, "rev-list", "--count", target+"..master")
+	// The local step, run only after the push succeeded.
+	localStep := []string{"reset", "--hard", target}
+	if !firstMerge {
+		mbOut, err := p.runner.Run(ctx, repo, "merge-base", "master", target)
 		if err != nil {
-			return fmt.Errorf("count local commits: %w", err)
+			return fmt.Errorf("find merge base with %s: %w", target, err)
 		}
-		n, err := strconv.Atoi(strings.TrimSpace(countOut))
-		if err != nil {
-			return fmt.Errorf("count local commits: unexpected output %q: %w", countOut, err)
+		mergeBase := strings.TrimSpace(mbOut)
+
+		switch mergeBase {
+		case target:
+			// The reviewed commit is already in master: nothing to
+			// merge. Pushing master would publish any local commits on
+			// top as part of this review, so nothing is pushed either.
+			trace.Log(ctx, "result", "outcome", "already-contained")
+			return nil
+		case local:
+			localStep = []string{"merge", "--ff-only", target}
+		default:
+			countOut, err := p.runner.Run(ctx, repo, "rev-list", "--count", target+"..master")
+			if err != nil {
+				return fmt.Errorf("count local commits: %w", err)
+			}
+			n, err := strconv.Atoi(strings.TrimSpace(countOut))
+			if err != nil {
+				return fmt.Errorf("count local commits: unexpected output %q: %w", countOut, err)
+			}
+			return &NotFastForwardError{Package: packageName, Commit: target, LocalCommits: n}
 		}
-		return &NotFastForwardError{Package: packageName, Commit: target, LocalCommits: n}
 	}
 
+	// The reviewed commit itself, not master: master has not moved yet.
 	trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", "push")
-	if _, err := p.runner.Run(ctx, repo, "push", "origin", "master"); err != nil {
-		return fmt.Errorf("local master updated, but push to origin failed: %w", err)
+	if _, err := p.runner.Run(ctx, repo, "push", "origin", target+":refs/heads/master"); err != nil {
+		return fmt.Errorf("push to origin failed; local master unchanged: %w", err)
+	}
+
+	trace.Log(ctx, "handoff", "to", "subprocess", "from", "merge", "cmd", localStep[0])
+	if _, err := p.runner.Run(ctx, repo, localStep...); err != nil {
+		return &LocalUpdateError{Commit: target, Err: err}
 	}
 	return nil
 }

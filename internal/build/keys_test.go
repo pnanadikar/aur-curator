@@ -2,6 +2,7 @@ package build
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 const (
 	fprA = "ABCDEF0123456789ABCDEF0123456789ABCDEF01"
 	fprB = "0123456789ABCDEF0123456789ABCDEF01234567"
+	fprC = "FEDCBA9876543210FEDCBA9876543210FEDCBA98"
 )
 
 func TestValidPGPKeys(t *testing.T) {
@@ -163,10 +165,41 @@ func TestExportKeysMissing(t *testing.T) {
 	have := genKey(t, "Have <have@example.org>")
 	dest := filepath.Join(t.TempDir(), "keyring")
 	_, err := exportKeys(context.Background(), []string{have, fprA}, dest)
-	if err == nil || !strings.Contains(err.Error(), fprA) || strings.Contains(err.Error(), have) {
+	var mk *MissingKeysError
+	if !errors.As(err, &mk) || !slices.Equal(mk.Missing, []string{fprA}) {
+		t.Fatalf("err = %#v; want a MissingKeysError naming only %s", err, fprA)
+	}
+	if !strings.Contains(err.Error(), fprA) || strings.Contains(err.Error(), have) {
 		t.Fatalf("err = %v; want it to name only %s", err, fprA)
 	}
 	if _, err := os.Stat(dest); !os.IsNotExist(err) {
 		t.Fatal("keyring directory created though a key was missing")
+	}
+}
+
+// The row names how many keys are missing and points at the Build Log;
+// the fingerprints are only in the error's whole text (#621). It is
+// found through the engine's WorkspaceKeptError, as the lane and the
+// banner find it.
+func TestMissingKeysErrorReason(t *testing.T) {
+	for _, tc := range []struct {
+		missing []string
+		want    []string
+	}{
+		{[]string{fprA}, []string{"reading the keys: 1 not in your keyring", "; check them, then import them", " (see the Build Log)"}},
+		{[]string{fprA, fprB, fprC}, []string{"reading the keys: 3 not in your keyring", "; check them, then import them", " (see the Build Log)"}},
+	} {
+		var err error = &WorkspaceKeptError{Dir: "/w", Err: &MissingKeysError{Missing: tc.missing}}
+		var r interface{ Reason() []string }
+		if !errors.As(err, &r) {
+			t.Fatal("no Reason in the chain")
+		}
+		if got := r.Reason(); !slices.Equal(got, tc.want) {
+			t.Errorf("Reason() = %q, want %q", got, tc.want)
+		}
+		want := "validpgpkeys: not in your GnuPG keyring: " + strings.Join(tc.missing, ", ") + " (check them, then import them: see the Build Log)"
+		if err.Error() != want {
+			t.Errorf("Error() = %q, want %q", err.Error(), want)
+		}
 	}
 }

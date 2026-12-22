@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -333,6 +334,41 @@ func TestMakepkgBuilderKeyProblems(t *testing.T) {
 				t.Error("makepkg built anyway")
 			}
 		})
+	}
+}
+
+// A missing key fails with a MissingKeysError, and the Build Log says
+// how to check and import each key, naming the package's own key file
+// in the workspace, and ends with the brief (#621).
+func TestMakepkgBuilderMissingKeyChecklist(t *testing.T) {
+	f := newFixture(t)
+	gnupgHome(t, false)
+	have := genKey(t, "Have <have@example.org>")
+	file := writeKeyFile(t, f.ws, fprA+".asc")
+	f.srcinfo(t, "pkgbase = x\n\tpkgver = 1\n\tpkgrel = 2\n\tsource = x.tar.gz.sig\n\tvalidpgpkeys = "+fprA+"\n\tvalidpgpkeys = "+have+"\n")
+	_, log, err := f.build(t)
+	var missing *MissingKeysError
+	if !errors.As(err, &missing) || !slices.Equal(missing.Missing, []string{fprA}) {
+		t.Fatalf("err = %#v, want a MissingKeysError for %s", err, fprA)
+	}
+	for _, want := range []string{
+		"aur-curator: validpgpkeys: not in your GnuPG keyring: " + fprA + "\n",
+		"aur-curator: » before importing a key, check that it belongs to whoever signs the sources:\n",
+		"aur-curator: » " + fprA + ": in the package as keys/pgp/" + fprA + ".asc; look at it: gpg --show-keys " + file + "\n",
+		"aur-curator: » " + fprA + ": once checked, import it: gpg --import " + file + "\n",
+		"aur-curator: » package fixture 1-2\n",
+		"aur-curator: » signed sources: x.tar.gz.sig\n",
+		"aur-curator: » keys already in your keyring: " + have + "\n",
+	} {
+		if !strings.Contains(log, want) {
+			t.Errorf("log lacks %q:\n%s", want, log)
+		}
+	}
+	if strings.Contains(log, "see the Build Log") {
+		t.Errorf("the Build Log points at itself:\n%s", log)
+	}
+	if f.makepkgRan() {
+		t.Error("makepkg built anyway")
 	}
 }
 

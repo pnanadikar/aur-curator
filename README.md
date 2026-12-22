@@ -131,6 +131,15 @@ git config --global credential.helper libsecret   # or store, gopass, …
 Then push once by hand to any repository on that host, so the helper
 stores your credentials. Gitea accepts an access token as the password.
 
+aur-curator never lets git ask for a user name or password: a prompt
+could not be answered from inside the TUI. If no helper has your
+credentials, Merge fails at once with git's own line, for example
+`fatal: could not read Username for 'https://gitserver.example':
+terminal prompts disabled`. Set up the helper as above, push once by
+hand, and run Merge again. A helper that asks for a passphrase itself
+(gopass, pass and others, through gpg's pinentry) still works when it
+opens a window.
+
 If your Gitea uses a self-signed or private CA certificate, add the CA to
 the system trust store (`trust anchor <ca.crt>`), so both git and
 aur-curator can connect.
@@ -421,6 +430,46 @@ git push --force-with-lease origin master
 The package is Merged with no local commits, Build no longer asks, and
 the next AUR update merges as usual. Build, Confirm and Publish to
 replace your build in the repository, then reinstall as above.
+
+### When a build needs a PGP key
+
+Many upstreams sign their releases, and a PKGBUILD names the keys
+allowed to sign them in `validpgpkeys`. A build gets only those keys,
+copied from your own GnuPG keyring. If one is not in your keyring, the
+build stops before makepkg runs:
+
+```text
+[kgamma] build failed: reading the keys: 3 not in your keyring; check them, then import them (see the Build Log)
+```
+
+aur-curator never imports a key for you: importing a key means trusting
+whoever holds it, so that step is yours. The Build Log names each
+missing key, says whether the package ships it in `keys/pgp/`, and gives
+the commands to look at it and import it.
+
+Before importing a key, check that it belongs to whoever signs the
+sources. Strongest first:
+
+1. **The upstream's own list:** its website, release announcements or
+   published keyring names the fingerprint.
+2. **A distribution that packages the same upstream** lists it, such as
+   Arch's own packaging when the package is also in Arch's repositories.
+3. **A key you already imported for another package:** you checked it
+   then.
+
+The package's `keys/pgp/` files and the comments in its PKGBUILD come
+from its AUR maintainer, the person who wrote the PKGBUILD. They help you
+find a key; they do not confirm it.
+
+Once checked, import it (`gpg --import <file>` or `gpg --recv-keys
+<fingerprint>`, as the Build Log gives them) and build again. You don't
+need to sign the key or set its trust: makepkg accepts a key listed in
+`validpgpkeys` once it is in your keyring.
+
+In the Build Log these lines start with `»`. The last ones (the package,
+its upstream, the signed sources, the keys) are for pasting into a
+search, or an assistant, to find the upstream's list; check what it
+points you to yourself.
 
 ### Reading a review in your own tools
 

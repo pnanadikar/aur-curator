@@ -14,13 +14,17 @@ import (
 //	0 for-each-ref refs/heads/master    (localMasterStrict)
 //	1 rev-parse --verify <commit>^{commit}
 //	2 rev-parse <local>^{tree}          (isEmptyMaster; skipped when local == "")
-//	first merge: reset --hard <target>, push -u origin master
-//	otherwise:   merge-base master <target>, then merge --ff-only / push,
-//	             or rev-list --count <target>..master on divergence
+//	first merge: push origin <target>:refs/heads/master, then reset --hard <target>
+//	otherwise:   merge-base master <target>, then push and merge --ff-only,
+//	             nothing (already contained), or rev-list --count
+//	             <target>..master on divergence
+//
+// The push always comes before master moves (#624).
 
 const (
 	testLocal  = "abc123"
 	testTarget = "fff999"
+	testPush   = testTarget + ":refs/heads/master"
 )
 
 func newMergeProvider(r *fakeRunner) *provider {
@@ -76,11 +80,11 @@ func TestMergeFirstImport(t *testing.T) {
 	if len(r.calls) != 5 {
 		t.Fatalf("expected 5 calls, got %d: %#v", len(r.calls), r.calls)
 	}
-	if !mergeArgsEqual(r.calls[3].Args, "reset", "--hard", testTarget) {
-		t.Fatalf("unexpected reset call: %#v", r.calls[3].Args)
+	if !mergeArgsEqual(r.calls[3].Args, "push", "origin", testPush) {
+		t.Fatalf("unexpected push call: %#v", r.calls[3].Args)
 	}
-	if !mergeArgsEqual(r.calls[4].Args, "push", "-u", "origin", "master") {
-		t.Fatalf("unexpected push call: %#v", r.calls[4].Args)
+	if !mergeArgsEqual(r.calls[4].Args, "reset", "--hard", testTarget) {
+		t.Fatalf("unexpected reset call: %#v", r.calls[4].Args)
 	}
 	mergeAssertNoUpstreamRef(t, r.calls)
 }
@@ -98,8 +102,11 @@ func TestMergeFirstImportNoMasterRef(t *testing.T) {
 	if len(r.calls) != 4 {
 		t.Fatalf("expected 4 calls, got %d: %#v", len(r.calls), r.calls)
 	}
-	if !mergeArgsEqual(r.calls[2].Args, "reset", "--hard", testTarget) {
-		t.Fatalf("unexpected reset call: %#v", r.calls[2].Args)
+	if !mergeArgsEqual(r.calls[2].Args, "push", "origin", testPush) {
+		t.Fatalf("unexpected push call: %#v", r.calls[2].Args)
+	}
+	if !mergeArgsEqual(r.calls[3].Args, "reset", "--hard", testTarget) {
+		t.Fatalf("unexpected reset call: %#v", r.calls[3].Args)
 	}
 	mergeAssertNoUpstreamRef(t, r.calls)
 }
@@ -122,11 +129,11 @@ func TestMergeSubsequent(t *testing.T) {
 	if !mergeArgsEqual(r.calls[3].Args, "merge-base", "master", testTarget) {
 		t.Fatalf("unexpected merge-base call: %#v", r.calls[3].Args)
 	}
-	if !mergeArgsEqual(r.calls[4].Args, "merge", "--ff-only", testTarget) {
-		t.Fatalf("unexpected merge call: %#v", r.calls[4].Args)
+	if !mergeArgsEqual(r.calls[4].Args, "push", "origin", testPush) {
+		t.Fatalf("unexpected push call: %#v", r.calls[4].Args)
 	}
-	if !mergeArgsEqual(r.calls[5].Args, "push", "origin", "master") {
-		t.Fatalf("unexpected push call: %#v", r.calls[5].Args)
+	if !mergeArgsEqual(r.calls[5].Args, "merge", "--ff-only", testTarget) {
+		t.Fatalf("unexpected merge call: %#v", r.calls[5].Args)
 	}
 	mergeAssertNoUpstreamRef(t, r.calls)
 }
@@ -146,34 +153,95 @@ func TestMergeUsesResolvedCommit(t *testing.T) {
 	if !mergeArgsEqual(r.calls[3].Args, "merge-base", "master", testTarget) {
 		t.Fatalf("merge-base did not use the resolved SHA: %#v", r.calls[3].Args)
 	}
-	if !mergeArgsEqual(r.calls[4].Args, "merge", "--ff-only", testTarget) {
-		t.Fatalf("merge did not use the resolved SHA: %#v", r.calls[4].Args)
+	if !mergeArgsEqual(r.calls[4].Args, "push", "origin", testPush) {
+		t.Fatalf("push did not use the resolved SHA: %#v", r.calls[4].Args)
+	}
+	if !mergeArgsEqual(r.calls[5].Args, "merge", "--ff-only", testTarget) {
+		t.Fatalf("merge did not use the resolved SHA: %#v", r.calls[5].Args)
 	}
 }
 
-func TestMergeFirstImportPushFailure(t *testing.T) {
-	r := &fakeRunner{
-		outputs: []string{testLocal + "\n", testTarget + "\n", emptyTreeHash + "\n"},
-		errs:    []error{nil, nil, nil, nil, errors.New("push rejected")},
-	}
-	if err := newMergeProvider(r).Merge(context.Background(), domain.PackageName("yay"), testTarget); err == nil {
-		t.Fatal("expected error")
-	}
-	if len(r.calls) != 5 {
-		t.Fatalf("expected reset to run before the failing push, got %d calls", len(r.calls))
+// A failed push changes nothing local (#624): no reset or merge runs,
+// so master stays where it was and Merge can run again.
+func TestMergePushFailureLeavesMaster624(t *testing.T) {
+	for name, tc := range map[string]struct {
+		outputs []string
+		push    int // index of the push call
+	}{
+		"first merge": {[]string{testLocal + "\n", testTarget + "\n", emptyTreeHash + "\n"}, 3},
+		"later merge": {[]string{testLocal + "\n", testTarget + "\n", "deadbeef\n", testLocal + "\n"}, 4},
+	} {
+		t.Run(name, func(t *testing.T) {
+			errs := make([]error, tc.push+1)
+			errs[tc.push] = errors.New("push rejected")
+			r := &fakeRunner{outputs: tc.outputs, errs: errs}
+			err := newMergeProvider(r).Merge(context.Background(), domain.PackageName("yay"), testTarget)
+			if err == nil {
+				t.Fatal("expected error")
+			}
+			var lu *LocalUpdateError
+			if errors.As(err, &lu) {
+				t.Fatalf("a failed push is not a failed local step: %v", err)
+			}
+			if len(r.calls) != tc.push+1 || !mergeArgsEqual(r.calls[tc.push].Args, "push", "origin", testPush) {
+				t.Fatalf("expected the push to be the last call, got %#v", r.calls)
+			}
+			mergeAssertNoCall(t, r.calls, "reset")
+			mergeAssertNoCall(t, r.calls, "merge")
+		})
 	}
 }
 
-func TestMergeSubsequentMergeFailure(t *testing.T) {
-	r := &fakeRunner{
-		outputs: []string{testLocal + "\n", testTarget + "\n", "deadbeef\n", testLocal + "\n"},
-		errs:    []error{nil, nil, nil, nil, errors.New("not possible to fast-forward")},
+// A failed local step after the push is a *LocalUpdateError (#624): the
+// commit is on origin, master did not move, and the row says so.
+func TestMergeLocalStepFailure624(t *testing.T) {
+	for name, tc := range map[string]struct {
+		outputs []string
+		step    int // index of the local step
+		cmd     string
+	}{
+		"first merge": {[]string{testLocal + "\n", testTarget + "\n", emptyTreeHash + "\n"}, 4, "reset"},
+		"later merge": {[]string{testLocal + "\n", testTarget + "\n", "deadbeef\n", testLocal + "\n"}, 5, "merge"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			errs := make([]error, tc.step+1)
+			errs[tc.step] = &Error{Args: []string{tc.cmd}, Err: errors.New("exit status 128"), Stderr: "fatal: unable to write index"}
+			r := &fakeRunner{outputs: tc.outputs, errs: errs}
+			err := newMergeProvider(r).Merge(context.Background(), domain.PackageName("yay"), testTarget)
+			var lu *LocalUpdateError
+			if !errors.As(err, &lu) {
+				t.Fatalf("expected *LocalUpdateError, got %v", err)
+			}
+			if lu.Commit != testTarget {
+				t.Fatalf("Commit %q, want %q", lu.Commit, testTarget)
+			}
+			if len(r.calls) != tc.step+1 || r.calls[tc.step].Args[0] != tc.cmd {
+				t.Fatalf("expected %s to be the last call, got %#v", tc.cmd, r.calls)
+			}
+			if !mergeArgsEqual(r.calls[tc.step-1].Args, "push", "origin", testPush) {
+				t.Fatalf("expected the push just before %s, got %#v", tc.cmd, r.calls)
+			}
+		})
 	}
-	if err := newMergeProvider(r).Merge(context.Background(), domain.PackageName("yay"), testTarget); err == nil {
-		t.Fatal("expected error")
+}
+
+func TestLocalUpdateErrorReason624(t *testing.T) {
+	gitErr := &Error{Args: []string{"merge"}, Err: errors.New("exit status 128"), Stderr: "fatal: unable to write index"}
+	e := &LocalUpdateError{Commit: "0123456789abcdef", Err: gitErr}
+	want := []string{
+		"reviewed commit 0123456 is on origin, but local master was not updated: run Merge again",
+		"fatal: unable to write index",
 	}
-	if len(r.calls) != 5 {
-		t.Fatalf("expected no push after a failed merge, got %d calls", len(r.calls))
+	got := e.Reason()
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("Reason() = %q\nwant %q", got, want)
+	}
+	if !errors.Is(e, gitErr) {
+		t.Fatal("LocalUpdateError does not unwrap to the local step's error")
+	}
+	plain := &LocalUpdateError{Commit: "0123456789abcdef", Err: errors.New("boom")}
+	if got := plain.Reason(); len(got) != 2 || got[0] != want[0] || got[1] != "boom" {
+		t.Fatalf("Reason() without a git error = %q", got)
 	}
 }
 
@@ -288,7 +356,10 @@ func TestMergeLocalCommitCountFailure(t *testing.T) {
 	}
 }
 
-func TestMergeAlreadyAtReviewedCommitRetriesPush(t *testing.T) {
+// Master exactly at the reviewed commit is already contained: nothing to
+// merge or push. The old push retry here could not be reached from the
+// TUI (the package is Merged, Merge disabled) and is gone (#624).
+func TestMergeAlreadyAtReviewedCommitDoesNothing624(t *testing.T) {
 	r := &fakeRunner{
 		outputs: []string{
 			testTarget + "\n", // for-each-ref: master already at target
@@ -300,12 +371,10 @@ func TestMergeAlreadyAtReviewedCommitRetriesPush(t *testing.T) {
 	if err := newMergeProvider(r).Merge(context.Background(), domain.PackageName("yay"), testTarget); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.calls) != 5 {
-		t.Fatalf("expected 5 calls, got %#v", r.calls)
+	if len(r.calls) != 4 {
+		t.Fatalf("expected 4 calls, got %#v", r.calls)
 	}
-	if !mergeArgsEqual(r.calls[4].Args, "push", "origin", "master") {
-		t.Fatalf("unexpected push call: %#v", r.calls[4].Args)
-	}
+	mergeAssertNoCall(t, r.calls, "push")
 	mergeAssertNoCall(t, r.calls, "merge")
 }
 

@@ -687,7 +687,10 @@ the host's network in every run, as builds did before #522.
 3. **Keybox.** On the host, those keys are exported from the user's
    GnuPG into a new keybox under `builds/<id>/keyring/`, outside the
    workspace. No keys means no keybox. A key the user's GnuPG does not
-   have fails the build, naming its fingerprint.
+   have fails the build before makepkg runs, naming its fingerprint, and
+   the build log says how to check and import it (below, #621).
+   aur-curator never imports, fetches or refreshes a key: importing one
+   is the user's decision to trust it.
 4. **Download:** `makepkg --verifysource --nocolor` in the sandbox,
    with the network and the keybox: it downloads every source, checks
    its checksums and signatures, and stops. Nothing is extracted and no
@@ -716,6 +719,24 @@ passed, never their values. aur-curator's other lines all start with
   fails the `network` check;
 - `aur-curator: validpgpkeys: <fingerprints>`, when the PKGBUILD names
   keys, or the reason they could not be used;
+- when keys are missing from the user's keyring (step 3, #621), after
+  `aur-curator: validpgpkeys: not in your GnuPG keyring: <fingerprints>`:
+  how to check a key before importing it, strongest evidence first (the
+  upstream's own list; a distribution that packages the same upstream;
+  a key already imported for another package), and that the package's
+  `keys/pgp/` and the PKGBUILD's comments come from its author, so they
+  help find a key but do not confirm it. Then, per missing key, whether
+  the package ships it as `keys/pgp/<fingerprint>.asc` in the kept
+  workspace, with `gpg --show-keys <file>` to look at it, and how to
+  import it once checked (`gpg --import <file>`, else `gpg --recv-keys
+  <fingerprint>`); that no trust or signing is needed (makepkg accepts
+  any `validpgpkeys` key in the keyring); and a brief for pasting into
+  a search: the package and version, its `url`, the sources whose
+  signatures makepkg checks, and the keys, missing ones first. Every
+  line after the first starts `aur-curator: » `, so the block stands
+  out from makepkg's lines. aur-curator does not read the key files: they
+  are the PKGBUILD author's, and a file is named only if it and its
+  directories are not symbolic links;
 - `aur-curator: sources downloaded; building without network`, between
   steps 4 and 5, unless the package is in `buildNetwork`;
 - `aur-curator: if the build needs the network: add <name> to
@@ -769,7 +790,11 @@ hint's short form; then `(see the Build Log)`:
 
 A step other than the build names itself first (`downloading the
 sources: One or more PGP signatures could not be verified!`,
-`reading the PKGBUILD: …`). Cut to fit, makepkg's line goes first, then
+`reading the PKGBUILD: …`). Keys missing from the keyring (step 3) stop
+the build before makepkg runs; their row is
+`reading the keys: <n> not in your keyring; check them, then import them
+(see the Build Log)`, and the whole error, for the logs, names the
+fingerprints (#621). Cut to fit, makepkg's line goes first, then
 the hints; the pointer stays (`messages.md` P3). Like #514's hint, the
 `==> ERROR:` match is on makepkg's English.
 

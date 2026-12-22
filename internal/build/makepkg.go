@@ -147,7 +147,16 @@ func (b MakepkgBuilder) build(ctx context.Context, workspaceDir, logPath string,
 	// 3. The keybox, on the host, outside the workspace.
 	kbx, err := exportKeys(ctx, keys, filepath.Join(filepath.Dir(logPath), "keyring"))
 	if err != nil {
-		writeLog(logFile, "aur-curator: "+err.Error())
+		// A missing key: how to check it and import it, and a brief
+		// (#621). Anything else: the error.
+		var missing *MissingKeysError
+		if errors.As(err, &missing) {
+			for _, l := range missingKeyLines(missing, keys, workspaceDir, string(opts.Package), out.String()) {
+				writeLog(logFile, "aur-curator: "+l)
+			}
+		} else {
+			writeLog(logFile, "aur-curator: "+err.Error())
+		}
 		return BuildResult{}, err
 	}
 	if kbx != "" {
