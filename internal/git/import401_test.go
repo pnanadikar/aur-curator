@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -13,23 +14,22 @@ import (
 	"github.com/pramod/aur-curator/internal/domain"
 )
 
-// TestImportFailureGuidance401: every Import failure and timeout names
-// what it left behind — the Gitea repository once it was created, the
-// local directory once the clone ran (or may have, if interrupted) — and
-// is written to the error log (#401; one ERROR record since #601).
+// TestImportFailureGuidance401: every Import failure and timeout names what
+// it left behind — the Gitea repository once it was created, or may have
+// been — and is written to the error log (#401; one ERROR record since
+// #601). Its working directory is always removed (#629).
 func TestImportFailureGuidance401(t *testing.T) {
 	const gitea = "delete the Gitea repository https://gitea.example.com/aur/yay.git"
-	const dir = "remove the local directory /ws/yay"
 	boom := errors.New("boom")
 	timeout := fmt.Errorf("git: %w", context.DeadlineExceeded)
 	// labelled is a timeout as the runner reports it since #417.
 	expired, cancelExpired := WithTimeout(context.Background(), time.Millisecond)
 	defer cancelExpired()
 	<-expired.Done()
-	labelled := fmt.Errorf("git [clone]: %w", Interrupted(expired, errors.New("signal: killed")))
+	labelled := fmt.Errorf("git [fetch]: %w", Interrupted(expired, errors.New("signal: killed")))
 
-	// runnerErrs index: 0 clone, 1 rename origin, 2 add origin,
-	// 3 symbolic-ref, 4 detach … 9 commit.
+	// runnerErrs index: 0 init, 1 add upstream, 2 fetch, 3 commit,
+	// 4 add origin.
 	at := func(i int, err error) []error {
 		errs := make([]error, i+1)
 		errs[i] = err
@@ -46,17 +46,16 @@ func TestImportFailureGuidance401(t *testing.T) {
 		want        string // the guidance; "" = none
 	}{
 		{name: "verify times out", aurErr: context.DeadlineExceeded, wantTimeout: true},
+		{name: "resolve path fails", catalogErr: boom},
+		{name: "init fails", runnerErrs: at(0, boom)},
+		{name: "fetch fails", runnerErrs: at(2, boom)},
+		{name: "fetch times out", runnerErrs: at(2, timeout), wantTimeout: true},
+		{name: "fetch times out, labelled by the runner", runnerErrs: at(2, labelled), wantTimeout: true},
 		{name: "create fails", forgeErr: boom},
-		{name: "resolve path fails", catalogErr: boom, want: "Before retrying, " + gitea + "."},
-		{name: "clone fails", runnerErrs: at(0, boom), want: "Before retrying, " + gitea + "."},
-		{name: "clone times out", runnerErrs: at(0, timeout), wantTimeout: true,
-			want: "Before retrying, " + gitea + " and " + dir + " if it exists (the clone was interrupted)."},
-		{name: "clone times out, labelled by the runner", runnerErrs: at(0, labelled), wantTimeout: true,
-			want: "Before retrying, " + gitea + " and " + dir + " if it exists (the clone was interrupted)."},
-		{name: "rename origin fails", runnerErrs: at(1, boom), want: "Before retrying, " + gitea + " and " + dir + "."},
-		{name: "detect branch fails", runnerErrs: at(3, boom), want: "Before retrying, " + gitea + " and " + dir + "."},
-		{name: "commit times out", runnerErrs: at(9, timeout), wantTimeout: true,
-			want: "Before retrying, " + gitea + " and " + dir + "."},
+		{name: "create times out", forgeErr: timeout, wantTimeout: true,
+			want: `Before retrying, delete the Gitea repository "yay" if it was created (the request was interrupted).`},
+		{name: "add origin fails", runnerErrs: at(4, boom), want: "Before retrying, " + gitea + "."},
+		{name: "add origin times out", runnerErrs: at(4, timeout), wantTimeout: true, want: "Before retrying, " + gitea + "."},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -69,8 +68,8 @@ func TestImportFailureGuidance401(t *testing.T) {
 				}}}
 			}
 			p := &provider{
-				catalog: &fakeCatalog{repoPath: "/ws/yay", err: tc.catalogErr},
-				runner:  &fakeRunner{errs: tc.runnerErrs},
+				catalog: &fakeCatalog{repoPath: filepath.Join(root, "yay"), err: tc.catalogErr},
+				runner:  &initRunner629{fakeRunner{errs: tc.runnerErrs}},
 				forge:   &fakeForge{err: tc.forgeErr},
 				client:  client,
 			}
@@ -94,6 +93,8 @@ func TestImportFailureGuidance401(t *testing.T) {
 			} else if !strings.HasSuffix(msg, "\n\n"+tc.want) {
 				t.Fatalf("message does not end with the guidance\n got: %q\nwant suffix: %q", msg, "\n\n"+tc.want)
 			}
+
+			assertNoLocalTrace629(t, root)
 
 			// One record: the failure in err, the guidance as cleanup and
 			// the steps done as completed, the package from the context

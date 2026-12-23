@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 
 	"github.com/pramod/aur-curator/internal/checksum"
@@ -154,10 +153,7 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 		}
 		dstPaths = append(dstPaths, dstPath)
 	}
-	for _, stale := range files.staleBackups {
-		trace.Log(ctx, "publish", "phase", "stale-backup", "path", stale, "status", "removed")
-		errorlog.Warn(ctx, "publish", "removed a file left by an earlier publish that did not finish", nil, "path", stale) // #607
-	}
+	p.logStaleBackups(ctx, files.staleBackups)
 	trace.Log(ctx, "publish", "artifacts", "placed", "count", len(dstPaths), "changed", len(files.placed))
 
 	// Every new file was synced before its rename; syncing the directory
@@ -173,11 +169,15 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 	repoDB := filepath.Join(repoPath, p.repoDBName)
 	trace.Log(ctx, "publish", "repo", "db", "path", repoDB)
 
+	// The last moment a cancel is honoured (#628): from here on the publish
+	// finishes.
+	if err := ctx.Err(); err != nil {
+		return p.undo(ctx, pkgName, &files, fmt.Errorf("stopped before repo-add: %w", err))
+	}
+
 	// Invoke repo-add against the paths inside repo.Location.
-	cmd := exec.CommandContext(ctx, p.repoAdd, append([]string{repoDB}, dstPaths...)...) //nolint:gosec // repo-add itself; the paths are files Publish placed in the repository
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return p.undo(ctx, pkgName, &files, fmt.Errorf("repo-add failed (%s): %s", cmd.String(), string(output)))
+	if err := p.runRepoAdd(ctx, repoDB, dstPaths); err != nil {
+		return p.undo(ctx, pkgName, &files, err)
 	}
 
 	// repo-add syncs nothing it writes (the db, the files db, their .old
@@ -194,10 +194,12 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 	}
 
 	// The db now names the new files: the backups are no longer needed.
+	removedByPlace := len(files.staleBackups)
 	for _, err := range files.commit() {
 		trace.Log(ctx, "publish", "phase", "cleanup", "status", "failed", "error", err.Error())
 		errorlog.Error(ctx, "publish", "backup not removed", err)
 	}
+	p.logStaleBackups(ctx, files.staleBackups[removedByPlace:])
 	if syncErr != nil {
 		return syncErr
 	}
@@ -205,10 +207,21 @@ func (p *impl) Publish(ctx context.Context, pkgName string) error {
 	return nil
 }
 
+// logStaleBackups records the backups of an earlier, unfinished publish
+// that this one removed.
+func (p *impl) logStaleBackups(ctx context.Context, paths []string) {
+	for _, path := range paths {
+		trace.Log(ctx, "publish", "phase", "stale-backup", "path", path, "status", "removed")
+		errorlog.Warn(ctx, "publish", "removed a file left by an earlier publish that did not finish", nil, "path", path) // #607
+	}
+}
+
 // undo restores the repository directory after a failed publish and
 // returns cause, extended with any file that could not be restored. A file
 // that could not be restored may now differ from the db; `check` reports
-// that (#378 case C).
+// that (#378 case C). Then only cause's text is kept, not cause itself: it
+// must not pass for a cancel, nor show its own short row, either of which
+// would hide the files left behind (#628).
 func (p *impl) undo(ctx context.Context, pkgName string, files *repoFiles, cause error) error {
 	errs := files.rollback()
 	if len(errs) == 0 {
@@ -218,7 +231,7 @@ func (p *impl) undo(ctx context.Context, pkgName string, files *repoFiles, cause
 	for _, err := range errs {
 		trace.Log(ctx, "publish", "phase", "rollback", "status", "failed", "error", err.Error())
 	}
-	return fmt.Errorf("%w; repository not fully restored: %w", cause, errors.Join(errs...))
+	return fmt.Errorf("%v; repository not fully restored: %w", cause, errors.Join(errs...))
 }
 
 // backupSuffix names the copy of a repository file kept while a publish
@@ -238,6 +251,7 @@ type repoFiles struct {
 	syncFile     func(*os.File) error // syncs a temporary file before its rename (#552)
 	placed       []placement
 	staleBackups []string // backups left by an earlier unfinished publish, removed by place
+	leftovers    []string // the same, beside a file this publish leaves as is; removed by commit (#628)
 }
 
 // place puts src into the repository at dst. A file already at dst with the
@@ -255,6 +269,15 @@ func (r *repoFiles) place(src, dst string) error {
 		return err
 	}
 	if same {
+		// An earlier publish that ended after placing this file left its
+		// backup. The db may still name the backed-up file, so it stays
+		// until repo-add has succeeded (#628).
+		backup := dst + backupSuffix
+		if _, err := os.Lstat(backup); err == nil {
+			r.leftovers = append(r.leftovers, backup)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("stat %s: %w", backup, err)
+		}
 		return ensureMode(dst)
 	}
 
@@ -344,11 +367,19 @@ func (r *repoFiles) rollback() []error {
 	return errs
 }
 
-// commit deletes the backups once the db names the new files. It returns
-// the backups it could not delete; the next publish of that file name
-// removes a leftover backup.
+// commit deletes the backups once the db names the new files, those an
+// earlier publish left beside an unchanged file included. It returns the
+// backups it could not delete; the next publish of that file name removes
+// a leftover backup.
 func (r *repoFiles) commit() []error {
 	var errs []error
+	for _, backup := range r.leftovers {
+		if err := os.Remove(backup); err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, fmt.Errorf("remove backup %s: %w", backup, err))
+			continue
+		}
+		r.staleBackups = append(r.staleBackups, backup)
+	}
 	for _, pl := range r.placed {
 		if pl.backup == "" {
 			continue

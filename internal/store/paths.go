@@ -70,6 +70,40 @@ func (p *StorePaths) LastSuccessBuildPath(pkg domain.PackageName) (string, error
 	return p.packageFile(pkg, "last-success.json")
 }
 
+// Imports in progress: <workspace>/.aur-curator/importing/<pkg>/
+
+// ImportingRoot returns the directory that holds the Imports in progress.
+func (p *StorePaths) ImportingRoot() string {
+	return filepath.Join(p.workspace, ".aur-curator", "importing")
+}
+
+// ImportingDir returns the directory an Import of pkg works in until it
+// moves the finished repository into the workspace (#629). The name is
+// checked as in PackageDir.
+func (p *StorePaths) ImportingDir(pkg domain.PackageName) (string, error) {
+	if err := pkgname.Check(string(pkg)); err != nil {
+		return "", fmt.Errorf("store: %w", err)
+	}
+	return filepath.Join(p.ImportingRoot(), string(pkg)), nil
+}
+
+// Removals in progress: <workspace>/.aur-curator/removing/<pkg>/
+
+// RemovingRoot returns the directory that holds the clones of packages
+// whose removal has not finished (#630).
+func (p *StorePaths) RemovingRoot() string {
+	return filepath.Join(p.workspace, ".aur-curator", "removing")
+}
+
+// RemovingDir returns where Remove keeps pkg's clone until the removal has
+// finished. The name is checked as in PackageDir.
+func (p *StorePaths) RemovingDir(pkg domain.PackageName) (string, error) {
+	if err := pkgname.Check(string(pkg)); err != nil {
+		return "", fmt.Errorf("store: %w", err)
+	}
+	return filepath.Join(p.RemovingRoot(), string(pkg)), nil
+}
+
 // Workspace-level data
 
 // ArtifactsDir returns the workspace-level artifacts directory.

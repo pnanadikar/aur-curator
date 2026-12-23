@@ -644,7 +644,7 @@ always reads the system file first.
 **Isolation.** Separate user, PID, IPC, UTS and cgroup namespaces; no
 nested user namespaces (`--disable-userns`); `no_new_privs`, so setuid
 binaries gain nothing; a new session (`--new-session`); the sandbox ends
-when aur-curator does (`--die-with-parent`), so cancel (X) ends the
+when aur-curator does (`--die-with-parent`), so cancel (`^T`) ends the
 whole build. Inside, the aur-curator binary joins a new, empty kernel
 session keyring and then runs makepkg in its place.
 
@@ -1169,7 +1169,7 @@ Code: `workspace.go`; loading in `internal/config`.
 | giteaOrg | Gitea organization curated packages live under | **Mandatory** |
 | giteaToken | Gitea API token | **Mandatory, precedence-aware** — see § Secret Handling |
 | autoMerge | Merge automatically after a successful Approve, with no prompt; otherwise the review stays Approved until the user merges | Optional — defaults to false |
-| autoAnalyzeAfterImport | Run analyzers automatically after a successful Import (Import's clone already establishes `upstream/master`, so no Fetch is needed). A failed auto-analyze is reported but does not undo Import | Optional — defaults to false |
+| autoAnalyzeAfterImport | Run analyzers automatically after a successful Import (Import's own fetch already establishes `upstream/master`, so no Fetch is needed). A failed auto-analyze is reported but does not undo Import | Optional — defaults to false |
 | buildNetwork | Packages whose builds have the network in every run, not only while the sources are downloaded (§ Build → Build Environment, #522). For a package that needs it after downloading, such as one that fetches its dependencies in `build()`. Not part of the review: it holds across PKGBUILD updates | Optional — defaults to none |
 | builderBackend | Builder implementation. `makepkg` is the only one, and it always runs in the bubblewrap sandbox (§ Build → Build Environment, #496); there is no unsandboxed value | Optional — defaults to `makepkg`; any other value is an error (#408) |
 
@@ -1312,8 +1312,8 @@ The workspace root is `config.rootPath`, not a field of its own.
 
 There is **no package list**. The curated set is always derived from the
 filesystem by Package Catalog's live scan (`interfaces.md` § Package
-Catalog) — including immediately after Import, since Import's clone puts
-the package's directory on disk (`workflow.md` § Import). "Contains many
+Catalog) — including immediately after Import, whose last step puts
+the package's directory in place (`workflow.md` § Import). "Contains many
 Packages" is a true relationship, just not a stored one.
 
 ### Logs

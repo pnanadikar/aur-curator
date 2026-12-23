@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/errorlog"
+	"github.com/pramod/aur-curator/internal/store"
 	"github.com/pramod/aur-curator/internal/trace"
 )
 
@@ -25,33 +27,29 @@ type importStep struct {
 	dir  string
 	args []string
 	err  error
-	// createsDir marks the step that creates the local clone directory,
-	// so cleanup guidance names it once the step has run (#401).
-	createsDir bool
 }
 
 // importCleanup records what a failed Import has left behind, so the
 // failure message can say what to clean up before retrying (#401,
 // workflow.md § Partial Import Failure).
 type importCleanup struct {
-	giteaRepo    string // clone URL of the Gitea repository created; "" if none
-	localDir     string // local clone directory; "" if none
-	localPartial bool   // localDir may hold a partial clone (the clone was interrupted)
+	giteaRepo  string // clone URL of the Gitea repository created; "" if none
+	giteaMaybe string // name of the Gitea repository whose creation was interrupted; "" if none
+	workDir    string // working directory that could not be removed; "" if none
 }
 
 // guidance returns what to clean up before retrying, or "" if nothing
 // was left behind.
 func (c importCleanup) guidance() string {
 	var parts []string
-	if c.giteaRepo != "" {
+	switch {
+	case c.giteaRepo != "":
 		parts = append(parts, "delete the Gitea repository "+c.giteaRepo)
+	case c.giteaMaybe != "":
+		parts = append(parts, fmt.Sprintf("delete the Gitea repository %q if it was created (the request was interrupted)", c.giteaMaybe))
 	}
-	if c.localDir != "" {
-		if c.localPartial {
-			parts = append(parts, "remove the local directory "+c.localDir+" if it exists (the clone was interrupted)")
-		} else {
-			parts = append(parts, "remove the local directory "+c.localDir)
-		}
+	if c.workDir != "" {
+		parts = append(parts, "remove the directory "+c.workDir)
 	}
 	if len(parts) == 0 {
 		return ""
@@ -60,10 +58,17 @@ func (c importCleanup) guidance() string {
 }
 
 // Import creates and initializes a managed repository for an AUR package.
+//
+// Wherever it stops, nothing unreviewed counts as merged and no
+// half-imported package is listed (#629): local master never holds
+// upstream content, and the repository is built in a directory the catalog
+// does not look at, and moved into place last. The Gitea repository, which
+// Import does not delete again, is created after the download, the step
+// most likely to fail.
 func (p *provider) Import(ctx context.Context, packageName domain.PackageName) error {
 	// Wrap all operations with a timeout to prevent indefinite hangs
 	// on network issues (#215).  Import covers a heavier sequence
-	// (full upstream clone, HTTP round-trips, sequential git setup),
+	// (full upstream download, HTTP round-trips, sequential git setup),
 	// so it uses ImportTimeout (2m) rather than the shared GitTimeout
 	// (60s) to avoid false timeouts during normal operation.
 	importStart := time.Now()
@@ -77,17 +82,33 @@ func (p *provider) Import(ctx context.Context, packageName domain.PackageName) e
 
 	var completed []string
 	var cleanup importCleanup
+	workDir := "" // set once Import may have created it
 
-	// fail reports a failed step: the step line on stdout, an error log
-	// entry, and the returned error — a timeout error if the Import
-	// deadline caused it, otherwise importFailure with sentinel. Every
-	// failure path goes through here, so none skips the log (#401).
+	// fail reports a failed step: the working directory removed, the step
+	// line on stdout, an error log entry, and the returned error — a
+	// timeout or cancel error if that caused it, otherwise importFailure
+	// with sentinel, or err itself when there is none. Every failure path
+	// goes through here, so none skips the log (#401). A cancel is the
+	// user's own, so it is logged only when something is left behind.
 	fail := func(step string, sentinel, err error) error {
+		if workDir != "" {
+			if rerr := os.RemoveAll(workDir); rerr != nil {
+				cleanup.workDir = workDir
+				trace.Log(ctx, "import", "phase", "cleanup", "status", "failed", "path", workDir, "error", rerr.Error())
+			}
+		}
 		if isDeadlineExceeded(err) {
 			_, _ = fmt.Fprintf(os.Stdout, "%s ... timed out\n", step)
 			elapsed := time.Since(importStart)
 			p.logFailure(ctx, packageName, completed, cleanup, stepTimedOut(step, elapsed, err))
 			return importTimedOut(string(packageName), completed, elapsed, cleanup)
+		}
+		if errors.Is(err, context.Canceled) {
+			_, _ = fmt.Fprintf(os.Stdout, "%s ... cancelled\n", step)
+			if cleanup.guidance() != "" {
+				p.logFailure(ctx, packageName, completed, cleanup, err)
+			}
+			return importCancelled(string(packageName), cleanup)
 		}
 		p.logFailure(ctx, packageName, completed, cleanup, err)
 		_, _ = fmt.Fprintf(os.Stdout, "%s ... failed\n", step)
@@ -97,136 +118,136 @@ func (p *provider) Import(ctx context.Context, packageName domain.PackageName) e
 		return importFailure(string(packageName), sentinel, err, completed, cleanup)
 	}
 
+	// run performs git steps in order, reporting each.
+	run := func(steps ...importStep) error {
+		for _, s := range steps {
+			trace.Log(ctx, "handoff", "to", s.name, "from", "import", "via", "git")
+			if _, err := p.runner.Run(ctx, s.dir, s.args...); err != nil {
+				return fail(s.name, s.err, err)
+			}
+			_, _ = fmt.Fprintf(os.Stdout, "%s ... done\n", s.name)
+			completed = append(completed, s.name)
+		}
+		return nil
+	}
+
 	verifyStep := fmt.Sprintf("verify %q exists on AUR", packageName)
 	if err := p.checkAURPackageExists(ctx, packageName); err != nil {
 		// checkAURPackageExists already names the package and the cause.
 		return fail(verifyStep, nil, err)
 	}
 	_, _ = fmt.Fprintf(os.Stdout, "%s ... done\n", verifyStep)
-	trace.Log(ctx, "handoff", "to", "forge", "from", "aur", "via", "checkAURPackageExists")
-
-	cloneURL, err := p.forge.CreateRepository(ctx, string(packageName))
-	if err != nil {
-		return fail("create Gitea repository", ErrCreateRepository, err)
-	}
-	_, _ = fmt.Fprintf(os.Stdout, "create Gitea repository ... done\n")
-	trace.Log(ctx, "handoff", "to", "clone", "from", "forge", "via", "CreateRepository")
-	completed = append(completed, "create Gitea repository")
-	cleanup.giteaRepo = cloneURL
+	trace.Log(ctx, "handoff", "to", "catalog", "from", "aur", "via", "checkAURPackageExists")
 
 	repo, err := p.repoPath(ctx, packageName)
 	if err != nil {
 		return fail("resolve repository path", ErrResolveRepository, err)
 	}
-	_, _ = fmt.Fprintf(os.Stdout, "resolve repository path ... done\n")
-	trace.Log(ctx, "handoff", "to", "clone", "from", "catalog", "via", "RepositoryPath", "path", repo)
-	completed = append(completed, "resolve repository path")
-
-	preSteps := []importStep{
-		{
-			name:       "clone AUR repository",
-			dir:        filepath.Dir(repo),
-			args:       []string{"clone", AURCloneURL(packageName), repo},
-			err:        ErrCloneRepository,
-			createsDir: true,
-		},
-		{
-			name: "rename origin to upstream",
-			dir:  repo,
-			args: []string{"remote", "rename", "origin", "upstream"},
-			err:  ErrConfigureRemotes,
-		},
-		{
-			name: "add origin remote",
-			dir:  repo,
-			args: []string{"remote", "add", "origin", cloneURL},
-			err:  ErrConfigureRemotes,
-		},
+	if err := checkNotImported(packageName, repo); err != nil {
+		return fail("check the package is not imported yet", nil, err)
 	}
 
-	for i, s := range preSteps {
-		if _, err := p.runner.Run(ctx, s.dir, s.args...); err != nil {
-			// git removes the directory of a clone that fails, but not
-			// of one killed by the deadline.
-			if s.createsDir && isDeadlineExceeded(err) {
-				cleanup.localDir, cleanup.localPartial = repo, true
-			}
-			return fail(s.name, s.err, err)
-		}
-		_, _ = fmt.Fprintf(os.Stdout, "%s ... done\n", s.name)
-		completed = append(completed, s.name)
-		if s.createsDir {
-			cleanup.localDir = repo
-		}
-		if i < len(preSteps)-1 {
-			trace.Log(ctx, "handoff", "to", preSteps[i+1].name, "from", s.name, "via", "git")
-		}
-	}
-
-	// AUR repositories conventionally check out onto "master"
-	// (roadmap.md), which collides with the orphan "master" this
-	// import creates next. Detect the actual checked-out branch rather
-	// than assuming "master" — not every upstream is guaranteed to
-	// follow that convention — then detach from it and delete it
-	// before creating the orphan branch.
-	branchOut, err := p.runner.Run(ctx, repo, "symbolic-ref", "--short", "HEAD")
+	paths := store.NewStorePaths(filepath.Dir(repo))
+	work, err := paths.ImportingDir(packageName)
 	if err != nil {
-		return fail("detect cloned branch", ErrCreateMaster, err)
+		return fail("prepare the working directory", ErrPrepareWorkDir, err)
 	}
-	_, _ = fmt.Fprintf(os.Stdout, "detect cloned branch ... done\n")
-	clonedBranch := strings.TrimSpace(branchOut)
+	if err := p.prepareWorkDir(ctx, work); err != nil {
+		return fail("prepare the working directory", ErrPrepareWorkDir, err)
+	}
+	workDir = work
 
-	postSteps := []importStep{
-		{
-			name: "detach HEAD from cloned branch",
-			dir:  repo,
-			args: []string{"checkout", "--detach"},
-			err:  ErrCreateMaster,
+	if err := run(
+		importStep{
+			// The AUR's object format, whatever the user's git defaults to.
+			name: "create local repository",
+			dir:  filepath.Dir(work),
+			args: []string{"init", "--object-format=sha1", "-b", "master", work},
+			err:  ErrInitRepository,
 		},
-		{
-			name: "delete cloned branch",
-			dir:  repo,
-			args: []string{"branch", "-D", clonedBranch},
-			err:  ErrCreateMaster,
+		importStep{
+			name: "add upstream remote",
+			dir:  work,
+			args: []string{"remote", "add", "upstream", AURCloneURL(packageName)},
+			err:  ErrConfigureRemotes,
 		},
-		{
-			name: "switch to orphan master",
-			dir:  repo,
-			args: []string{"switch", "--orphan", "master"},
-			err:  ErrCreateMaster,
+		importStep{
+			name: "download AUR repository",
+			dir:  work,
+			args: []string{"fetch", "upstream"},
+			err:  ErrFetchUpstream,
 		},
-		{
-			name: "clear working tree",
-			dir:  repo,
-			args: []string{"rm", "-rf", "--ignore-unmatch", "."},
-			err:  ErrCreateMaster,
-		},
-		{
-			name: "remove untracked files",
-			dir:  repo,
-			args: []string{"clean", "-fdx"},
-			err:  ErrCreateMaster,
-		},
-		{
+		importStep{
 			name: "commit empty master",
-			dir:  repo,
+			dir:  work,
 			args: []string{"commit", "--allow-empty", "-m", "Initial managed branch"},
 			err:  ErrCreateMaster,
 		},
+	); err != nil {
+		return err
 	}
 
-	for i, s := range postSteps {
-		if _, err := p.runner.Run(ctx, s.dir, s.args...); err != nil {
-			return fail(s.name, s.err, err)
+	cloneURL, err := p.forge.CreateRepository(ctx, string(packageName))
+	if err != nil {
+		if isDeadlineExceeded(err) || errors.Is(err, context.Canceled) {
+			cleanup.giteaMaybe = string(packageName)
 		}
-		_, _ = fmt.Fprintf(os.Stdout, "%s ... done\n", s.name)
-		completed = append(completed, s.name)
-		if i < len(postSteps)-1 {
-			trace.Log(ctx, "handoff", "to", postSteps[i+1].name, "from", s.name, "via", "git")
-		}
+		return fail("create Gitea repository", ErrCreateRepository, err)
+	}
+	_, _ = fmt.Fprintf(os.Stdout, "create Gitea repository ... done\n")
+	completed = append(completed, "create Gitea repository")
+	cleanup.giteaRepo = cloneURL
+
+	if err := run(importStep{
+		name: "add origin remote",
+		dir:  work,
+		args: []string{"remote", "add", "origin", cloneURL},
+		err:  ErrConfigureRemotes,
+	}); err != nil {
+		return err
 	}
 
-	trace.Log(ctx, "handoff", "to", "complete", "from", "commit", "via", "Import")
+	// From here on the package is curated.
+	if err := os.Rename(work, repo); err != nil {
+		return fail("move into place", ErrMoveIntoPlace, err)
+	}
+	_, _ = fmt.Fprintf(os.Stdout, "move into place ... done\n")
+
+	trace.Log(ctx, "handoff", "to", "complete", "from", "rename", "via", "Import", "path", repo)
+	return nil
+}
+
+// checkNotImported returns an error when repo, the package's directory,
+// already exists.
+func checkNotImported(packageName domain.PackageName, repo string) error {
+	_, err := os.Lstat(repo)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil:
+		return fmt.Errorf("import %q: %w", packageName, err)
+	default:
+		return fmt.Errorf("import %q: %w: %s exists. To import it again, run remove first", packageName, ErrAlreadyImported, repo)
+	}
+}
+
+// prepareWorkDir makes work's parent directory and removes work itself,
+// which only an Import that was killed leaves behind. The caller holds the
+// workspace lock, so no other Import is using it.
+func (p *provider) prepareWorkDir(ctx context.Context, work string) error {
+	if err := os.MkdirAll(filepath.Dir(work), 0o750); err != nil {
+		return err
+	}
+	if _, err := os.Lstat(work); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(work); err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(os.Stdout, "remove what an unfinished import left ... done\n")
+	errorlog.Warn(ctx, "import", "removed a directory left by an earlier import that did not finish", nil, "path", work)
 	return nil
 }
 
@@ -261,11 +282,21 @@ func importTimedOut(packageName string, completed []string, elapsed time.Duratio
 	return errors.New(msg)
 }
 
+// importCancelled is the error of an Import the user stopped, with what to
+// clean up, if anything (#629).
+func importCancelled(packageName string, cleanup importCleanup) error {
+	g := cleanup.guidance()
+	if g == "" {
+		g = "Nothing was left behind."
+	}
+	return fmt.Errorf("import %q: %w\n\n%s", packageName, ErrImportCancelled, g)
+}
+
 // importFailure builds a consistent Import failure message: the failing
 // package, the sentinel and underlying cause (both wrapped so
 // errors.Is still works against either), which steps completed before
 // the failure, and what to clean up before retrying (importCleanup).
-// When nothing has completed yet (the Forge call itself failed),
+// When nothing has completed yet,
 // neither the completed-steps line nor any guidance is included, since
 // there's nothing to clean up.
 func importFailure(packageName string, sentinel, cause error, completed []string, cleanup importCleanup) error {
@@ -336,7 +367,7 @@ func (p *provider) checkAURPackageExists(ctx context.Context, packageName domain
 	return nil
 }
 
-// AURCloneURL is the AUR git URL Import clones pkg from: the import's
+// AURCloneURL is the AUR git URL Import downloads pkg from: the import's
 // activity record names it as its source (#609).
 func AURCloneURL(pkg domain.PackageName) string {
 	return fmt.Sprintf("https://aur.archlinux.org/%s.git", pkg)

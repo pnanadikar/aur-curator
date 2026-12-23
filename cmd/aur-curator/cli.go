@@ -57,7 +57,7 @@ var commands = []command{
 	{name: "outdated", summary: "list packages the AUR has a new commit for",
 		run: func(e cliEnv) { runOutdated(e.cfg, e.catalog, e.provider) }},
 	{name: "check", summary: "run consistency checks",
-		run: func(e cliEnv) { runCheck(e.cfg, e.configPath, e.catalog, e.provider) }},
+		run: func(e cliEnv) { runCheck(e.cfg, e.configPath, e.catalog, e.provider, e.forge) }},
 	{name: "remove", arg: packageArg, summary: "stop curating a package", packages: true,
 		run: func(e cliEnv) { runRemove(e.cfg, e.configPath, e.catalog, e.provider, e.forge, e.arg) }},
 }

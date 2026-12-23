@@ -662,6 +662,8 @@ The only backend is JSON files under a single workspace-level root,
 │   ├── build.log            build output log
 │   ├── work/                disposable build checkout (see git-command-walkthrough.md)
 │   └── *.pkg.tar.zst        built package files
+├── importing/<package>/     an Import in progress; moved to <rootPath>/<package> when complete (#629)
+├── removing/<package>/      the clone of a package whose removal has not finished (#630)
 ├── aur-curator.log          always: the activity record (INFO) and the error log (WARN, ERROR), JSON lines
 ├── aur-curator.log.N.gz     rotated copies, N = 1 (newest) to 3
 ├── debug.log                when the debug log is on: every record, DEBUG included
@@ -721,6 +723,38 @@ stores as soon as that message arrives; a completion message sent before
 the write lands makes them derive from stale records. Confirm and Publish
 (`app.go`) save the last-success record before returning
 `OperationCompletedMsg`; every new operation must do the same.
+
+### Stopping halfway
+
+A package's state is spread over its clone, Gitea, the stores, the build
+directories and the pacman repository. No transaction covers them, and all
+of them can change outside the app, so aur-curator cannot promise that
+they always agree. It promises three things instead (#627):
+
+1. **Nothing shown is false.** What the app shows is true, or it says
+   "unknown". A failed read is never shown as a fact (§ State and
+   Unknown).
+2. **No operation is silently half-done.** An operation that fails, is
+   cancelled or is killed has either finished, left things as they were,
+   or left something the app names, with how to finish it.
+3. **No dead ends.** From any state there is a way forward: an action in
+   the app, or a manual step the app points to.
+
+An operation that writes more than one place therefore needs an answer for
+a stop between any two of its writes. In order of preference:
+
+- **Order the writes so that running it again finishes it.** Merge pushes
+  first and moves `master` last (#624).
+- **Undo what was done.** Publish restores the repository directory (#379).
+  An undo can itself fail, and a kill skips it, so this alone is not
+  enough.
+- **Work where nothing looks, and move the result into place last.**
+  Import builds the repository under `.aur-curator/` (#629).
+- **Say what is left.** Import names the Gitea repository to delete
+  (#401).
+
+`check` finds what the operations could not prevent: crashes, and changes
+made outside the app (`workflow.md` § Check (Consistency)).
 
 ---
 

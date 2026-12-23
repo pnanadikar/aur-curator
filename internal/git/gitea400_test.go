@@ -29,7 +29,7 @@ func TestGiteaStatusErrors400(t *testing.T) {
 		{name: "create 403", status: 403, body: scopeMsg,
 			want: `create repository: the API token is not allowed to create repositories in "aur" (403 Forbidden): it needs the write:organization scope and that permission in the organization; Gitea: "token does not have at least one of required scope(s): [write:organization]"; token from ` + src},
 		{name: "create 409", status: 409, body: `{"message":"The repository with the same name already exists."}`,
-			want: `create repository: unexpected status 409 (repository with the same name already exists); Gitea: "The repository with the same name already exists."`},
+			want: `create repository: a repository with the same name already exists (409); if an earlier import or remove did not finish, delete it on Gitea and try again; Gitea: "The repository with the same name already exists."`},
 		{name: "create 500 non-JSON", status: 500, body: "<html>oops</html>",
 			want: `create repository: unexpected status 500`},
 		{name: "delete 401", delete: true, status: 401,

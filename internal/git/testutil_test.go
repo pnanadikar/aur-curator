@@ -86,3 +86,5 @@ func (f *fakeForge) DeleteRepository(_ context.Context, name string) error {
 	f.deleted = append(f.deleted, name)
 	return f.err
 }
+
+func (f *fakeForge) ListRepositories(context.Context) ([]RemoteRepository, error) { return nil, f.err }

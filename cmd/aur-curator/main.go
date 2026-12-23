@@ -16,8 +16,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -34,6 +36,7 @@ import (
 	"github.com/pramod/aur-curator/internal/git"
 	"github.com/pramod/aur-curator/internal/help"
 	"github.com/pramod/aur-curator/internal/instancelock"
+	"github.com/pramod/aur-curator/internal/publish"
 	"github.com/pramod/aur-curator/internal/review"
 	"github.com/pramod/aur-curator/internal/sandbox"
 	"github.com/pramod/aur-curator/internal/store"
@@ -138,6 +141,15 @@ func main() {
 	})
 }
 
+// interruptible returns a context that ends on the first Ctrl-C or SIGTERM.
+// The next one has its usual effect, so a command that does not stop can
+// still be ended.
+func interruptible(parent context.Context) (context.Context, context.CancelFunc) {
+	ctx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
+	context.AfterFunc(ctx, stop)
+	return ctx, stop
+}
+
 // runImport performs a one-shot Import and exits — no TUI. After
 // the git import succeeds it eagerly creates a Review record via
 // EnsureReview so the package lands at Review Pending immediately
@@ -154,7 +166,17 @@ func runImport(
 	// timeout names the step that hung and its limit (#417).
 	// One "import" trace for the import and the records written about it
 	// here, all naming the package (#605).
-	ctx := trace.WithPackage(trace.Start(context.Background(), "import"), domain.PackageName(name))
+	// Ctrl-C cancels it, so Import can stop git and say what is left (#629).
+	ctx, stop := interruptible(context.Background())
+	defer stop()
+	ctx = trace.WithPackage(trace.Start(ctx, "import"), domain.PackageName(name))
+
+	// Its Gitea repository or its records may still be there (#630).
+	if err := checkRemovalFinished(store.NewStorePaths(cfg.RootPath), domain.PackageName(name)); err != nil {
+		errorlog.Error(ctx, "import", "import refused", err)
+		fmt.Fprintf(os.Stderr, "import %q: %v\n", name, err)
+		os.Exit(1)
+	}
 
 	if err := provider.Import(ctx, domain.PackageName(name)); err != nil {
 		// Import writes its failure's error record (#607); a failure is
@@ -240,8 +262,9 @@ func runTUI(cfg domain.WorkspaceConfig, configPath string, pkgCatalog catalog.Pa
 		recovered = recoverInterruptedBuilds(pkgCatalog, d.BuildEngine)
 	}
 	created := createMissingReviews(pkgCatalog, d.Reviews)
+	unfinished := unfinishedRemovals(store.NewStorePaths(cfg.RootPath)) // #630
 
-	app := ui.NewApp(d).WithStartupNotice(joinNotices(recovered, created))
+	app := ui.NewApp(d).WithStartupNotice(joinNotices(unfinished, recovered, created))
 	if _, err := tea.NewProgram(app, tea.WithAltScreen()).Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "run app: %v\n", err)
 		os.Exit(1)
@@ -315,7 +338,15 @@ func runRemove(
 		errorlog.Error(ctx, "remove", "store path not resolved", err)
 		os.Exit(1)
 	}
-	if _, err := os.Stat(repoPath); err != nil {
+	// An earlier removal that did not finish has already moved the clone
+	// away (#630).
+	pending, err := removalPending(paths, pkgName)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "remove %q: %v\n", name, err)
+		errorlog.Error(ctx, "remove", "unfinished removal not checked", err)
+		os.Exit(1)
+	}
+	if _, err := os.Stat(repoPath); err != nil && !pending {
 		fmt.Fprintf(os.Stderr, "remove %q: package not found at %q\n", name, repoPath)
 		errorlog.Log(ctx, "remove", fmt.Sprintf("package directory not found: %s", repoPath))
 		os.Exit(1)
@@ -329,8 +360,15 @@ func runRemove(
 	// user how to remove it. pacman -Q needs no root.
 	installedVersion, installedErr := pacmanInstalledVersion(ctx, name)
 
+	cloneDir := repoPath
+	if pending {
+		fmt.Printf("An earlier remove of %s did not finish.\n", name)
+		if dir, err := paths.RemovingDir(pkgName); err == nil {
+			cloneDir = dir
+		}
+	}
 	fmt.Printf("This will delete:\n")
-	fmt.Printf("  - Package directory: %s\n", repoPath)
+	fmt.Printf("  - Package directory: %s\n", cloneDir)
 	fmt.Printf("  - Store metadata: %s\n", pkgDir)
 	fmt.Printf("  - Build binaries in: %s\n", paths.BuildsDir())
 	fmt.Printf("  - Gitea repository: %s/%s\n", cfg.GiteaOrg, name)
@@ -368,79 +406,28 @@ func runRemove(
 		rec.installed = "no"
 	}
 
-	// Step 4: Gitea remote deletion (best-effort)
-	if err := forge.DeleteRepository(ctx, name); err != nil {
-		errorlog.Error(ctx, "remove", "remote delete failed", err)
-		rec.step(ctx, "remote", false)
-	} else {
-		rec.step(ctx, "remote", true)
-	}
-
-	// Step 5: Build binary cleanup
-	ids, err := packageBuildRefs(builds.BuildDB, pkgName)
-	if err != nil {
-		errorlog.Error(ctx, "remove", "build directories not listed", err)
-		trace.Log(ctx, "remove", "step", "builds", "status", "failed")
-	} else {
-		for _, id := range ids {
-			if err := os.RemoveAll(paths.BuildArtifactsDir(id)); err != nil {
-				errorlog.Error(ctx, "remove", "build directory delete failed", err, "build_id", string(id))
-				trace.Log(ctx, "remove", "step", "builds", "build_id", string(id), "status", "failed")
-			} else {
-				rec.builds++
-				trace.Log(ctx, "remove", "step", "builds", "build_id", string(id), "status", "deleted")
-			}
-		}
-	}
-
-	// Step 6: Store record deletion
-	if err := builds.ReviewDB.Delete(pkgName); err != nil {
-		errorlog.Error(ctx, "remove", "review delete failed", err)
-		rec.step(ctx, "review", false)
-	} else {
-		rec.step(ctx, "review", true)
-	}
-
-	if err := builds.BuildDB.Delete(pkgName); err != nil {
-		errorlog.Error(ctx, "remove", "build delete failed", err)
-		rec.step(ctx, "build", false)
-	} else {
-		rec.step(ctx, "build", true)
-	}
-
-	artifacts, err := builds.ArtifactDB.GetArtifactsByPackage(pkgName)
-	if err != nil {
-		errorlog.Error(ctx, "remove", "artifact list failed", err)
-		trace.Log(ctx, "remove", "step", "artifacts", "status", "failed")
-	}
-	for _, a := range artifacts {
-		if err := builds.ArtifactDB.Delete(a.ID); err != nil {
-			errorlog.Error(ctx, "remove", "artifact delete failed", err, "id", string(a.ID))
-			trace.Log(ctx, "remove", "step", "artifacts", "artifact_id", string(a.ID), "status", "failed")
-		} else {
-			rec.artifacts++
-			trace.Log(ctx, "remove", "step", "artifacts", "artifact_id", string(a.ID), "status", "deleted")
-		}
-	}
-
-	if err := os.RemoveAll(pkgDir); err != nil {
-		errorlog.Error(ctx, "remove", "store metadata delete failed", err)
-		rec.step(ctx, "store", false)
-	} else {
-		rec.step(ctx, "store", true)
-	}
-
-	// Step 7: Local clone directory removal
-	cloneErr := os.RemoveAll(repoPath)
-	if cloneErr != nil {
-		errorlog.Error(ctx, "remove", "clone delete failed", cloneErr)
-		rec.step(ctx, "clone", false)
-	} else {
-		rec.step(ctx, "clone", true)
-	}
+	// Step 4: the removal itself. From here a Ctrl-C cancels the request to
+	// Gitea, and the clone is moved back; before, at the prompt, it ends the
+	// program as usual.
+	removeCtx, stop := interruptible(ctx)
+	res := remover{
+		paths:     paths,
+		repoPath:  repoPath,
+		forge:     forge,
+		reviews:   builds.ReviewDB,
+		builds:    builds.BuildDB,
+		artifacts: builds.ArtifactDB,
+	}.remove(removeCtx, pkgName, rec)
+	stop()
 	rec.log(ctx, name)
-	if cloneErr == nil {
-		fmt.Printf("Removed %q.\n", name)
+
+	out := os.Stdout
+	if !res.complete() {
+		out = os.Stderr
+	}
+	_, _ = fmt.Fprint(out, res.message(name))
+	if res.kept {
+		os.Exit(1) // nothing was removed: nothing to say about pacman
 	}
 
 	switch {
@@ -448,6 +435,9 @@ func runRemove(
 		fmt.Printf("Could not check whether %s is installed: %v\n", name, installedErr)
 	case installedVersion != "":
 		fmt.Printf("Still installed: run sudo pacman -Rs %s\n", name)
+	}
+	if !res.complete() {
+		os.Exit(1)
 	}
 }
 
@@ -482,6 +472,7 @@ func runCheck(
 	configPath string,
 	pkgCatalog catalog.PackageCatalog,
 	provider git.Provider,
+	forge git.Forge,
 ) {
 	d := deps.NewDependencies(cfg, configPath, provider, pkgCatalog)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -505,6 +496,8 @@ func runCheck(
 		check3RepoFiles       int
 		check3NotMarked       int
 		check3NotInRepo       int
+		check2Unrecorded      int
+		check3Locked          int
 		check4Failed          int
 		findings              []string
 	)
@@ -615,6 +608,11 @@ func runCheck(
 				findings = append(findings, fmt.Sprintf("package %q: corrupted build record: %v", pkg, err))
 			}
 			continue
+		}
+		if f := unrecordedSuccess(d.BuildDB, pkg); f != "" { // #631
+			check2Unrecorded++
+			trace.Log(ctx, "check", "kind", "unrecorded_success", "build_id", string(build.ID))
+			findings = append(findings, f)
 		}
 		if len(build.ArtifactIDs) == 0 {
 			continue
@@ -737,6 +735,11 @@ func runCheck(
 	check3NotMarked = repo.notMarked
 	check3NotInRepo = repo.notInRepo
 	findings = append(findings, repo.findings...)
+	if err := publish.CheckLock(filepath.Join(d.Repo.Location, cfg.RepoDBName)); err != nil { // #631
+		check3Locked++
+		trace.Log(ctx, "check", "kind", "repo_locked")
+		findings = append(findings, "package repository: "+err.Error())
+	}
 
 	trace.Log(ctx, "check3", "state", "done")
 
@@ -761,6 +764,19 @@ func runCheck(
 	}
 	trace.Log(ctx, "check4", "state", "done", "failed", check4Failed)
 
+	// ---- Check 5: the clones and Gitea (#631) ----
+	ctx = trace.Start(ctx, "check5")
+	gitRes := gitChecker{
+		root:    cfg.RootPath,
+		paths:   paths,
+		org:     cfg.GiteaOrg,
+		runner:  git.ExecRunner{},
+		forge:   forge,
+		reviews: d.ReviewDB,
+	}.check(ctx, packages)
+	findings = append(findings, gitRes.findings...)
+	trace.Log(ctx, "check5", "state", "done")
+
 	// ---- Summary ----
 	fmt.Println("\n=== Internal Consistency Check ===")
 	fmt.Printf("Packages checked: %d\n", packagesChecked)
@@ -773,11 +789,18 @@ func runCheck(
 	fmt.Printf("Check 2 — orphaned artifacts auto-fixed: %d\n", check2OrphanArts)
 	fmt.Printf("Check 2 — stale artifacts auto-fixed: %d\n", check2StaleArts)
 	fmt.Printf("Check 2 — orphaned build dirs auto-fixed: %d\n", check2OrphanBuildDirs)
+	fmt.Printf("Check 2 — successful builds not recorded as last success (report-only): %d\n", check2Unrecorded)
 	fmt.Printf("Check 3 — missing binaries (report-only): %d\n", check3MissingBins)
 	fmt.Printf("Check 3 — repository files missing or mismatched (report-only): %d\n", check3RepoFiles)
 	fmt.Printf("Check 3 — in repository, not marked published (report-only): %d\n", check3NotMarked)
 	fmt.Printf("Check 3 — marked published, not in repository (report-only): %d\n", check3NotInRepo)
+	fmt.Printf("Check 3 — repository locked (report-only): %d\n", check3Locked)
 	fmt.Printf("Check 4 — build sandbox self-test failures (report-only): %d\n", check4Failed)
+	fmt.Printf("Check 5 — interrupted imports auto-fixed: %d\n", gitRes.importsDeleted)
+	fmt.Printf("Check 5 — unfinished removals (report-only): %d\n", gitRes.unfinished)
+	fmt.Printf("Check 5 — clones incomplete or not on master (report-only): %d\n", gitRes.clones)
+	fmt.Printf("Check 5 — packages not on Gitea (report-only): %d\n", gitRes.notOnGitea)
+	fmt.Printf("Check 5 — Gitea repositories without a package (report-only): %d\n", gitRes.noPackage)
 
 	if len(findings) > 0 {
 		fmt.Println()

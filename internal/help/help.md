@@ -16,7 +16,8 @@ the TUI.
 Letter keys work in either case: `r` and `R` both refresh.
 
 - `^T`: cancel the running operation (shown as `^T Cancel` while one
-  runs). If none can be cancelled, the queued operations are dropped.
+  runs). If none can be cancelled, the queued operations are dropped. A
+  publish that has begun to update the repository database finishes.
 - `^C` or `^Q`: quit. With an operation running you are asked first:
   `y` quits; `n` or `Esc` stays.
 

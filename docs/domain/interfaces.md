@@ -71,9 +71,9 @@ Provide repository information and perform Git operations.
 
 #### Responsibilities
 
-- import new packages (create Gitea repository, clone upstream, establish
-  remotes, reset local `master` to an empty state) — see `workflow.md`
-  § Import
+- import new packages (fetch upstream into a new repository with an empty
+  local `master`, create the Gitea repository, move the result into the
+  workspace) — see `workflow.md` § Import
 - fetch upstream repositories
 - determine repository status
 - compute commits behind
@@ -132,8 +132,8 @@ performs a live scan (§ Design Note: No Cache).
 There are deliberately no other methods — no `Refresh` (every call is
 already live, so there is nothing to refresh) and no `Register`,
 `Unregister`, `Add` or `Remove` (membership is a filesystem fact; nothing
-is granted or revoked). Import calls nothing on the catalog after its
-clone completes: the next `Packages` call anywhere sees the new directory.
+is granted or revoked). Import calls nothing on the catalog after it
+moves the package into place: the next `Packages` call anywhere sees the new directory.
 Remove deletes the directory; that is the whole of "un-registering"
 (`workflow.md` § Remove).
 

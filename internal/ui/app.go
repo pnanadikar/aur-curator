@@ -1250,8 +1250,12 @@ func (a App) requireBuildOfHead(ctx context.Context, pkg domain.PackageName, ls 
 // message; onOperationFailed writes its error record, and it is not
 // activity (#609). Nothing is written to any build record on this path.
 // The error is not prefixed with verb: the lane and the banner name the
-// kind (messages.md P4, #581).
+// kind (messages.md P4, #581). A cancel is reported as one, not as a
+// failure, as every other operation does (#628).
 func (a App) gateFailed(ctx context.Context, op Operation, verb string, err error) tea.Msg {
+	if errors.Is(err, context.Canceled) {
+		return msgs.OperationCancelledMsg{OpID: op.ID, TraceCtx: ctx}
+	}
 	trace.Log(ctx, verb, "status", "failed")
 	return msgs.OperationFailedMsg{OpID: op.ID, Kind: op.Kind.String(), Err: err, TraceCtx: ctx}
 }

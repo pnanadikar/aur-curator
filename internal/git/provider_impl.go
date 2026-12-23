@@ -15,7 +15,7 @@ import (
 const GitTimeout = 60 * time.Second
 
 // ImportTimeout is the cap for the Import sequence — a full upstream
-// clone plus HTTP round-trips and sequential git setup steps.  This
+// download plus HTTP round-trips and sequential git setup steps.  This
 // is intentionally longer than GitTimeout to avoid false timeouts
 // during normal operation; see #215.
 const ImportTimeout = 2 * time.Minute

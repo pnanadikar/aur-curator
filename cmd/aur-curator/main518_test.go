@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/pramod/aur-curator/internal/instancelock"
+	"github.com/pramod/aur-curator/internal/sandbox"
 )
 
 // runMainEnv makes the test binary run main() with the arguments after
@@ -16,6 +17,11 @@ import (
 const runMainEnv = "AUR_CURATOR_TEST_RUN_MAIN"
 
 func TestMain(m *testing.M) {
+	// check 4 starts this program again inside the build sandbox, as main
+	// does. Without this, that ran every test of the package there (#631).
+	if len(os.Args) > 1 && (os.Args[1] == sandbox.ExecArg || os.Args[1] == sandbox.ProbeArg) {
+		main()
+	}
 	if os.Getenv(runMainEnv) == "1" {
 		for i, a := range os.Args {
 			if a == "--" {

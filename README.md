@@ -96,7 +96,7 @@ with these scopes:
 
 | Scope | Used for |
 | --- | --- |
-| `write:organization` | Import: creating a package repository in your organization |
+| `write:organization` | Import: creating a package repository in your organization; `check`: listing its repositories |
 | `write:repository` | Remove: deleting a package repository |
 
 Provide the token through the environment rather than the config file:
@@ -117,7 +117,8 @@ token came from: the environment variable or the config file.
 
 ### 2. Git credentials for pushing
 
-The API token above is used only for creating and deleting repositories.
+The API token above is used only for creating, deleting and listing
+repositories.
 When aur-curator merges a reviewed update, it pushes to your Gitea
 repository with plain `git push` over HTTPS, so **git** must be able to
 authenticate to your Gitea host without prompting.
@@ -232,8 +233,9 @@ aur-curator [flags] <config-file> remove <package-name>  stop curating a package
    aur-curator ~/.config/aur-curator/aur-curator.jsonc import <package-name>
    ```
 
-   This creates the Gitea repository, clones the AUR package into your
-   workspace and opens a review. Nothing is pushed to Gitea yet.
+   This downloads the AUR package into your workspace, creates its Gitea
+   repository and opens a review. Nothing is pushed to Gitea yet. You can
+   stop it with `Ctrl-C`; it says what is left to clean up, if anything.
 
 2. **Start the TUI** and open the package:
 
@@ -331,7 +333,9 @@ aur-curator [flags] <config-file> remove <package-name>  stop curating a package
 - To stop curating a package, run `aur-curator <config> remove
   <package-name>`. This deletes its Gitea repository, its local clone and
   its aur-curator records. It does not uninstall the package and does not
-  remove it from the local pacman repository.
+  remove it from the local pacman repository. If Gitea cannot be reached,
+  nothing is removed. If a removal does not finish, aur-curator says so;
+  run `remove` again to finish it.
 
 ### Keeping your own changes
 
@@ -354,7 +358,9 @@ git commit -am 'Build with --enable-foo'
 git push origin master
 ```
 
-Then Build, Confirm and Publish as usual.
+Then Build, Confirm and Publish as usual. Work on `master`, or switch back
+to it when you are done on another branch: Build reads `master`, and Merge
+refuses while the clone is on anything else.
 
 **On each AUR update:**
 
@@ -553,6 +559,19 @@ trace of each operation included: records belonging to one operation
 share a `trace` ID, so you can follow a single Fetch or Build through the
 file. With [lnav](https://lnav.org), `lnav -i
 contrib/lnav/aur-curator.json` installs a format for both files.
+
+**Publish says the repository is locked.** `repo-add` keeps a lock file
+beside the repository database while it works, and Publish says which of
+these it found:
+
+- *no repo-add is running*: a power loss or a `kill -9` left the lock.
+  Delete the file, `<repositoryPath>/<repoDBName>.lck`, and publish again.
+- *locked by repo-add (process N)*: wait for it, then publish again. If it
+  hangs, `kill -- -N` stops it and removes its lock; publish again
+  afterwards.
+
+Cancelling a publish (`^T`) works until `repo-add` starts. From then on
+the publish finishes, even if you quit.
 
 The logs of v1 (`errors.log`, `activity.log`, `trace.log`) are left where
 they were; nothing reads them, and you can delete them.

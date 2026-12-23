@@ -45,7 +45,7 @@ func TestCheckBuildNetwork522(t *testing.T) {
 		}
 	}
 	cfg := filepath.Join(dir, "cfg.json")
-	body := fmt.Sprintf(`{"rootPath": %q, "repositoryPath": %q, "giteaBaseURL": "https://gitea.invalid", "giteaOrg": "o", "giteaToken": "t", "buildNetwork": ["yay", "yya"]}`, root, repo)
+	body := fmt.Sprintf(`{"rootPath": %q, "repositoryPath": %q, "giteaBaseURL": "http://localhost:1", "giteaOrg": "o", "giteaToken": "t", "buildNetwork": ["yay", "yya"]}`, root, repo)
 	if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}

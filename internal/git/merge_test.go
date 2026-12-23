@@ -72,6 +72,30 @@ func TestMergeFirstImport(t *testing.T) {
 			testLocal + "\n",     // for-each-ref
 			testTarget + "\n",    // rev-parse ^{commit}
 			emptyTreeHash + "\n", // rev-parse ^{tree}
+			"master\n",           // branch --show-current
+		},
+	}
+	if err := newMergeProvider(r).Merge(context.Background(), domain.PackageName("yay"), testTarget); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.calls) != 6 {
+		t.Fatalf("expected 6 calls, got %d: %#v", len(r.calls), r.calls)
+	}
+	if !mergeArgsEqual(r.calls[4].Args, "push", "origin", testPush) {
+		t.Fatalf("unexpected push call: %#v", r.calls[4].Args)
+	}
+	if !mergeArgsEqual(r.calls[5].Args, "reset", "--hard", testTarget) {
+		t.Fatalf("unexpected reset call: %#v", r.calls[5].Args)
+	}
+	mergeAssertNoUpstreamRef(t, r.calls)
+}
+
+func TestMergeFirstImportNoMasterRef(t *testing.T) {
+	r := &fakeRunner{
+		outputs: []string{
+			"",                // for-each-ref: master absent
+			testTarget + "\n", // rev-parse ^{commit}
+			"master\n",        // branch --show-current: master, not born yet
 		},
 	}
 	if err := newMergeProvider(r).Merge(context.Background(), domain.PackageName("yay"), testTarget); err != nil {
@@ -89,28 +113,6 @@ func TestMergeFirstImport(t *testing.T) {
 	mergeAssertNoUpstreamRef(t, r.calls)
 }
 
-func TestMergeFirstImportNoMasterRef(t *testing.T) {
-	r := &fakeRunner{
-		outputs: []string{
-			"",                // for-each-ref: master absent
-			testTarget + "\n", // rev-parse ^{commit}
-		},
-	}
-	if err := newMergeProvider(r).Merge(context.Background(), domain.PackageName("yay"), testTarget); err != nil {
-		t.Fatal(err)
-	}
-	if len(r.calls) != 4 {
-		t.Fatalf("expected 4 calls, got %d: %#v", len(r.calls), r.calls)
-	}
-	if !mergeArgsEqual(r.calls[2].Args, "push", "origin", testPush) {
-		t.Fatalf("unexpected push call: %#v", r.calls[2].Args)
-	}
-	if !mergeArgsEqual(r.calls[3].Args, "reset", "--hard", testTarget) {
-		t.Fatalf("unexpected reset call: %#v", r.calls[3].Args)
-	}
-	mergeAssertNoUpstreamRef(t, r.calls)
-}
-
 func TestMergeSubsequent(t *testing.T) {
 	r := &fakeRunner{
 		outputs: []string{
@@ -118,22 +120,23 @@ func TestMergeSubsequent(t *testing.T) {
 			testTarget + "\n", // rev-parse ^{commit}
 			"deadbeef\n",      // rev-parse ^{tree} — not emptyTreeHash
 			testLocal + "\n",  // merge-base == local: fast-forward possible
+			"master\n",        // branch --show-current
 		},
 	}
 	if err := newMergeProvider(r).Merge(context.Background(), domain.PackageName("yay"), testTarget); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.calls) != 6 {
-		t.Fatalf("expected 6 calls, got %d: %#v", len(r.calls), r.calls)
+	if len(r.calls) != 7 {
+		t.Fatalf("expected 7 calls, got %d: %#v", len(r.calls), r.calls)
 	}
 	if !mergeArgsEqual(r.calls[3].Args, "merge-base", "master", testTarget) {
 		t.Fatalf("unexpected merge-base call: %#v", r.calls[3].Args)
 	}
-	if !mergeArgsEqual(r.calls[4].Args, "push", "origin", testPush) {
-		t.Fatalf("unexpected push call: %#v", r.calls[4].Args)
+	if !mergeArgsEqual(r.calls[5].Args, "push", "origin", testPush) {
+		t.Fatalf("unexpected push call: %#v", r.calls[5].Args)
 	}
-	if !mergeArgsEqual(r.calls[5].Args, "merge", "--ff-only", testTarget) {
-		t.Fatalf("unexpected merge call: %#v", r.calls[5].Args)
+	if !mergeArgsEqual(r.calls[6].Args, "merge", "--ff-only", testTarget) {
+		t.Fatalf("unexpected merge call: %#v", r.calls[6].Args)
 	}
 	mergeAssertNoUpstreamRef(t, r.calls)
 }
@@ -142,7 +145,7 @@ func TestMergeUsesResolvedCommit(t *testing.T) {
 	// A short reviewed commit is resolved once; every later call uses
 	// the full SHA rev-parse returned, never the caller's string.
 	r := &fakeRunner{
-		outputs: []string{testLocal + "\n", testTarget + "\n", "deadbeef\n", testLocal + "\n"},
+		outputs: []string{testLocal + "\n", testTarget + "\n", "deadbeef\n", testLocal + "\n", "master\n"},
 	}
 	if err := newMergeProvider(r).Merge(context.Background(), domain.PackageName("yay"), "fff"); err != nil {
 		t.Fatal(err)
@@ -153,11 +156,11 @@ func TestMergeUsesResolvedCommit(t *testing.T) {
 	if !mergeArgsEqual(r.calls[3].Args, "merge-base", "master", testTarget) {
 		t.Fatalf("merge-base did not use the resolved SHA: %#v", r.calls[3].Args)
 	}
-	if !mergeArgsEqual(r.calls[4].Args, "push", "origin", testPush) {
-		t.Fatalf("push did not use the resolved SHA: %#v", r.calls[4].Args)
+	if !mergeArgsEqual(r.calls[5].Args, "push", "origin", testPush) {
+		t.Fatalf("push did not use the resolved SHA: %#v", r.calls[5].Args)
 	}
-	if !mergeArgsEqual(r.calls[5].Args, "merge", "--ff-only", testTarget) {
-		t.Fatalf("merge did not use the resolved SHA: %#v", r.calls[5].Args)
+	if !mergeArgsEqual(r.calls[6].Args, "merge", "--ff-only", testTarget) {
+		t.Fatalf("merge did not use the resolved SHA: %#v", r.calls[6].Args)
 	}
 }
 
@@ -168,8 +171,8 @@ func TestMergePushFailureLeavesMaster624(t *testing.T) {
 		outputs []string
 		push    int // index of the push call
 	}{
-		"first merge": {[]string{testLocal + "\n", testTarget + "\n", emptyTreeHash + "\n"}, 3},
-		"later merge": {[]string{testLocal + "\n", testTarget + "\n", "deadbeef\n", testLocal + "\n"}, 4},
+		"first merge": {[]string{testLocal + "\n", testTarget + "\n", emptyTreeHash + "\n", "master\n"}, 4},
+		"later merge": {[]string{testLocal + "\n", testTarget + "\n", "deadbeef\n", testLocal + "\n", "master\n"}, 5},
 	} {
 		t.Run(name, func(t *testing.T) {
 			errs := make([]error, tc.push+1)
@@ -200,8 +203,8 @@ func TestMergeLocalStepFailure624(t *testing.T) {
 		step    int // index of the local step
 		cmd     string
 	}{
-		"first merge": {[]string{testLocal + "\n", testTarget + "\n", emptyTreeHash + "\n"}, 4, "reset"},
-		"later merge": {[]string{testLocal + "\n", testTarget + "\n", "deadbeef\n", testLocal + "\n"}, 5, "merge"},
+		"first merge": {[]string{testLocal + "\n", testTarget + "\n", emptyTreeHash + "\n", "master\n"}, 5, "reset"},
+		"later merge": {[]string{testLocal + "\n", testTarget + "\n", "deadbeef\n", testLocal + "\n", "master\n"}, 6, "merge"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			errs := make([]error, tc.step+1)

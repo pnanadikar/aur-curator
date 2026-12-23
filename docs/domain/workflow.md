@@ -59,16 +59,24 @@ Import is a CLI command (`aur-curator <config-file> import <package>`;
 the TUI's Import is deferred, #112). The Git Provider performs the
 repository part as one operation:
 
-1. Check that the package exists on the AUR (RPC); nothing is created if
-   it does not.
-2. Create an empty repository on the personal Gitea instance via its API.
-3. Clone the AUR repository, renaming its remote to `upstream`.
-4. Add the new Gitea repository as the `origin` remote.
-5. Replace local `master` with an empty, unrelated placeholder commit — no
-   upstream content is merged in at this point. This is what makes the
-   "(new) vs upstream/master" comparison above genuine: local `master` has
-   no content yet, so the diff is fully additive, not merely displayed as
-   one.
+1. Check that the package exists on the AUR (RPC), and that
+   `<rootPath>/<pkg>` does not exist; nothing is created otherwise.
+2. In a working directory, `<rootPath>/.aur-curator/importing/<pkg>`:
+   create an empty repository, add the AUR as its `upstream` remote and
+   fetch it.
+3. Commit an empty placeholder as local `master`. `master` holds no
+   upstream content, at any point of the Import. This is what makes the
+   "(new) vs upstream/master" comparison above genuine: the diff is fully
+   additive, not merely displayed as one.
+4. Create an empty repository on the personal Gitea instance via its API.
+5. Add it as the `origin` remote.
+6. Move the working directory to `<rootPath>/<pkg>`.
+
+The order is what makes a stopped Import safe (#629). A commit counts as
+merged when it is in local `master`, so a `master` that held the AUR's
+commits, even briefly, could make unreviewed content count as merged. And
+a directory in `rootPath` is a package, so it appears there only when the
+Import is complete.
 
 The command then creates the package's first Review (Pending), and runs
 the analyzers on it if `autoAnalyzeAfterImport` is set; a failed analysis
@@ -77,7 +85,7 @@ is reported but does not undo the Import.
 There is deliberately no "register the package" step: Package Catalog
 scans the filesystem on every call rather than keeping a cache
 (`interfaces.md` § Package Catalog). The package is curated as soon as its
-directory exists (step 3); the next catalog call anywhere sees it.
+directory exists (step 6); the next catalog call anywhere sees it.
 
 Nothing is pushed to `origin` during Import — the Gitea repository stays
 empty until Merge, which creates local `master` from the reviewed
@@ -87,21 +95,26 @@ than fast-forwarding an existing one.)
 
 ### Partial Import Failure
 
-If Import fails partway (e.g. the Gitea repo is created but the clone
-fails), aur-curator does not attempt automatic rollback at this scale
-(~10-12 packages). The user must be shown an explicit message
-identifying which steps completed and which did not, so they can
-manually verify and clean up — e.g. delete an orphaned Gitea repo, remove
-a partial local clone. Silence about partial state is not acceptable;
-the message is mandatory,
-not optional error text.
+If Import fails, times out or is cancelled (`Ctrl-C`), it removes its
+working directory. It does not undo what it created on Gitea: from step 4
+on, the user is told which steps completed and what to clean up before
+retrying. Silence about partial state is not acceptable; the message is
+mandatory, not optional error text. It names:
 
-The message — the same for a failure and a timeout — names what to clean
-up before retrying: the Gitea repository (its clone URL) once it has been
-created, and the local directory `<rootPath>/<pkg>` once the clone has
-run, or "if it exists" when a timeout interrupted the clone. Every failure
-and timeout is also written to the error log with the same guidance
-(#401). If Import succeeds but creating its first review fails, nothing
+- the Gitea repository (its clone URL) once it has been created, or the
+  repository "if it was created" when the request to create it was
+  interrupted;
+- the working directory, if it could not be removed.
+
+Before step 4 there is nothing to clean up. Every failure and timeout is
+also written to the error log with the same guidance (#401).
+
+If aur-curator is killed during an Import, the package is not listed. The
+next Import of it removes the old working directory and starts again. If
+the Gitea repository had been created, that Import fails because it
+exists, and says to delete it (#629).
+
+If Import succeeds but creating its first review fails, nothing
 needs cleaning up: the CLI says the package is imported, and the
 Dashboard creates the review the next time it loads the package.
 
@@ -143,6 +156,11 @@ app is killed in between), `origin` is ahead of `master` and the package is
 still Approved; the next Merge's push sends nothing, then it moves `master`.
 A failed local step says so: "reviewed commit `<short>` is on origin, but
 local master was not updated: run Merge again".
+
+The local step moves whichever branch the clone has checked out. So before
+it pushes, Merge checks that this is `master`, and otherwise stops with
+nothing pushed and nothing changed: "run git switch master in the clone,
+then Merge again: it is on branch `<name>`" (#637).
 
 For an imported package, Merge pushes the first content to `origin`, then
 replaces Import's placeholder `master` with the reviewed commit.
@@ -209,7 +227,7 @@ is the most recent successful build; "HEAD" is local `master` HEAD.
 
 | # | State | Action | Guard | System action | On success → | On failure / cancel → |
 | --- | --- | --- | --- | --- | --- | --- |
-| T1 | Not curated | Import | — | Create Gitea repo, clone AUR as `upstream`, add `origin`, empty local `master` | Review Pending | Not curated, partial-failure report [1] |
+| T1 | Not curated | Import | — | Fetch the AUR as `upstream` into a new repository with an empty local `master`, create the Gitea repo as `origin`, move into place | Review Pending | Not curated, partial-failure report [1] |
 | T2 | Any | Fetch | `upstream/master` after the fetch differs from the stored review's upstream commit, or there is no review | Update `upstream/master`; replace the current review with a new Pending review | Review Pending | Same state [2] |
 | T3 | Any | Fetch | `upstream/master` equals the stored review's upstream commit | Update `upstream/master` (nothing new) | Same state | Same state |
 | T4 | Review Pending | Analyze (Review screen) | — | Run analyzers on the review's stored range, record findings | Review Pending | Review Pending [3][15] |
@@ -242,9 +260,9 @@ Notes:
 9. Confirm and Publish act only on the last success whose commit equals HEAD. If it does not match — e.g. a merge moved HEAD — the operation refuses with a clear message, records nothing, and logs the refusal. The UI also disables these actions, but the guard is enforced in the operation itself, not only in the UI. Confirm also refuses when the last success is no longer the build shown in its modal (#525).
 10. (Removed with Install, #351.)
 11. The previous last success is untouched until the rebuild succeeds, so a running or failed rebuild never demotes the package; its published artifact stays in the package repository until a new one is published. A successful rebuild always needs a fresh Confirm. See § Rebuild Confirmation.
-12. A cancelled build is not recorded (#304); every other cancelled operation leaves no state change.
+12. A cancelled build is not recorded (#304); every other cancelled operation leaves no state change. The exception is Publish once `repo-add` has started: the cancel comes too late, and the publish finishes (note 14).
 13. CLI only. aur-curator does not uninstall the package; it reports whether it is installed. The shared package repository is deliberately untouched (§ Remove Mechanics).
-14. Before it changes anything, Publish checks every package file in the build's directory against its artifact record: the file's SHA-256 must be the one the build recorded when it copied the file there. A file that differs, or a record with no checksum, refuses the publish with "`<file>` is not the file that was built …; remedy: rebuild, Confirm, Publish", and the repository is untouched (#561). Anything that can rewrite a package file can also rewrite its record, so this catches damage and mistakes, not an attacker on the machine. Publish records every change it makes to the repository directory and undoes them all if any copy or `repo-add` fails (#379), so a failed publish never leaves a file that differs from the database entry naming it. Per artifact: a file already there with the same content is left alone, except that its mode is set to `0644`; a different file with the same name (a rebuild of the same commit) is renamed to `<file>.aur-curator-backup` first, and put back on failure or deleted on success; a new file is removed again on failure. New content goes in through a temporary file (`.aur-curator-publish-*`) that is synced to disk and then renamed into place, so a file is never half-written, not even after a power loss. Once every file is in place, Publish syncs the repository directory, which makes the renames durable, and only then runs `repo-add`; a failure there undoes the changes like a failed copy. `repo-add` syncs nothing it writes, so after it succeeds Publish syncs the whole filesystem the repository is on (`syncfs`), and reports success only then. If that last sync fails, the database already names the new files: nothing is undone, Publish fails, the build is not marked Published, and `check` reports the package as in the database but not marked Published; publishing again fixes it (#552). Undoing changes and deleting backups do not sync: a power loss right after them can bring back a backup or a rolled-back file, which the next publish and `check` already handle. If restoring fails, the error says so and `check` reports the mismatch. A backup that already exists was left by a publish that was killed before it finished; Publish deletes it (error log entry) and goes ahead, since it is about to replace the file and the database entry anyway. If that publish fails too, the restored file may not be the one the database names: `check` reports it, and publishing again fixes it. A stray `.aur-curator-publish-*` temporary file left by a kill is never named by the database and can simply be deleted. Every package file Publish puts in the repository is mode `0644`, readable like the database files `repo-add` writes; publishing again repairs a file published `0600` by an earlier version (#480).
+14. Before it changes anything, Publish checks every package file in the build's directory against its artifact record: the file's SHA-256 must be the one the build recorded when it copied the file there. A file that differs, or a record with no checksum, refuses the publish with "`<file>` is not the file that was built …; remedy: rebuild, Confirm, Publish", and the repository is untouched (#561). Anything that can rewrite a package file can also rewrite its record, so this catches damage and mistakes, not an attacker on the machine. Publish records every change it makes to the repository directory and undoes them all if any copy or `repo-add` fails (#379), so a failed publish never leaves a file that differs from the database entry naming it. A cancel is honoured until `repo-add` starts: the changes are undone and the operation is shown as cancelled, or as failed if they could not all be undone. `repo-add` itself is never interrupted, since stopping it can leave its lock file, or a database that names the new file after the old one was put back; it runs to its end even if the app quits or is killed (#628). Per artifact: a file already there with the same content is left alone, except that its mode is set to `0644`; a different file with the same name (a rebuild of the same commit) is renamed to `<file>.aur-curator-backup` first, and put back on failure or deleted on success; a new file is removed again on failure. New content goes in through a temporary file (`.aur-curator-publish-*`) that is synced to disk and then renamed into place, so a file is never half-written, not even after a power loss. Once every file is in place, Publish syncs the repository directory, which makes the renames durable, and only then runs `repo-add`; a failure there undoes the changes like a failed copy. `repo-add` syncs nothing it writes, so after it succeeds Publish syncs the whole filesystem the repository is on (`syncfs`), and reports success only then. If that last sync fails, the database already names the new files: nothing is undone, Publish fails, the build is not marked Published, and `check` reports the package as in the database but not marked Published; publishing again fixes it (#552). Undoing changes and deleting backups do not sync: a power loss right after them can bring back a backup or a rolled-back file, which the next publish and `check` already handle. If restoring fails, the error says so and `check` reports the mismatch. A backup that already exists was left by a publish that was killed before it finished; Publish deletes it (error log entry) and goes ahead, since it is about to replace the file and the database entry anyway. If the file already has the new content, as when the same build is published again, the backup is deleted only once `repo-add` has succeeded, since until then the database may still name it (#628). If that publish fails too, the restored file may not be the one the database names: `check` reports it, and publishing again fixes it. A stray `.aur-curator-publish-*` temporary file left by a kill is never named by the database and can simply be deleted. Every package file Publish puts in the repository is mode `0644`, readable like the database files `repo-add` writes; publishing again repairs a file published `0600` by an earlier version (#480). If `repo-add` finds the repository locked (`<repoDBName>.lck`), Publish fails and says whether a `repo-add` or `repo-remove` is still running, with its process number, or none is and the lock can be deleted. Publish never deletes the lock: with a repository shared between machines, its owner may be running on another one (#628).
 15. Analyze, Approve and Reject act only on the review the Review screen shows: each passes that review's ID, and if the stored review has a different one — a Fetch replaced it after the screen loaded it — the action is refused, records nothing, and is logged (the error log, like note 9's refusals; a failure is not activity, #609). The guard is enforced in the Review Engine (`RunAnalyzers`, `RecordDecision`), not only in the UI. The Review screen stays open, reloads the stored review, and shows the refusal as its error banner (#399). An Approve or Reject that fails for any other reason (the review cannot be written, say) is logged and shown the same way, and the screen stays open so it can be tried again (#582).
 16. One writer per package (#545). Approve and Reject are saved by the App, never alongside another write to the same package: a decision made while an operation for that package is running (in practice a Fetch started elsewhere; an Analyze started on the Review screen blocks its keys) is held and saved as soon as that operation ends, whether it completed, failed or was cancelled, and before the queue starts anything else. A toast says so. When it runs, note 15's check applies, so a Fetch that replaced the review refuses the held decision. No operation starts while a decision is being saved. Quitting while a decision is being saved waits for it; quitting while one is held asks first, and says the decision is not saved yet.
 
@@ -494,17 +512,24 @@ after an explicit interactive confirmation:
    silently skipped. An installed package that is no longer curated
    simply receives no further updates from the shared repository;
    removing it is the user's call.
-2. Delete the personal Gitea repository via its API.
-3. Delete every build directory the package’s records reference under 
-   .aur-curator/builds/ — the latest attempt, the last success and the last failure.
-4. Delete the package's store records: its Review and Build records, the
+2. Move the local git clone from the workspace to
+   `<rootPath>/.aur-curator/removing/<pkg>`. A directory in `rootPath` is a
+   package, so from here on this one is not curated, whatever happens next.
+3. Delete the personal Gitea repository via its API, within 60 seconds. A
+   repository Gitea does not find counts as deleted, and the summary says
+   so, since Gitea also answers that for one the token may not see. If the
+   deletion fails, the clone is moved back and nothing is removed.
+4. Delete every build directory the package's records reference under
+   `.aur-curator/builds/` — the latest attempt, the last success and the last failure.
+5. Delete the package's store records: its Review and Build records, the
    `.aur-curator/packages/<pkg>/` directory that held them, and each of
-   its Artifact records (`.aur-curator/artifacts/<artifact-id>/`).
-5. Delete the local git clone (the workspace package directory).
+   its Artifact records (`.aur-curator/artifacts/<artifact-id>/`). The Build
+   records stay while a build directory they name could not be deleted.
+6. Delete `removing/<pkg>`, only when all of this succeeded.
 
-Each step is attempted independently; a failure in one does not abort
-the others, matching Import's own partial-failure philosophy at this
-scale (~10-12 packages) — see § Partial Remove Failure below.
+`removing/<pkg>` marks a removal that did not finish (#630). While it
+exists, `remove <pkg>` does what is left, `import <pkg>` refuses, and the
+TUI says so in its startup notice.
 
 **The shared local pacman repository is deliberately untouched.** Remove
 does not call into the Publisher, does not run `repo-remove`, and does
@@ -519,17 +544,29 @@ pruned, which Remove does not do.
 
 ### Partial Remove Failure
 
-If any step above fails — the Gitea API is unreachable, the local
-directory can't be deleted due to a permissions issue — aur-curator does not attempt automatic rollback of the
-steps that already succeeded, for the same reason Import doesn't:
-manual verification and cleanup is preferable to complex rollback logic
-at this scale. One activity record says what was deleted (`remote`,
-`builds`, `review`, `build`, `artifacts`, `store`, `clone`), written
-whenever anything was, a partial removal too; each failure is an error
-record with its cause; each step's outcome is in the debug log (#609).
-So the user can see exactly which steps completed and which didn't. Silence about partial
-state is not acceptable here either — the same standard as § Partial
-Import Failure above.
+Remove ends in one of three ways, and says which (#630). The exit status is
+0 only for the first.
+
+- **Removed.**
+- **Nothing was removed:** Gitea could not delete the repository, or the
+  clone could not be moved. The package is as it was. If the request to
+  Gitea was interrupted (a timeout, or `Ctrl-C`), the repository may be gone
+  all the same; the message says so, and running `remove` again settles it.
+- **Partly removed:** something in steps 4 to 6 could not be deleted. The
+  others are still tried. The message lists each one with its cause, and
+  running `remove` again finishes. A kill leaves the same state.
+
+There is no rollback after step 3: the Gitea repository is gone, so going on
+is the only way to a consistent end.
+
+A record that cannot be read does not hold a removal up, since it would fail
+the same way every time. Remove finishes, says which build directories or
+artifact records it could not look up, exits with 1 and points to `check`.
+
+One activity record says what was deleted (`remote`, `builds`, `review`,
+`build`, `artifacts`, `store`, `clone`), written whenever anything was, a
+partial removal too; each failure is an error record with its cause; each
+step's outcome is in the debug log (#609).
 
 ## AUR Version Check
 
@@ -936,9 +973,10 @@ against aur-curator's own stored records and build output. It is
 CLI-only and takes the workspace lock, so it never runs while the TUI is
 open or a build is running.
 
-It fixes some problems automatically and only reports others. It never
-touches Gitea or the local git clones. It reads the local pacman
-repository (check 3) but never changes it. Check 4 starts the build
+It fixes some problems automatically and only reports others. It
+reads the clones and asks Gitea for the organization's repositories (check
+5), and reads the local pacman repository (check 3), but never changes any
+of them. Check 4 starts the build
 sandbox, which runs no package code.
 
 | Check | What it looks for | Action |
@@ -953,11 +991,36 @@ sandbox, which runs no package code.
 | 2 | Artifact records from builds other than the package's last success | Delete |
 | 2 | Artifact records that cannot be read | Report, one finding per record |
 | 2 | Build directories under `.aur-curator/builds/` that no build record or artifact record references | Delete. Skipped with a finding if any build or artifact record cannot be read, because then no directory is known to be safe. |
+| 2 | A latest build that succeeded but is not the last success: aur-curator stopped between saving the two records (#631) | Report. Remedy: build again. |
+| 3 | `repo-add`'s lock file in the repository directory (§ Lifecycle Transitions, note 14) | Report, saying whether a `repo-add` is running or the lock can be deleted. |
 | 3 | A successful build whose artifact file is missing from its build directory | Report |
 | 3 | A repository database entry whose file is missing from the repository directory, or whose file's SHA-256 differs from the entry's `%SHA256SUM%` | Report. Remedy: rebuild, Confirm, Publish (or re-run `repo-add` by hand with the right file). |
 | 3 | A last success not marked Published, though some or all of its artifact checksums are in the repository database | Report. Remedy: Confirm (if Built), then Publish. |
 | 3 | A last success marked Published, though not all of its artifact checksums are in the repository database | Report. Remedy: rebuild, Confirm, Publish; if the removal was intended, `remove` the package. |
 | 4 | The build sandbox cannot be set up (`bwrap` missing, too old, or refused by the kernel), or its self-test fails a check (`domain.md` § Build → Build Environment) | Report, one finding per failing check, with its detail. Every build would fail the same way (#496). |
+| 5 | A clone that is not a git repository, has no `upstream` or `origin` remote, or has no `master` | Report. Remedy: `remove`, then `import`. |
+| 5 | A clone that is not on `master` | Report. Remedy: `git -C <clone> switch master` (§ Merge, #637). |
+| 5 | A reviewed commit that is in `master` but not on Gitea | Report. Remedy: the command that pushes that commit; if the review's range is empty, `remove`, then `import` and review. |
+| 5 | A package without a repository on Gitea | Report. Remedy: create an empty one of that name on Gitea; for a merged package, then as in the row above. |
+| 5 | A repository in the Gitea organization that is not a package here | Report. Remedy: delete it on Gitea if it is not needed; an `import` of that name fails until then. |
+| 5 | Gitea's list cannot be read | Report: not checked. The rows that need no list still run. |
+| 5 | `.aur-curator/importing/<pkg>/`, left by an interrupted Import (#629) | Delete |
+| 5 | `.aur-curator/removing/<pkg>/`, left by an unfinished Remove (#630) | Report. Remedy: `remove <pkg>`. |
+
+Check 5's rules (#631):
+
+- **"On Gitea"** means that Gitea lists the repository as not empty and the
+  clone's `origin/master`, which every successful push sets, contains the
+  commit. The ref alone is not enough: it stays when the repository is
+  deleted. Without Gitea's list, only the ref is used.
+- **Only the reviewed commit counts.** The user's own commits on `master`
+  are never pushed by Merge, and are not a finding.
+- **A push is suggested only for content a review showed.** An Import or
+  Remove interrupted before #629 and #630 could leave a package whose
+  `master` already had everything when its review was created. That review's
+  range is empty (it starts at the reviewed commit), so nobody has seen
+  the content, and it must not be pushed.
+- Nothing is fetched or pushed. Gitea is asked once, within 60 seconds.
 
 Check 4 runs the self-test in a throwaway directory under
 `.aur-curator/`, removed afterwards, with the paths a build uses. It

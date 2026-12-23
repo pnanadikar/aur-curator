@@ -29,6 +29,33 @@ func (e *NotFastForwardError) Error() string {
 		e.LocalCommits, ShortHash(e.Commit))
 }
 
+// NotOnMasterError is a Merge that stopped because the clone has another
+// branch checked out, or no branch (#637): the local step would move that
+// one, not master, and could discard work on it. Nothing was pushed or
+// changed.
+type NotOnMasterError struct {
+	Branch string // the checked-out branch; "" for a detached HEAD
+	Dir    string // the clone
+}
+
+// row is what the lane shows. A row is cut to one line, so what to do
+// comes first.
+func (e *NotOnMasterError) row() string {
+	on := "a commit, not a branch"
+	if e.Branch != "" {
+		on = "branch " + e.Branch
+	}
+	return "run git switch master in the clone, then Merge again: it is on " + on
+}
+
+// Error is the row and the whole command, for the error log.
+func (e *NotOnMasterError) Error() string {
+	return fmt.Sprintf("%s (git -C %s switch master)", e.row(), e.Dir)
+}
+
+// Reason is what the lane shows (widgets.FailureReason, #581).
+func (e *NotOnMasterError) Reason() []string { return []string{e.row()} }
+
 // LocalUpdateError is a Merge whose push succeeded but whose local step
 // failed: the reviewed commit is on origin, local master was not moved to
 // it (#624). The package is still Approved, and Merge again finishes it:
@@ -143,6 +170,16 @@ func (p *provider) Merge(ctx context.Context, packageName domain.PackageName, co
 			}
 			return &NotFastForwardError{Package: packageName, Commit: target, LocalCommits: n}
 		}
+	}
+
+	// The local step moves the checked-out branch, so that must be master
+	// (#637). The last check before anything changes.
+	out, err = p.runner.Run(ctx, repo, "branch", "--show-current")
+	if err != nil {
+		return fmt.Errorf("read the checked-out branch: %w", err)
+	}
+	if branch := strings.TrimSpace(out); branch != "master" {
+		return &NotOnMasterError{Branch: branch, Dir: repo}
 	}
 
 	// The reviewed commit itself, not master: master has not moved yet.
