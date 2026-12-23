@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/pramod/aur-curator/internal/domain"
@@ -231,19 +232,18 @@ func TestMergeLocalStepFailure624(t *testing.T) {
 func TestLocalUpdateErrorReason624(t *testing.T) {
 	gitErr := &Error{Args: []string{"merge"}, Err: errors.New("exit status 128"), Stderr: "fatal: unable to write index"}
 	e := &LocalUpdateError{Commit: "0123456789abcdef", Err: gitErr}
-	want := []string{
-		"reviewed commit 0123456 is on origin, but local master was not updated: run Merge again",
-		"fatal: unable to write index",
-	}
+	const row = "reviewed commit 0123456 is on origin, but local master was not updated: run Merge again: "
+	// One part, so that a long line of git's is cut, not the row (#645).
+	want := []string{row + "fatal: unable to write index"}
 	got := e.Reason()
-	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+	if !slices.Equal(got, want) {
 		t.Fatalf("Reason() = %q\nwant %q", got, want)
 	}
 	if !errors.Is(e, gitErr) {
 		t.Fatal("LocalUpdateError does not unwrap to the local step's error")
 	}
 	plain := &LocalUpdateError{Commit: "0123456789abcdef", Err: errors.New("boom")}
-	if got := plain.Reason(); len(got) != 2 || got[0] != want[0] || got[1] != "boom" {
+	if got := plain.Reason(); !slices.Equal(got, []string{row + "boom"}) {
 		t.Fatalf("Reason() without a git error = %q", got)
 	}
 }

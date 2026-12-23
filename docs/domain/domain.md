@@ -840,6 +840,11 @@ build touches only the latest attempt; the last success is unchanged. The
 Confirm and Publish write only there, and readers never take them from the
 latest attempt.
 
+If the latest attempt cannot be read when a build starts, the build goes on
+with a warning in the error log, and replaces it (#632). The last success
+stands in for it, a cancel's restore included. Which build failed last is
+then unknown: `check` removes the directory that build left.
+
 Only the last success's artifacts are kept: the previous success's
 artifact records and directory are deleted once the new success is saved
 (§ Artifact → Lifecycle).
@@ -875,6 +880,11 @@ leaves the previous failed build's directory and `lastFailureBuildID`
 untouched. The last-success record is never touched by a cancel. A
 cancelled rebuild therefore leaves the package's derived lifecycle state
 exactly as it was before the build started.
+
+If the previous record cannot be restored (or removed), the record on disk
+still says Running, so the cancel is reported as a failed build that says
+so (#632). The cancelled build's directory is then kept, since the record
+names it, and the next TUI start marks the build failed (§ Interruption).
 
 ### Interruption
 
@@ -916,7 +926,11 @@ its directory is removed at once; if the process is killed in that window,
 the unnamed directory is removed by `check`'s orphaned-build-directory
 sweep. Any failure after makepkg succeeds — copying an artifact, syncing
 it or the build directory (#558), computing its checksum, recording it, or
-saving the build record — records the build as failed. An artifact is
+saving the build record — records the build as failed. If that cannot be
+saved either, the error log says so, and the record keeps its last saved
+status until the next TUI start or the next build (#632). The build's
+artifact records are deleted only once the failure is saved: until then the
+record on disk may say Success and name them. An artifact is
 never recorded with an empty checksum: `checksum` is what `check` matches
 against the package repository (`workflow.md` § Published: Stored Flag,
 Its Limits, and Drift Detection), and what Publish checks the file

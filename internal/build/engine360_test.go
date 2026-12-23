@@ -23,12 +23,14 @@ type failingSaveBuildStore struct {
 	*jsonstore.BuildStore
 	saves           int
 	failSaveN       int  // 1-based Save call to fail; 0 = never
+	failSaveFrom    int  // 1-based Save call from which all fail; 0 = never
 	failLastSuccess bool // SaveLastSuccess always fails
+	failDelete      bool // Delete always fails
 }
 
 func (s *failingSaveBuildStore) Save(pkg domain.PackageName, b *domain.Build) error {
 	s.saves++
-	if s.saves == s.failSaveN {
+	if s.saves == s.failSaveN || (s.failSaveFrom > 0 && s.saves >= s.failSaveFrom) {
 		return errors.New("simulated save failure")
 	}
 	return s.BuildStore.Save(pkg, b)
@@ -39,6 +41,13 @@ func (s *failingSaveBuildStore) SaveLastSuccess(pkg domain.PackageName, b *domai
 		return errors.New("simulated last-success save failure")
 	}
 	return s.BuildStore.SaveLastSuccess(pkg, b)
+}
+
+func (s *failingSaveBuildStore) Delete(pkg domain.PackageName) error {
+	if s.failDelete {
+		return errors.New("simulated delete failure")
+	}
+	return s.BuildStore.Delete(pkg)
 }
 
 // assertTempEmpty checks that a build left nothing in the system temp

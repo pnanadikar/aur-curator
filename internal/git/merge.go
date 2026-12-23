@@ -78,13 +78,16 @@ func (e *LocalUpdateError) Error() string {
 }
 
 // Reason is what the lane shows (widgets.FailureReason, #607): what was
-// left, then the local step's own reason (git's line).
+// left, then the local step's own reason (git's line). It is one part:
+// widgets.FitLine cuts a single part at its end, so a long line of git's
+// is cut, and "run Merge again" stays (#645).
 func (e *LocalUpdateError) Reason() []string {
+	reason := e.Err.Error()
 	var r interface{ Reason() []string }
 	if errors.As(e.Err, &r) {
-		return append([]string{e.localUpdateReason()}, r.Reason()...)
+		reason = strings.Join(r.Reason(), "")
 	}
-	return []string{e.localUpdateReason(), e.Err.Error()}
+	return []string{e.localUpdateReason() + ": " + reason}
 }
 
 // Unwrap returns the local step's error, so a cancel or timeout is still

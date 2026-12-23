@@ -518,6 +518,10 @@ it uses one number per package, its *generation*
 - **The App checks the generation when the result arrives**, before any
   screen sees it (§ Where the Check Happens).
 
+A reload after an operation keeps that operation's trace, never its
+cancel: after `^T` the operation's context is cancelled, and git reads
+under it fail (#648).
+
 A dropped load is not retried: the writer that caused it reloads the
 package when it ends. Some drops are unnecessary, since a load may have
 finished its reads before the writer started, its result merely arriving

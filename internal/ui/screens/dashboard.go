@@ -1078,13 +1078,15 @@ func (m DashboardModel) WantSnapshotCmd(pkg domain.PackageName) tea.Cmd {
 }
 
 // reloadForOp asks for the snapshot of the package an operation result is
-// for.
+// for. The reload keeps the operation's trace, not its cancel: a cancelled
+// operation's context would cancel the reload's git reads too (#648).
 func (m DashboardModel) reloadForOp(ctx context.Context, opID string) tea.Cmd {
 	pkg, ok := m.findPkgByOpID(opID)
 	if !ok {
 		return nil
 	}
 	ctx = trace.WithPackage(ctx, pkg) // a nil ctx becomes Background; #605
+	ctx = context.WithoutCancel(ctx)
 	trace.Log(ctx, "dashboard", "reload", "snapshot")
 	return wantSnapshotCmd(ctx, pkg)
 }

@@ -112,9 +112,10 @@ package() { :; }
 		t.Errorf("did not fail in prepare():\n%s", log)
 	}
 	hint := "this build had no network (#522); if the package needs it, check why in the PKGBUILD, then add fetcher to buildNetwork in the config"
-	if !strings.Contains(log, "aur-curator: "+hint) || !strings.HasSuffix(err.Error(), "; "+hint) {
+	if !strings.Contains(log, "aur-curator: "+hint) {
 		t.Errorf("no hint: %v\n%s", err, log)
 	}
+	checkHintField(t, err, hint)
 
 	f = newRealFixture(t, pkgbuild)
 	if log, err := f.buildWith(t, BuildOptions{Package: "fetcher", Network: true}); err != nil {
@@ -152,9 +153,10 @@ package() { install -Dm644 data.txt "$pkgdir/usr/share/toplevel/data.txt"; }
 	if !strings.Contains(log, "aur-curator: sources downloaded; building without network") {
 		t.Errorf("the download did not pass:\n%s", log)
 	}
-	if !strings.Contains(log, "Integrity checks are missing") || !strings.Contains(err.Error(), "add toplevel to buildNetwork") {
-		t.Errorf("not the offline failure, or no hint: %v\n%s", err, log)
+	if !strings.Contains(log, "Integrity checks are missing") {
+		t.Errorf("not the offline failure: %v\n%s", err, log)
 	}
+	checkHintField(t, err, noNetworkHint("toplevel"))
 
 	f = setup()
 	if log, err := f.buildWith(t, BuildOptions{Package: "toplevel", Network: true}); err != nil {
@@ -241,9 +243,10 @@ package() { install -Dm644 data.txt "$pkgdir/usr/share/toplevel/data.txt"; }
 	default:
 		t.Errorf("neither the --printsrcinfo nor the checksum failure: %v\n%s", err, log)
 	}
-	if !strings.Contains(log, "aur-curator: this build had no network (#522)") || !strings.HasSuffix(err.Error(), "add toplevel to buildNetwork in the config") {
+	if !strings.Contains(log, "aur-curator: this build had no network (#522)") {
 		t.Errorf("no hint: %v\n%s", err, log)
 	}
+	checkHintField(t, err, noNetworkHint("toplevel"))
 
 	f = setup()
 	if log, err := f.buildWith(t, BuildOptions{Package: "toplevel", Network: true}); err != nil {

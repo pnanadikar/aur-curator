@@ -36,6 +36,12 @@ func TestFailedLaneNamesOnce581(t *testing.T) {
 			a.deps.Reviews = review.NewEngine(nil, approved, nil, nil)
 			return a
 		}, "merge failed: master has 1 local commit(s) not in reviewed commit 0123456; fast-forward impossible — resolve in git (rebase or reset) and retry"},
+		{"merge, local step failed (#645)", OpMerge, func(*testing.T) App {
+			a := App{}
+			a.deps.Git = &fakeGitProviderOps{mergeErr: &git.LocalUpdateError{Commit: "0123456789abcdef", Err: &git.Error{Stderr: "fatal: no", Err: errors.New("exit status 128")}}}
+			a.deps.Reviews = review.NewEngine(nil, approved, nil, nil)
+			return a
+		}, "merge failed: reviewed commit 0123456 is on origin, but local master was not updated: run Merge again: fatal: no"},
 		{"merge, not approved", OpMerge, func(*testing.T) App {
 			a := App{}
 			a.deps.Git = &fakeGitProviderOps{}
@@ -140,5 +146,20 @@ func TestBuildFailureLane581(t *testing.T) {
 		if !strings.Contains(data, want) {
 			t.Errorf("error log lacks %q:\n%s", want, data)
 		}
+	}
+}
+
+// TestLocalUpdateLaneCut645: when Merge's row is too long, git's line is
+// cut; what was left, and "run Merge again", stay.
+func TestLocalUpdateLaneCut645(t *testing.T) {
+	t.Parallel()
+	err := &git.LocalUpdateError{Commit: "0123456789abcdef", Err: &git.Error{
+		Stderr: "error: Unable to create '/home/u/ws/yay/.git/index.lock': File exists.\n\nAnother git process seems to be running in this repository",
+		Err:    errors.New("exit status 128"),
+	}}
+	got := widgets.FitAfter(130, "⚠ Merge failed: ", widgets.FailureReason(err)...)
+	const want = "⚠ Merge failed: reviewed commit 0123456 is on origin, but local master was not updated: run Merge again: error: Unable"
+	if !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "…") {
+		t.Errorf("row = %q\nwant it to start %q and be cut", got, want)
 	}
 }

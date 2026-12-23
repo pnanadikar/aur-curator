@@ -117,11 +117,10 @@ func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (_ *d
 	// Read current build.json to capture last-success and last-failure
 	// pointers before we overwrite it with this build's pending state.
 	var oldSuccessID, oldFailureID domain.BuildID
-	var previous *domain.Build
-	if current, err := e.store.Get(pkgName); err == nil && current != nil {
-		oldSuccessID = current.LastSuccessBuildID
-		oldFailureID = current.LastFailureBuildID
-		previous = current
+	previous := e.previousRecord(ctx, pkgName)
+	if previous != nil {
+		oldSuccessID = previous.LastSuccessBuildID
+		oldFailureID = previous.LastFailureBuildID
 	}
 
 	// The Build ID is assigned first: the workspace lives inside this
@@ -194,7 +193,7 @@ func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (_ *d
 	// 5. Update to running.
 	build.Status = domain.BuildRunning
 	if err := e.store.Save(pkgName, build); err != nil {
-		return nil, fmt.Errorf("save running build: %w", err)
+		return e.recordFailure(ctx, pkgName, build, logPath, "", oldFailureID, fmt.Errorf("save running build: %w", err))
 	}
 	trace.Log(ctx, "build", "state", "started", "buildID", string(build.ID), "log", logPath)
 
@@ -204,7 +203,11 @@ func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (_ *d
 		// 7a. On cancel: restore previous record, clean up, do NOT touch failure state.
 		if errors.Is(err, context.Canceled) {
 			cancelled = true
-			e.handleCancelled(ctx, pkgName, build, previous)
+			if rerr := e.handleCancelled(ctx, pkgName, build, previous); rerr != nil {
+				// The record still says running: a failure, which the lane
+				// and the error log show, not a cancel (#632).
+				return nil, rerr
+			}
 			return nil, fmt.Errorf("build cancelled: %w", err)
 		}
 		// 7b. On failure: mark failed, persist, purge old failure dir.
@@ -291,6 +294,26 @@ func (e *Engine) RunBuild(ctx context.Context, pkgName domain.PackageName) (_ *d
 		e.purgeBuildDir(ctx, pkgName, oldSuccessID, "new-success")
 	}
 	return build, nil
+}
+
+// previousRecord is the package's latest-attempt record before a build
+// replaces it; nil when there is none. One that cannot be read does not
+// stop the build: it is a warning, and the last success stands in for it,
+// nil when that cannot be read either (#632).
+func (e *Engine) previousRecord(ctx context.Context, pkg domain.PackageName) *domain.Build {
+	latest, err := e.store.Get(pkg)
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil
+	}
+	if err == nil {
+		return latest
+	}
+	lastSuccess, lsErr := e.store.GetLastSuccess(pkg)
+	if lsErr != nil {
+		err = errors.Join(err, lsErr)
+	}
+	errorlog.Warn(ctx, "build", "latest build record not read; building without it", err)
+	return lastSuccess
 }
 
 // copyArtifactTo copies an artifact file from the disposable workspace
@@ -456,8 +479,8 @@ func (e *Engine) purgeOldArtifacts(ctx context.Context, pkgName domain.PackageNa
 }
 
 // purgeBuildDir removes the persistent build directory for oldBuildID if it's
-// non-empty. It's best-effort: errors are logged via trace and discarded. The
-// caller must have already saved the new build record so the field pointer
+// non-empty. It's best-effort: a failure is a warning in the error log (#644),
+// and check deletes the directory, which no record names. The caller must have already saved the new build record so the field pointer
 // doesn't dangle if this fails partway.
 func (e *Engine) purgeBuildDir(ctx context.Context, pkg domain.PackageName, oldBuildID domain.BuildID, reason string) {
 	if oldBuildID == "" {
@@ -467,6 +490,7 @@ func (e *Engine) purgeBuildDir(ctx context.Context, pkg domain.PackageName, oldB
 	dir := e.paths.BuildArtifactsDir(oldBuildID)
 	if err := os.RemoveAll(dir); err != nil {
 		trace.Log(ctx, "purge", "buildID", string(oldBuildID), "path", dir, "reason", reason, "status", "failed", "error", err.Error())
+		errorlog.Warn(ctx, "build", "build directory not deleted", err, "build_id", string(oldBuildID))
 		return
 	}
 
@@ -474,7 +498,8 @@ func (e *Engine) purgeBuildDir(ctx context.Context, pkg domain.PackageName, oldB
 }
 
 // recordFailure marks build failed, persists it with this build as the
-// last failure, then purges the previous failure's directory.
+// last failure, then purges the previous failure's directory. It returns
+// build and cause, whether or not the failure was saved (saveFailure).
 func (e *Engine) recordFailure(ctx context.Context, pkgName domain.PackageName,
 	build *domain.Build, logPath string, logLocation string,
 	oldFailureID domain.BuildID, cause error) (*domain.Build, error) {
@@ -482,28 +507,46 @@ func (e *Engine) recordFailure(ctx context.Context, pkgName domain.PackageName,
 	if logLocation == "" {
 		logLocation = logPath
 	}
-	if err := e.markFailed(ctx, pkgName, build, logLocation, oldFailureID); err != nil {
-		trace.Log(ctx, "record-failure", "buildID", string(build.ID), "status", "save_failed", "error", err.Error())
-	}
+	e.saveFailure(ctx, pkgName, build, logLocation, oldFailureID)
 
 	// Not wrapped "build failed": the lane and the banner name the kind
 	// (messages.md P4, #581).
 	return build, cause
 }
 
+// saveFailure is markFailed for a build that ran, and reports whether the
+// failure was saved. If not, the record keeps the status saved last, which
+// the screens go on showing, so the error log says so; the build's own
+// failure is a record of its own (#632).
+func (e *Engine) saveFailure(ctx context.Context, pkgName domain.PackageName,
+	build *domain.Build, logLocation string, oldFailureID domain.BuildID) bool {
+
+	err := e.markFailed(ctx, pkgName, build, logLocation, oldFailureID)
+	if err != nil {
+		trace.Log(ctx, "record-failure", "buildID", string(build.ID), "status", "save_failed", "error", err.Error())
+		errorlog.Error(ctx, "build", "build failure not recorded; its last saved status is still shown", err, "build_id", string(build.ID))
+	}
+	return err == nil
+}
+
 // failAfterArtifacts records a build as failed when it could not be fully
-// saved after its artifacts were recorded (#360). It drops the artifact
-// records this build saved, restores the previous last-success pointer
-// (so the record never names this build as the last success), and then
-// records the failure like any other.
+// saved after its artifacts were recorded (#360). It restores the previous
+// last-success pointer (so the record never names this build as the last
+// success), records the failure like any other, and then drops the
+// artifact records this build saved. They stay when the failure could not
+// be saved: the record on disk may say Success and name them, and a
+// package's first build then counts as Built (#632). check removes any
+// that no record names.
 func (e *Engine) failAfterArtifacts(ctx context.Context, pkgName domain.PackageName,
 	build *domain.Build, logPath string, oldSuccessID, oldFailureID domain.BuildID,
 	artifactIDs []domain.ArtifactID, cause error) (*domain.Build, error) {
 
-	e.purgePartialArtifacts(ctx, pkgName, build.ID, artifactIDs)
 	build.ArtifactIDs = nil
 	build.LastSuccessBuildID = oldSuccessID
-	return e.recordFailure(ctx, pkgName, build, logPath, "", oldFailureID, cause)
+	if e.saveFailure(ctx, pkgName, build, logPath, oldFailureID) {
+		e.purgePartialArtifacts(ctx, pkgName, build.ID, artifactIDs)
+	}
+	return build, cause
 }
 
 // noteKeptWorkspace records where a failed build's workspace was kept, so
@@ -571,21 +614,54 @@ func (e *Engine) markFailed(ctx context.Context, pkgName domain.PackageName,
 }
 
 // purgePartialArtifacts deletes artifact records saved during a build that
-// subsequently failed. It is best-effort: save failures are traced and
-// discarded so they do not mask the real error.
+// subsequently failed. It is best-effort: a failure is a warning in the error
+// log (#644), so it does not mask the real error, and check deletes the
+// record.
 func (e *Engine) purgePartialArtifacts(ctx context.Context, pkgName domain.PackageName, buildID domain.BuildID, ids []domain.ArtifactID) {
 	for _, id := range ids {
 		if err := e.artStore.Delete(id); err != nil {
 			trace.Log(ctx, "purge-partial-artifact", "buildID", string(buildID), "artifactID", string(id), "status", "failed", "error", err.Error())
+			errorlog.Warn(ctx, "build", "failed build's artifact record not deleted", err, "build_id", string(buildID), "id", string(id))
 		}
 	}
 }
+
+// CancelRecordError is a cancelled build whose record could not be put
+// back as it was before the build (#632). It does not wrap the cancel, so
+// it counts as a failure.
+type CancelRecordError struct {
+	Failed string // what the record was not: "restored", or "removed" on a first build
+	Err    error  // the store's error
+}
+
+// row is the failure without its reason.
+func (e *CancelRecordError) row() string {
+	return "cancelled, but its record was not " + e.Failed + ": "
+}
+
+// Error is the row and the store's whole error, for the error log.
+func (e *CancelRecordError) Error() string { return e.row() + e.Err.Error() }
+
+// Reason is what the lane and the banner show (widgets.FailureReason):
+// the store's error without its long file path, which would push the
+// reason off the row.
+func (e *CancelRecordError) Reason() []string {
+	return []string{e.row() + errorlog.Cause(e.Err)}
+}
+
+// Unwrap returns the store's error.
+func (e *CancelRecordError) Unwrap() error { return e.Err }
 
 // handleCancelled restores the previous build record (or deletes it if there
 // was none), removes the cancelled build's persistent directory, and
 // explicitly avoids touching LastFailureBuildID or a previous failure
 // directory.
-func (e *Engine) handleCancelled(ctx context.Context, pkg domain.PackageName, build *domain.Build, previous *domain.Build) {
+//
+// It returns the error when the record could not be restored or deleted
+// (#632). The record on disk then still names the cancelled build, so its
+// directory is kept (purgeBuildDir's contract); the next TUI start marks
+// the build failed (RecoverInterrupted).
+func (e *Engine) handleCancelled(ctx context.Context, pkg domain.PackageName, build *domain.Build, previous *domain.Build) error {
 	// Use a detached context for cleanup I/O so a cancelled parent context
 	// does not abort filesystem operations.
 	cleanupCtx := context.Background()
@@ -599,19 +675,20 @@ func (e *Engine) handleCancelled(ctx context.Context, pkg domain.PackageName, bu
 	if previous != nil {
 		if err := e.store.Save(pkg, previous); err != nil {
 			trace.Log(cleanupCtx, "cancel-restore", "status", "failed", "error", err.Error())
-		} else {
-			trace.Log(cleanupCtx, "cancel-restore", "status", "restored")
+			return &CancelRecordError{Failed: "restored", Err: err}
 		}
+		trace.Log(cleanupCtx, "cancel-restore", "status", "restored")
 	} else {
 		if err := e.store.Delete(pkg); err != nil {
 			trace.Log(cleanupCtx, "cancel-delete", "status", "failed", "error", err.Error())
-		} else {
-			trace.Log(cleanupCtx, "cancel-delete", "status", "deleted")
+			return &CancelRecordError{Failed: "removed", Err: err}
 		}
+		trace.Log(cleanupCtx, "cancel-delete", "status", "deleted")
 	}
 
 	// Remove this cancelled build's whole directory: log, artifacts and
 	// workspace (#307). RunBuild's deferred workspace removal is then a
 	// no-op.
 	e.purgeBuildDir(cleanupCtx, pkg, build.ID, "cancelled")
+	return nil
 }

@@ -321,13 +321,12 @@ package() { install -Dm644 data.txt "$pkgdir/usr/share/signed/data.txt"; }
 	if !strings.Contains(log, "aur-curator: "+want) {
 		t.Errorf("log lacks the hint %q:\n%s", want, log)
 	}
-	if !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "gpg --refresh-keys "+fpr) {
-		t.Errorf("error lacks the hint: %v", err)
-	}
 	// Signatures are first checked in the download, which has the
-	// network: no #522 hint (#522).
-	if !strings.HasPrefix(err.Error(), "makepkg failed downloading the sources: ") || strings.Contains(err.Error(), "#522") {
-		t.Errorf("not a download failure, or the network hint: %v", err)
+	// network: the stale key hint is the only one, with no #522 hint
+	// after it (#522).
+	checkHintField(t, err, staleKeyHint([]string{subID}, []string{fpr}))
+	if !strings.HasPrefix(err.Error(), "makepkg failed downloading the sources: ") {
+		t.Errorf("not a download failure: %v", err)
 	}
 }
 
