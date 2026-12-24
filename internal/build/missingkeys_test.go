@@ -23,18 +23,16 @@ func writeKeyFile(t *testing.T, workspace, name string) string {
 }
 
 // The whole text, literally: the checklist, each missing key with or
-// without its file, the imports, the brief; every line but the first
-// marked (#621).
-func TestMissingKeyLines(t *testing.T) {
+// without its file, the imports, the brief; every line marked (#621).
+func TestKeyAdviceLines(t *testing.T) {
 	ws := filepath.Join(t.TempDir(), "work", "src")
 	fileA := writeKeyFile(t, ws, fprA+".asc")
 	srcinfo := "pkgbase = kgamma\n\tpkgver = 6.5.4\n\tpkgrel = 1\n\turl = https://kde.org/plasma-desktop/\n" +
 		"\tsource = https://download.kde.org/stable/plasma/6.5.4/kgamma-6.5.4.tar.xz\n" +
 		"\tsource = https://download.kde.org/stable/plasma/6.5.4/kgamma-6.5.4.tar.xz.sig\n" +
 		"\tvalidpgpkeys = " + fprA + "\n\tvalidpgpkeys = " + fprB + "\n\tvalidpgpkeys = " + fprC + "\n\npkgname = kgamma\n"
-	got := missingKeyLines(&MissingKeysError{Missing: []string{fprA, fprB}}, []string{fprA, fprB, fprC}, ws, "kgamma", srcinfo)
+	got := keyAdvice{keys: buildKeys{present: []string{fprC}, missing: []string{fprA, fprB}}, workspace: ws, pkg: "kgamma", srcinfo: srcinfo}.lines([]string{fprA, fprB})
 	want := []string{
-		"validpgpkeys: not in your GnuPG keyring: " + fprA + ", " + fprB,
 		"» before importing a key, check that it belongs to whoever signs the sources:",
 		"»   1. the upstream's own list names the fingerprint (its website, release announcements or published keyring);",
 		"»   2. or a distribution that packages the same upstream lists it (such as Arch's own keys/pgp/);",
@@ -152,13 +150,13 @@ func TestSignedSource(t *testing.T) {
 // The brief with an epoch, no url, signed sources in two arrays (one
 // named twice), and no key already in the keyring; a value with a
 // control character comes out on one line.
-func TestBriefLines(t *testing.T) {
+func TestKeyAdviceBrief(t *testing.T) {
 	srcinfo := "pkgbase = x\n\tpkgver = 2.0\n\tpkgrel = 3\n\tepoch = 1\n" +
 		"\tsource = a.tar.xz\n\tsource = a.tar.xz.asc\n" +
 		"\tsource_x86_64 = b-x86_64.tar.xz.sig\n\tsource_aarch64 = b-aarch64.tar.xz.sig\n" +
 		"\tsource_aarch64 = a.tar.xz.asc\n" +
 		"\tpkgver = 9.9\n"
-	got := briefLines(&MissingKeysError{Missing: []string{fprA}}, []string{fprA}, "x", srcinfo)
+	got := keyAdvice{keys: buildKeys{missing: []string{fprA}}, pkg: "x", srcinfo: srcinfo}.brief([]string{fprA})
 	want := []string{
 		"package x 1:2.0-3",
 		"signed sources: a.tar.xz.asc b-x86_64.tar.xz.sig b-aarch64.tar.xz.sig",
@@ -168,7 +166,7 @@ func TestBriefLines(t *testing.T) {
 		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 
-	got = briefLines(&MissingKeysError{Missing: []string{fprA}}, []string{fprA}, "x", "pkgbase = x\n\turl = https://e.org/\x1b[31mred\n")
+	got = keyAdvice{keys: buildKeys{missing: []string{fprA}}, pkg: "x", srcinfo: "pkgbase = x\n\turl = https://e.org/\x1b[31mred\n"}.brief([]string{fprA})
 	if got[0] != "package x, upstream https://e.org/[31mred" || got[1] != "signed sources: none named in .SRCINFO" {
 		t.Errorf("got %q", got)
 	}

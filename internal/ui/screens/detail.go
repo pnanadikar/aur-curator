@@ -301,6 +301,9 @@ type PackageDetailModel struct {
 	// (PackageSelectedMsg.ShowArtifacts, #525).
 	showArtifacts bool
 
+	// signing is the Signing Keys block (#650).
+	signing signingKeys
+
 	// extraWarnings are the rows from this screen's own reads — see
 	// detailLoadedMsg. warnings() adds the snapshot's.
 	extraWarnings []string
@@ -521,7 +524,18 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		}
 		m.snap = msg.Snapshot
 		m.hasSnap = true
-		return m.loaded()
+		// The keys are read after every snapshot: the commit may have
+		// changed. Not in the snapshot itself, which the Dashboard loads
+		// for every package (#650).
+		var keysCmd, cmd tea.Cmd
+		m, keysCmd = m.loadKeys()
+		m, cmd = m.loaded()
+		return m, tea.Batch(keysCmd, cmd)
+	case signingKeysMsg:
+		if m.signing.apply(msg, m.pkgName) {
+			m.refreshContent()
+		}
+		return m, nil
 	case msgs.DecisionSavedMsg:
 		// A decision on this package changes its state: reload its
 		// snapshot (#404).
@@ -594,6 +608,7 @@ func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 		m.snap = pkgstate.Snapshot{}
 		m.hasSnap = false
 		m.changed = false
+		m.signing = m.signing.reset()
 		m.buildLogContent = ""
 		m.buildLogNotice = ""
 		m.buildLogErr = nil
@@ -842,6 +857,29 @@ func (m PackageDetailModel) loaded() (PackageDetailModel, tea.Cmd) {
 	}
 	m.syncLayout()
 	return m, nil
+}
+
+// loadKeys starts reading the keys of the commit the next build would use
+// (#650). No command when the snapshot names none, or without a Keyring
+// (tests).
+func (m PackageDetailModel) loadKeys() (PackageDetailModel, tea.Cmd) {
+	commit, _ := m.snap.NextBuildCommit()
+	var cmd tea.Cmd
+	m.signing, cmd = m.signing.load(m.deps.Git, m.deps.Keyring, m.pkgName, commit)
+	return m, cmd
+}
+
+// ReloadKeys reads the signing keys again: App calls it when Back returns
+// to a loaded screen, so a key imported in another terminal meanwhile
+// shows, and an answer that came while another screen was active is not
+// waited for (#650).
+func (m PackageDetailModel) ReloadKeys() (PackageDetailModel, tea.Cmd) {
+	if !m.hasSnap {
+		return m, nil
+	}
+	m, cmd := m.loadKeys()
+	m.refreshContent()
+	return m, cmd
 }
 
 // Snapshot returns the package's snapshot this screen shows: the zero
@@ -1106,6 +1144,24 @@ func (m PackageDetailModel) renderSummaryTab() string {
 			decisionStr = review.DecisionTime.Format("2006-01-02 15:04:05")
 		}
 		b.WriteString(theme.SubtleStyle().Render(fmt.Sprintf("Decided on: %s", decisionStr)) + "\n")
+	}
+
+	// Signing Keys (#650)
+	if m.deps.Keyring != nil {
+		commit, known := m.snap.NextBuildCommit()
+		title := "Signing Keys"
+		if commit != "" {
+			title += " (" + git.ShortHash(commit) + ")"
+		}
+		b.WriteString("\n" + theme.HeaderStyle().Render(title) + "\n")
+		switch {
+		case !known:
+			b.WriteString(theme.SubtleStyle().Render("Could not tell which commit the next build uses") + "\n")
+		case commit == "":
+			b.WriteString(theme.SubtleStyle().Render("Nothing to build yet") + "\n")
+		default:
+			b.WriteString(m.signing.render("Help (menu 4)") + "\n")
+		}
 	}
 
 	// Latest Build

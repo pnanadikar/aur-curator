@@ -121,8 +121,9 @@ func TestMakepkgBuilderReason581(t *testing.T) {
 func TestMakepkgStaleKeyReason581(t *testing.T) {
 	t.Parallel()
 	ids, keys := []string{"1234567890ABCDEF"}, []string{"FPR1"}
+	advice := keyAdvice{keys: buildKeys{present: keys}}
 	nn := noNetwork("yay")
-	got := failureHints(ids, keys, &nn)
+	got := failureHints(ids, advice, &nn)
 	want := []Hint{{Full: staleKeyHint(ids, keys), Short: staleKeyShort(ids)}, nn}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("failureHints = %q\nwant           %q", got, want)
@@ -135,7 +136,7 @@ func TestMakepkgStaleKeyReason581(t *testing.T) {
 	if f := e.LogFields(); len(f) != 2 || f[0] != "hint" || !strings.Contains(f[1].(string), "gpg --refresh-keys FPR1") {
 		t.Errorf("LogFields = %q, want the full #514 hint (#607)", f)
 	}
-	if got := failureHints(ids, nil, nil); got != nil {
+	if got := failureHints(ids, keyAdvice{}, nil); got != nil {
 		t.Errorf("no keys: failureHints = %q, want none", got)
 	}
 }

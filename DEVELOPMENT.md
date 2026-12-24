@@ -312,6 +312,7 @@ internal/analyzer/      analyzers that produce findings
 internal/policy/        maps findings to severities and a risk assessment
 internal/lifecycle/     derives a package's lifecycle state
 internal/build/         build engine (makepkg backend)
+internal/pgpkeys/       the PGP keys a PKGBUILD names, and the user's keyring
 internal/publish/       publishes artifacts to the local pacman repository
 internal/repodb/        reads the local pacman repository database
 internal/aurinfo/       AUR RPC queries for upstream versions

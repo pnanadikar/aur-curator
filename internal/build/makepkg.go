@@ -144,34 +144,38 @@ func (b MakepkgBuilder) build(ctx context.Context, workspaceDir, logPath string,
 		return BuildResult{}, err
 	}
 
-	// 3. The keybox, on the host, outside the workspace.
-	kbx, err := exportKeys(ctx, keys, filepath.Join(filepath.Dir(logPath), "keyring"))
+	// 3. The keybox, on the host, outside the workspace, with the keys the
+	// user has. A missing one does not stop the build (#652).
+	advice := keyAdvice{workspace: workspaceDir, pkg: string(opts.Package), srcinfo: out.String()}
+	advice.keys, err = lookUpKeys(ctx, keys)
+	var kbx string
+	if err == nil {
+		kbx, err = exportKeys(ctx, advice.keys.present, filepath.Join(filepath.Dir(logPath), "keyring"))
+	}
 	if err != nil {
-		// A missing key: how to check it and import it, and a brief
-		// (#621). Anything else: the error.
-		var missing *MissingKeysError
-		if errors.As(err, &missing) {
-			for _, l := range missingKeyLines(missing, keys, workspaceDir, string(opts.Package), out.String()) {
-				writeLog(logFile, "aur-curator: "+l)
-			}
-		} else {
-			writeLog(logFile, "aur-curator: "+err.Error())
+		if ctx.Err() != nil {
+			return BuildResult{}, fmt.Errorf("makepkg cancelled: %w", ctx.Err())
 		}
+		writeLog(logFile, "aur-curator: "+err.Error())
 		return BuildResult{}, err
 	}
 	if kbx != "" {
 		policy.ReadOnly = append(policy.ReadOnly, sandbox.Bind{Src: kbx, Dest: filepath.Join(b.Paths.Home, ".gnupg", keyboxName)})
-		writeLog(logFile, "aur-curator: validpgpkeys: "+strings.Join(keys, ", "))
+		writeLog(logFile, "aur-curator: validpgpkeys: "+strings.Join(advice.keys.present, ", "))
+	}
+	if len(advice.keys.missing) > 0 {
+		writeLog(logFile, "aur-curator: "+missingKeysLine(advice.keys.missing))
 	}
 
 	trace.Log(ctx, "handoff", "to", "subprocess", "from", "builder", "cmd", "makepkg", "backend", Backend, "env", strings.Join(names, ","), "network", opts.Network)
 
 	// 4. The download, always with the network: makepkg downloads and
 	// checks every source, then stops (#522). Signatures are checked
-	// first here, so #514's hint belongs to this run.
+	// first here, so the hints on unknown keys (#514, #652) belong to this
+	// run.
 	download := policy
 	download.Network = true
-	if err := b.makepkg(ctx, download, logFile, keys, "makepkg failed downloading the sources", "downloading the sources", nil, "--verifysource", "--nocolor"); err != nil {
+	if err := b.makepkg(ctx, download, logFile, advice, "makepkg failed downloading the sources", "downloading the sources", nil, "--verifysource", "--nocolor"); err != nil {
 		return BuildResult{}, err
 	}
 
@@ -183,7 +187,7 @@ func (b MakepkgBuilder) build(ctx context.Context, workspaceDir, logPath string,
 		h := noNetwork(opts.Package)
 		hint = &h
 	}
-	if err := b.makepkg(ctx, policy, logFile, keys, "makepkg failed", "", hint, "--holdver", "--noconfirm", "--nocolor"); err != nil {
+	if err := b.makepkg(ctx, policy, logFile, advice, "makepkg failed", "", hint, "--holdver", "--noconfirm", "--nocolor"); err != nil {
 		return BuildResult{}, err
 	}
 
@@ -196,9 +200,9 @@ func (b MakepkgBuilder) build(ctx context.Context, workspaceDir, logPath string,
 
 // makepkg runs makepkg with args under p, its output in the log. On
 // failure it returns a *MakepkgError: failed starts its Error and step its
-// Reason; its hints are the #514 hint when it applies, then hint, if any;
-// both also go to the log.
-func (b MakepkgBuilder) makepkg(ctx context.Context, p sandbox.Policy, logFile io.Writer, keys []string, failed, step string, hint *Hint, args ...string) error {
+// Reason; its hints are those on unknown keys, then hint, if any;
+// all go to the log, with their lines.
+func (b MakepkgBuilder) makepkg(ctx context.Context, p sandbox.Policy, logFile io.Writer, advice keyAdvice, failed, step string, hint *Hint, args ...string) error {
 	var stderr bytes.Buffer
 	var unknownKeys unknownKeyWatcher
 	err := b.run(ctx, p, logFile, io.MultiWriter(logFile, &stderr, &unknownKeys), "makepkg", args...)
@@ -208,23 +212,20 @@ func (b MakepkgBuilder) makepkg(ctx context.Context, p sandbox.Policy, logFile i
 	if ctx.Err() != nil {
 		return fmt.Errorf("makepkg cancelled: %w", ctx.Err())
 	}
-	hints := failureHints(unknownKeys.IDs(), keys, hint)
+	hints := failureHints(unknownKeys.IDs(), advice, hint)
 	for _, h := range hints {
 		writeLog(logFile, "aur-curator: "+h.Full)
+		for _, l := range h.Lines {
+			writeLog(logFile, "aur-curator: "+l)
+		}
 	}
 	return &MakepkgError{Failed: failed, Step: step, Err: err, Stderr: stderr.String(), Hints: hints}
 }
 
-// failureHints are a failed makepkg run's hints, in order: the #514
-// hint when makepkg reported unknown key IDs ids and the PKGBUILD names
-// keys, then hint, if any.
-func failureHints(ids, keys []string, hint *Hint) []Hint {
-	var hints []Hint
-	// Every key in validpgpkeys is in the keyring (exportKeys), so an
-	// unknown key is a stale copy or another signer: say both (#514).
-	if len(ids) > 0 && len(keys) > 0 {
-		hints = append(hints, Hint{Full: staleKeyHint(ids, keys), Short: staleKeyShort(ids)})
-	}
+// failureHints are a failed makepkg run's hints, in order: those on the
+// unknown key IDs ids makepkg reported (signerHints), then hint, if any.
+func failureHints(ids []string, advice keyAdvice, hint *Hint) []Hint {
+	hints := advice.signerHints(ids)
 	if hint != nil {
 		hints = append(hints, *hint)
 	}

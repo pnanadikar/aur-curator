@@ -85,6 +85,7 @@ rotates the running one's logs (#601).
 | `Publisher` | `publish.NewPublisher(...)` | |
 | `AUR` | `*aurinfo.Client` | AUR RPC version checks |
 | `SandboxPaths` | the `build.SandboxPaths` the `Builder` was made from | `check` 4 runs `build.CheckSandbox` with them, so it tests the sandbox a build gets (#496) |
+| `Keyring` | `pgpkeys.GnuPG{}` | interface `pgpkeys.Keyring`: the user's own GnuPG, which Package Details and Review ask about a PKGBUILD's keys (#650) |
 | `Config` | the whole `WorkspaceConfig` | read by App and screens (paths, `AutoMerge`) |
 
 ### Principles

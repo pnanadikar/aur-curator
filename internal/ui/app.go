@@ -883,6 +883,11 @@ func (a App) handleBack(msg msgs.BackMsg) (tea.Model, tea.Cmd) {
 		return a, a.dashboard.WantSnapshotCmd(a.detail.Package())
 	}
 	a.detail = a.detail.Refresh()
+	if prev == msgs.ScreenPackageDetail {
+		var cmd tea.Cmd
+		a.detail, cmd = a.detail.ReloadKeys()
+		return a, cmd
+	}
 	return a, nil
 }
 
@@ -940,7 +945,7 @@ func (a App) handleNavigate(msg msgs.NavigateMsg) (tea.Model, tea.Cmd) {
 		return a, tea.Batch(cmd, sizeCmd)
 	case msgs.ScreenReview:
 		if a.review.Package() != msg.Package {
-			a.review = screens.NewReviewScreen(msg.Package, a.deps.Git, a.deps.ReviewDB, a.deps.Reviews, a.deps.Config)
+			a.review = screens.NewReviewScreen(msg.Package, a.deps.Git, a.deps.ReviewDB, a.deps.Reviews, a.deps.Config).WithKeyring(a.deps.Keyring)
 		} else {
 			a.review = a.review.Refresh()
 		}

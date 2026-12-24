@@ -152,7 +152,7 @@ available. Opening the screen shows the Summary tab.
 
 #### Summary
 
-Two blocks:
+Three blocks:
 
 **Review Summary**
 
@@ -164,6 +164,9 @@ Two blocks:
 
 With no review at all, the block shows only No review.
 
+**Signing Keys**: the PGP keys the package's sources may be signed with,
+and what your own GnuPG keyring has for each (§ Signing Keys).
+
 **Latest Build**: the latest build attempt, any status.
 
 | Line | Content |
@@ -172,6 +175,58 @@ With no review at all, the block shows only No review.
 | Duration | Shown once the build has ended |
 
 With no build, the block shows `No builds recorded`.
+
+#### Signing Keys
+
+The `validpgpkeys` of the PKGBUILD at the commit the next build would use
+(#650). The heading names that commit: the reviewed commit while the
+review is Pending or Approved and not merged, else local `master` HEAD,
+which is what Build builds.
+
+```text
+Signing Keys (a1b2c3d)
+E0A3EB202F8E57528E13E72FD7574483BB57B18D  in your keyring: Jonathan Esk-Riddell <jr@jriddell.org>
+0AAC775BB6437A8D9AF7A3ACFE0784117FBCE11D  not in your keyring
+The build needs only the key that signed the sources: see Help (menu 4)
+```
+
+| After the fingerprint | When | Look |
+| --- | --- | --- |
+| `in your keyring: <user ID>` | the keyring has it | plain |
+| `not in your keyring` | it does not. The build needs it only if it signed the sources (`domain.md` § Build, step 3) | plain when another listed key can be used, else caution (#652) |
+| `in your keyring, expired: <user ID>` | makepkg accepts its signatures, with a warning | caution |
+| `in your keyring, revoked: <user ID>` | makepkg refuses its signatures | caution |
+| `a subkey of <fingerprint>: makepkg will refuse it` | makepkg compares with the main key's fingerprint | caution |
+| `not a fingerprint: only the build can check it` | the entry is a variable, `$(…)` or anything but a full fingerprint, shown as written | caution |
+
+- The PKGBUILD is read as text and nothing in it is run
+  (`analyzer-specs.md` § PKGBUILD Parsing). The user ID is the one in your
+  keyring, never the package's. Both it and the entry show control and
+  invisible characters as escapes (`tui-review.md` § Escaped Characters).
+- A key can be used when the keyring has it, expired or not, and it is
+  neither revoked nor a subkey. Once one can, a missing key is plain:
+  amber would press you to import keys the build may never need (#652).
+- The last line shows only when a key is missing. When no listed key can
+  be used it is `Check who a key belongs to before importing it: see Help
+  (menu 4)`.
+- It is information, not a gate: it makes no action unavailable, and
+  aur-curator never imports a key (#621).
+- gpg is asked after the screen has loaded, for at most 10 seconds.
+  Until it answers: `Checking your keyring…`. The keys are read again
+  with every load of the package and when `Esc` returns to this screen, so
+  a key imported in another terminal shows after leaving the screen and
+  coming back; the old answer stays until the new one arrives.
+
+Otherwise, or as well:
+
+| Shown | When |
+| --- | --- |
+| `None named in the PKGBUILD` | `validpgpkeys` is missing or empty |
+| `⚠ validpgpkeys at line <n> of the PKGBUILD could not be read: look at it yourself` | The parser could not read that assignment (caution style); the other keys are still shown |
+| `⚠ Could not read your keyring: <reason>` | gpg failed, in the error style; the keys not looked up show no state, never `not in your keyring`. Also written to the error log |
+| `⚠ Could not read the PKGBUILD: <error>` | In the error style. Also written to the error log |
+| `Nothing to build yet` | The first review was rejected, or there is no review |
+| `Could not tell which commit the next build uses` | A read it depends on failed; that failure is already a warning row (§ 5) |
 
 #### Commits
 

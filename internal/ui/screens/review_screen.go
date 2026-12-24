@@ -16,6 +16,7 @@ import (
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/git"
 	"github.com/pramod/aur-curator/internal/overlay"
+	"github.com/pramod/aur-curator/internal/pgpkeys"
 	"github.com/pramod/aur-curator/internal/pkgstate"
 	"github.com/pramod/aur-curator/internal/review"
 	"github.com/pramod/aur-curator/internal/theme"
@@ -103,6 +104,11 @@ type ReviewScreen struct {
 	// loadSeq numbers this screen's loads: each snapshot starts one, and
 	// only the latest one's result is applied (#404).
 	loadSeq int
+
+	// keyring is the user's GnuPG; nil without WithKeyring (tests).
+	keyring pgpkeys.Keyring
+	// signing is the Findings tab's Signing Keys block (#650).
+	signing signingKeys
 }
 
 // NewReviewScreen constructs the Review screen: diff rendering, the
@@ -192,6 +198,12 @@ func NewReviewScreen(pkgName domain.PackageName, gitProvider git.Provider, store
 	}
 }
 
+// WithKeyring sets the keyring the Signing Keys block asks about (#650).
+func (m ReviewScreen) WithKeyring(k pgpkeys.Keyring) ReviewScreen {
+	m.keyring = k
+	return m
+}
+
 // Init asks the App for the package's snapshot, which brings the stored
 // review (#404); the screen then loads that review's diff. Every reload
 // goes through here.
@@ -226,6 +238,12 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 		}
 		prev := m.review
 		wasChanged := m.changed
+		var keysCmd tea.Cmd
+		if msg.err == nil && msg.review != nil {
+			// The reviewed commit's keys: they do not wait for the
+			// analyzers (#650).
+			m.signing, keysCmd = m.signing.load(m.git, m.keyring, m.pkgName, msg.review.UpstreamCommit)
+		}
 		m.applyLoadedReview(msg)
 		if msg.err == nil {
 			m.maybeOpenInconsistencyModal()
@@ -235,7 +253,7 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 		m.pendingRefusal = ""
 		m.showFindingsAfterLoad = false
 		if msg.err != nil || prev == nil {
-			return m, nil
+			return m, keysCmd
 		}
 		// A reload after an operation or a refusal (#399): keep the
 		// changed flag for Back, and say what happened.
@@ -251,7 +269,12 @@ func (m ReviewScreen) Update(msg tea.Msg) (ReviewScreen, tea.Cmd) {
 			m.tabs.SetActive(4)
 		}
 		m.syncLayout()
-		return m, cmd
+		return m, tea.Batch(cmd, keysCmd)
+	case signingKeysMsg:
+		if m.signing.apply(msg, m.pkgName) {
+			m.findingsPane.SetContent(m.findingsTabContent())
+		}
+		return m, nil
 	case msgs.DecisionRefusedMsg:
 		// The App refused to start the decision (#554): handled like a
 		// save that failed.
@@ -702,6 +725,16 @@ func expandTabs(s string) string {
 	return strings.ReplaceAll(s, "\t", "    ")
 }
 
+// findingsTabContent is the Findings tab: the keys the reviewed commit
+// names, whether or not the analyzers have run (#650), then the findings.
+func (m ReviewScreen) findingsTabContent() string {
+	findings := m.renderFindingsContent()
+	if m.keyring == nil {
+		return findings
+	}
+	return theme.HeaderStyle().Render("Signing Keys") + "\n" + m.signing.render("Help") + "\n\n" + findings
+}
+
 func (m ReviewScreen) renderFindingsContent() string {
 	p := m.engine.Policy()
 
@@ -1016,6 +1049,6 @@ func (m *ReviewScreen) applyLoadedReview(msg loadedReviewMsg) {
 	}
 	m.setDiff(msg.GetDiff())
 	m.review = msg.GetReview()
-	m.findingsPane.SetContent(m.renderFindingsContent())
+	m.findingsPane.SetContent(m.findingsTabContent())
 	m.syncLayout()
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/errorlog"
 	"github.com/pramod/aur-curator/internal/git"
+	"github.com/pramod/aur-curator/internal/pgpkeys"
 	"github.com/pramod/aur-curator/internal/policy"
 	"github.com/pramod/aur-curator/internal/publish"
 	"github.com/pramod/aur-curator/internal/review"
@@ -49,6 +50,9 @@ type Dependencies struct {
 	// Inspector reads what an artifact installs with special power, for
 	// the Artifacts tab and Confirm (#525).
 	Inspector build.Inspector
+	// Keyring is the user's GnuPG, which Package Details and Review ask
+	// about the keys a PKGBUILD names (#650).
+	Keyring pgpkeys.Keyring
 }
 
 // NewDependencies constructs all injected services required by the
@@ -109,6 +113,7 @@ func NewDependencies(
 
 		SandboxPaths: sandboxPaths,
 		Inspector:    build.ArchiveInspector{Paths: sandboxPaths},
+		Keyring:      pgpkeys.GnuPG{},
 	}
 }
 

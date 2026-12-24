@@ -144,6 +144,52 @@ character (`\u202e`, `\u200b`, …) in the diff, a finding or a commit is
 shown as a red escape, not passed to the terminal: such characters can
 hide a line or show text over it. Treat one in a PKGBUILD as suspect.
 
+## PGP keys
+
+A PKGBUILD can name the only keys allowed to sign its sources, in
+`validpgpkeys`. Package Details (Summary) and Review (Findings) list them
+and say what your own GnuPG keyring has for each. You don't need them all:
+the build needs only the one that signed this release, and makepkg checks
+that once the sources are downloaded. If you don't have it, the build
+fails there and the Build Log says which key to check.
+
+| Shown | Meaning |
+| --- | --- |
+| in your keyring | you have it; the name is the one in your keyring |
+| not in your keyring | needed only if it signed the sources; amber while you can use none of the keys |
+| expired | makepkg accepts its signatures, with a warning |
+| revoked | its owner withdrew it: makepkg refuses its signatures |
+| a subkey of … | the PKGBUILD names the wrong fingerprint: makepkg refuses it |
+| not a fingerprint | the PKGBUILD computes it: only the build can check it |
+
+aur-curator never imports a key: importing one means trusting whoever
+holds it. First check that it belongs to whoever signs the sources.
+Strongest first:
+
+1. The upstream's own list names the fingerprint: its website, release
+   announcements or published keyring.
+2. A distribution that packages the same upstream lists it.
+3. You already imported it for another package, and checked it then.
+
+The package's `keys/pgp/` files and the PKGBUILD's comments come from its
+AUR maintainer: they help you find a key, they do not confirm it.
+
+To find such a page, search the web for the full fingerprint. Look for one
+on the upstream's own site (the PKGBUILD's `url`, or where `source`
+downloads from) that names it: many projects do on their release or
+download page. A key server, the AUR or the key file itself does not
+count: anyone can put a key there, under any name. If you find nothing,
+do not import the key.
+
+For example, kgamma names `0AAC775BB6437A8D9AF7A3ACFE0784117FBCE11D`. Its
+sources come from kde.org, and KDE's page for the release,
+`https://kde.org/info/plasma-6.5.3/`, lists the kgamma file and says who
+signed it, with that fingerprint. That confirms the key.
+
+Then import it by its fingerprint, so you get that key and no other,
+`gpg --recv-keys <fingerprint>`, and open the screen
+again. It needs no signing or trust setting.
+
 ## Confirm
 
 Confirm (`c`) first reads the built package and shows what it installs

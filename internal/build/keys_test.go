@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/pramod/aur-curator/internal/pgpkeys"
 )
 
 const (
@@ -160,46 +162,53 @@ func TestExportKeysNone(t *testing.T) {
 	}
 }
 
-func TestExportKeysMissing(t *testing.T) {
+// Each key is asked about by itself, and the order is the PKGBUILD's
+// (#652).
+func TestLookUpKeys652(t *testing.T) {
 	gnupgHome(t, false)
-	have := genKey(t, "Have <have@example.org>")
-	dest := filepath.Join(t.TempDir(), "keyring")
-	_, err := exportKeys(context.Background(), []string{have, fprA}, dest)
-	var mk *MissingKeysError
-	if !errors.As(err, &mk) || !slices.Equal(mk.Missing, []string{fprA}) {
-		t.Fatalf("err = %#v; want a MissingKeysError naming only %s", err, fprA)
+	one := genKey(t, "One <one@example.org>")
+	two := genKey(t, "Two <two@example.org>")
+	got, err := lookUpKeys(context.Background(), []string{fprB, two, fprA, one})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(err.Error(), fprA) || strings.Contains(err.Error(), have) {
-		t.Fatalf("err = %v; want it to name only %s", err, fprA)
-	}
-	if _, err := os.Stat(dest); !os.IsNotExist(err) {
-		t.Fatal("keyring directory created though a key was missing")
+	if !slices.Equal(got.present, []string{two, one}) || !slices.Equal(got.missing, []string{fprB, fprA}) {
+		t.Errorf("got %+v", got)
 	}
 }
 
-// The row names how many keys are missing and points at the Build Log;
-// the fingerprints are only in the error's whole text (#621). It is
-// found through the engine's WorkspaceKeptError, as the lane and the
-// banner find it.
-func TestMissingKeysErrorReason(t *testing.T) {
-	for _, tc := range []struct {
-		missing []string
-		want    []string
-	}{
-		{[]string{fprA}, []string{"reading the keys: 1 not in your keyring", "; check them, then import them", " (see the Build Log)"}},
-		{[]string{fprA, fprB, fprC}, []string{"reading the keys: 3 not in your keyring", "; check them, then import them", " (see the Build Log)"}},
-	} {
-		var err error = &WorkspaceKeptError{Dir: "/w", Err: &MissingKeysError{Missing: tc.missing}}
-		var r interface{ Reason() []string }
-		if !errors.As(err, &r) {
-			t.Fatal("no Reason in the chain")
-		}
-		if got := r.Reason(); !slices.Equal(got, tc.want) {
-			t.Errorf("Reason() = %q, want %q", got, tc.want)
-		}
-		want := "validpgpkeys: not in your GnuPG keyring: " + strings.Join(tc.missing, ", ") + " (check them, then import them: see the Build Log)"
-		if err.Error() != want {
-			t.Errorf("Error() = %q, want %q", err.Error(), want)
-		}
+// A keyring gpg cannot read is not a missing key: the build says so, with
+// gpg's reason, and gives no advice to import anything (#650).
+func TestMakepkgBuilderUnreadableKeyring650(t *testing.T) {
+	f := newFixture(t)
+	home := gnupgHome(t, false)
+	if err := os.WriteFile(filepath.Join(home, "pubring.kbx"), []byte(strings.Repeat("not a keybox ", 300)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.srcinfo(t, "\tvalidpgpkeys = "+fprA+"\n")
+	_, log, err := f.build(t)
+	var ke *pgpkeys.KeyringError
+	if !errors.As(err, &ke) {
+		t.Fatalf("err = %v, want a KeyringError", err)
+	}
+	if !strings.Contains(log, "aur-curator: validpgpkeys: could not read your GnuPG keyring: ") {
+		t.Errorf("the Build Log does not say why:\n%s", log)
+	}
+	if strings.Contains(log, "import") {
+		t.Errorf("the Build Log advises importing a key:\n%s", log)
+	}
+	if f.makepkgRan() {
+		t.Error("makepkg built anyway")
+	}
+}
+
+// A cancel while the keys are read is a cancel, not missing keys (#650).
+func TestLookUpKeysCancelled650(t *testing.T) {
+	gnupgHome(t, false)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := lookUpKeys(ctx, []string{fprA})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }

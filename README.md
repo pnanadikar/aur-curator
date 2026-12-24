@@ -41,6 +41,8 @@ published, you install and upgrade it with plain pacman.
   or PGP verification, shell execution) as findings. Findings are
   highlighted, never blocking: you decide. Help (§ Review findings) says
   what each analyzer reads and what it cannot see.
+- The PGP keys a package's sources may be signed with, and whether your
+  own keyring has them, shown before you approve or build it.
 - A personal Gitea repository per package, so your reviewed history is an
   audit trail independent of the AUR.
 - Local builds with `makepkg`, an explicit Confirm step, then publishing
@@ -441,17 +443,26 @@ replace your build in the repository, then reinstall as above.
 
 Many upstreams sign their releases, and a PKGBUILD names the keys
 allowed to sign them in `validpgpkeys`. A build gets only those keys,
-copied from your own GnuPG keyring. If one is not in your keyring, the
-build stops before makepkg runs:
+copied from your own GnuPG keyring. Review (the Findings tab) and Package
+Details (Summary) list them, with whose key each is, or that it is not in
+your keyring.
+
+You don't need them all. The list names every key that *may* sign; the
+build needs only the one that signed this release. It goes on with the
+keys you have, and makepkg checks each signature once the sources are
+downloaded. If the key that signed is one you don't have, the build fails
+there, before anything is built:
 
 ```text
-[kgamma] build failed: reading the keys: 3 not in your keyring; check them, then import them (see the Build Log)
+[kgamma] build failed: downloading the sources: One or more PGP signatures could not be verified!; signed by a key not in your keyring: check it, then import it (see the Build Log)
 ```
 
 aur-curator never imports a key for you: importing a key means trusting
-whoever holds it, so that step is yours. The Build Log names each
-missing key, says whether the package ships it in `keys/pgp/`, and gives
-the commands to look at it and import it.
+whoever holds it, so that step is yours. The Build Log names the key that
+signed, says whether the package ships it in `keys/pgp/`, and gives the
+commands to look at it and import it. A signature made with a subkey does
+not say which key it belongs to: the Build Log then lists every key you
+don't have, and the signer is perhaps one of them.
 
 Before importing a key, check that it belongs to whoever signs the
 sources. Strongest first:
@@ -467,10 +478,23 @@ The package's `keys/pgp/` files and the comments in its PKGBUILD come
 from its AUR maintainer, the person who wrote the PKGBUILD. They help you
 find a key; they do not confirm it.
 
+To find such a page, search the web for the full fingerprint. Look for one
+on the upstream's own site (the PKGBUILD's `url`, or where `source`
+downloads from) that names it: many projects do on their release or
+download page. A key server, the AUR or the key file itself does not
+count: anyone can put a key there, under any name. If you find nothing,
+do not import the key.
+
+For example, kgamma names `0AAC775BB6437A8D9AF7A3ACFE0784117FBCE11D`. Its
+sources come from kde.org, and KDE's page for the release,
+`https://kde.org/info/plasma-6.5.3/`, lists the kgamma file and says who
+signed it, with that fingerprint. That confirms the key.
+
 Once checked, import it (`gpg --import <file>` or `gpg --recv-keys
 <fingerprint>`, as the Build Log gives them) and build again. You don't
 need to sign the key or set its trust: makepkg accepts a key listed in
-`validpgpkeys` once it is in your keyring.
+`validpgpkeys` once it is in your keyring. Leave the screen and come back
+to see it there.
 
 In the Build Log these lines start with `»`. The last ones (the package,
 its upstream, the signed sources, the keys) are for pasting into a

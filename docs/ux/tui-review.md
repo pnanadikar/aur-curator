@@ -122,7 +122,7 @@ the application never implies comparison against a "published version".
 | **.SRCINFO** | Dedicated diff for `.SRCINFO`. |
 | **.install** | Dedicated diff for `*.install` files. |
 | **Patches** | Dedicated diff for patch files (`*.patch`, `*.diff`). |
-| **Findings** | Not a diff — shows analyzer output. Displays one of three explicit states: `Not Run`, `0 findings`, or `N findings`. These are distinct and never collapsed into each other — "not run" must never read as "0 findings." Once the analyzers have run, the tab's first line is the dimmed note `Findings point at changes; they are not a verdict. The diff is the review.` (#474, #484), followed by the AUR lines (§ AUR Lines, #495); with no findings it then says `No findings.` A finding whose category has no severity puts the § Internal Inconsistency lines, in the error style with `⚠` before each category's first line (#583), above that note. Findings are numbered `i/N` in display order (§ Findings Format, #471). |
+| **Findings** | Not a diff — shows analyzer output. Displays one of three explicit states: `Not Run`, `0 findings`, or `N findings`. These are distinct and never collapsed into each other — "not run" must never read as "0 findings." The tab starts with the keys the reviewed commit names, whether or not the analyzers have run (§ Signing Keys, #650). Once the analyzers have run, the dimmed note follows: `Findings point at changes; they are not a verdict. The diff is the review.` (#474, #484), followed by the AUR lines (§ AUR Lines, #495); with no findings it then says `No findings.` A finding whose category has no severity puts the § Internal Inconsistency lines, in the error style with `⚠` before each category's first line (#583), above that note. Findings are numbered `i/N` in display order (§ Findings Format, #471). |
 
 `.SRCINFO`, `.install` and Patches are **always shown**, and enabled only
 when this review changes a file of their kind; otherwise they are dimmed
@@ -207,6 +207,27 @@ a            Run Analyzers    v            View             PgUp/PgDn    Scroll 
 ENTER        Approve          Esc          Back             Home/End     Top/Bottom
 ^X           Reject           ↑/↓ k/j      Scroll line      ?            Close help
 ```
+
+### Signing Keys
+
+The first block of the Findings tab, before the analyzers run too: the
+`validpgpkeys` of the reviewed commit and what your keyring has for each,
+in the lines of `tui-package-details.md` § Signing Keys (#650). The
+heading names no commit (the comparison summary does), and the last line
+ends `see Help`, since Review has no Nav Menu.
+
+```text
+Signing Keys
+E0A3EB202F8E57528E13E72FD7574483BB57B18D  in your keyring: Jonathan Esk-Riddell <jr@jriddell.org>
+0AAC775BB6437A8D9AF7A3ACFE0784117FBCE11D  not in your keyring
+The build needs only the key that signed the sources: see Help
+
+No findings yet. Press a to run analyzers.
+```
+
+It is not a finding: it is not counted in the findings summary, not
+stored on the review, and does not affect Approve. A key the update adds
+is also the finding `pgp_key_changed`.
 
 ### AUR Lines
 

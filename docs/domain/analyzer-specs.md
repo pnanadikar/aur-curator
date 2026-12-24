@@ -280,6 +280,12 @@ assignments as written (#484).
    assignment `NAME=WORD` where a command can start, the word as in rule
    3 (§ version_bump).
 
+**Signing keys outside the analyzers.** Package Details and Review list
+the `validpgpkeys` entries this parser reads, whether or not the analyzers
+have run (`tui-package-details.md` § Signing Keys, #650). `.SRCINFO` is
+not used for it: a maintainer could list one key there and another in the
+PKGBUILD, and the build reads the PKGBUILD.
+
 ---
 
 ## URL Analyzer

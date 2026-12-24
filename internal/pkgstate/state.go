@@ -59,3 +59,23 @@ func (s Snapshot) State() (lifecycle.State, Unknown) {
 	}
 	return lifecycle.DeriveState(in), Unknown{}
 }
+
+// NextBuildCommit is the commit the package's next build would use, as far
+// as the snapshot can say (#650): the reviewed commit while its review is
+// Pending or Approved and it is not merged yet, else local master HEAD,
+// which is what Build builds. "" with known true means there is nothing to
+// build: a first review that was rejected, or no review, leaves master
+// empty. known is false when a read it depends on failed.
+func (s Snapshot) NextBuildCommit() (commit string, known bool) {
+	switch {
+	case s.ReviewErr != nil, s.MergeErr != nil:
+		return "", false
+	case s.Review == nil:
+		return "", true
+	case !s.IsMerged && s.Review.Status != domain.ReviewRejected:
+		return s.Review.UpstreamCommit, true
+	case !s.IsMerged && s.Review.BaseCommit == "":
+		return "", true
+	}
+	return s.Head, s.HeadErr == nil
+}

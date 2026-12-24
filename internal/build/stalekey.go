@@ -62,8 +62,8 @@ func (w *unknownKeyWatcher) IDs() []string {
 }
 
 // staleKeyHint explains an "unknown public key" failure when every key
-// in validpgpkeys (keys, never empty) is in the keyring, as exportKeys
-// makes sure: either the local copy predates the subkey that signed, or
+// in validpgpkeys (keys, never empty) is in the keyring (signerHints):
+// either the local copy predates the subkey that signed, or
 // the signer is not in validpgpkeys. It says how to refresh the key but
 // never does: trust stays the user's (#514).
 func staleKeyHint(ids, keys []string) string {

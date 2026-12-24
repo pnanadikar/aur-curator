@@ -8,16 +8,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/pramod/aur-curator/internal/pgpkeys"
 	"github.com/pramod/aur-curator/internal/sanitize"
 )
-
-// fingerprintRE is a full OpenPGP v4 fingerprint, the only form makepkg
-// accepts in validpgpkeys.
-var fingerprintRE = regexp.MustCompile(`^[0-9A-F]{40}$`)
 
 // validPGPKeys reads validpgpkeys from makepkg --printsrcinfo output:
 // "key = value" lines, never shell. Each value must be a full
@@ -34,7 +30,7 @@ func validPGPKeys(srcinfo string) ([]string, error) {
 		}
 		fpr := strings.ToUpper(strings.TrimSpace(v))
 		switch {
-		case !fingerprintRE.MatchString(fpr):
+		case !pgpkeys.IsFingerprint(fpr):
 			bad = append(bad, sanitize.ForMessage(v))
 		case !slices.Contains(keys, fpr):
 			keys = append(keys, fpr)
@@ -54,55 +50,49 @@ func validPGPKeys(srcinfo string) ([]string, error) {
 // sandbox.
 const keyboxName = "pubring.kbx"
 
-// MissingKeysError is validpgpkeys naming keys the user's GnuPG does not
-// have: the build stops before makepkg runs (exportKeys). aur-curator
-// never imports a key: importing it is the user's decision to trust it,
-// so the Build Log says how to check each key first (#621).
-type MissingKeysError struct {
-	// Missing are the keys' fingerprints, in validpgpkeys order.
-	Missing []string
+// buildKeys are the keys a PKGBUILD names in validpgpkeys, by whether the
+// user's GnuPG has them, each in the PKGBUILD's order. A missing key does
+// not stop the build: makepkg needs only the keys that signed the sources,
+// and which those are is known once the signatures are downloaded (#652).
+type buildKeys struct {
+	present, missing []string
 }
 
-// Error is the whole failure, for the logs: the fingerprints and where
-// the advice is.
-func (e *MissingKeysError) Error() string {
-	return fmt.Sprintf("validpgpkeys: not in your GnuPG keyring: %s (check them, then import them: see the Build Log)", strings.Join(e.Missing, ", "))
-}
-
-// Reason is the failure's row, in parts that widgets.FitLine cuts first
-// to last: how many keys are missing, what to do, the pointer. The
-// fingerprints are left to the Build Log: three of them fill a row
-// (#621).
-func (e *MissingKeysError) Reason() []string {
-	return []string{
-		fmt.Sprintf("reading the keys: %d not in your keyring", len(e.Missing)),
-		"; check them, then import them",
-		buildLogPointer,
+// lookUpKeys asks the user's GnuPG about each of fprs. A keyring gpg
+// cannot read is an error (pgpkeys.KeyringError), never a missing key
+// (#650).
+func lookUpKeys(ctx context.Context, fprs []string) (buildKeys, error) {
+	var k buildKeys
+	for _, f := range fprs {
+		info, err := pgpkeys.GnuPG{}.Lookup(ctx, f)
+		if err != nil {
+			return buildKeys{}, fmt.Errorf("validpgpkeys: %w", err)
+		}
+		if info.State == pgpkeys.Missing {
+			k.missing = append(k.missing, f)
+		} else {
+			k.present = append(k.present, f)
+		}
 	}
+	return k, nil
 }
 
-// exportKeys copies the keys named by fprs from the user's GnuPG (on
-// the host, whatever it uses: a classic keybox or keyboxd) into a new
-// home directory dir, and returns the path of the keybox written
-// there. No keys means no keybox (""). A key the user's GnuPG does not
-// have fails the export, naming it: a miss is loud, never a build that
-// fails later at signature checking with a vaguer message.
+// missingKeysLine is the build log's line, before the download, for keys
+// the build goes on without (#652). It does not depend on makepkg's
+// language, as the hints do, so it says where the advice is too.
+func missingKeysLine(missing []string) string {
+	return fmt.Sprintf("validpgpkeys: not in your GnuPG keyring: %s (going on: makepkg needs only the keys that signed the sources; how to check one: Help, PGP keys)", strings.Join(missing, ", "))
+}
+
+// exportKeys copies the keys named by fprs, which the user's GnuPG has
+// (lookUpKeys), from it (on the host, whatever it uses: a classic keybox
+// or keyboxd) into a new home directory dir, and returns the path of the
+// keybox written there. No keys means no keybox ("").
 //
 // dir must not exist yet; it is created 0700, as gpg wants.
 func exportKeys(ctx context.Context, fprs []string, dir string) (string, error) {
 	if len(fprs) == 0 {
 		return "", nil
-	}
-
-	var missing []string
-	for _, f := range fprs {
-		cmd := exec.CommandContext(ctx, "gpg", "--batch", "--with-colons", "--list-keys", "--", f) //nolint:gosec // gpg itself; f is a checked fingerprint
-		if err := cmd.Run(); err != nil {
-			missing = append(missing, f)
-		}
-	}
-	if len(missing) > 0 {
-		return "", &MissingKeysError{Missing: missing}
 	}
 
 	var exported, stderr bytes.Buffer

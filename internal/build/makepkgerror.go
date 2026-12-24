@@ -8,16 +8,20 @@ import (
 )
 
 // Hint is a line aur-curator adds to a failed build: Full for the build
-// log and the error, Short for the one row the Operations lane and the
-// banner have (domain.md § Build, #581).
+// log and the error record's "hint" (#607), Short for the one row the
+// Operations lane and the banner have (domain.md § Build, #581).
 type Hint struct {
 	Full  string
 	Short string
+	// Lines follow Full in the build log only: the advice on a missing key
+	// (#621, #652).
+	Lines []string
 }
 
 // MakepkgError is a makepkg run that failed. Error is the whole text, for
-// the error log and the activity log: Failed, makepkg's exit, the last
-// 200 characters of its stderr and the full hints, as before #581.
+// the error log: Failed, makepkg's exit and the last 200 characters of its
+// stderr. The hints are not in it; the record carries them as "hint"
+// (LogFields, #607).
 // Reason is the one row the screen shows: makepkg's last "==> ERROR:"
 // line, the hints' short forms and a pointer to the Build Log.
 type MakepkgError struct {
