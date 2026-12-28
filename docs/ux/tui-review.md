@@ -213,8 +213,9 @@ ENTER        Approve          Esc          Back             Home/End     Top/Bot
 The first block of the Findings tab, before the analyzers run too: the
 `validpgpkeys` of the reviewed commit and what your keyring has for each,
 in the lines of `tui-package-details.md` § Signing Keys (#650). The
-heading names no commit (the comparison summary does), and the last line
-ends `see Help`, since Review has no Nav Menu.
+heading names no commit (the comparison summary does), and a line that
+points to Help ends `see Help`, since Review has no Nav Menu. When no source
+is signed, the block says that the keys do nothing (#655).
 
 ```text
 Signing Keys

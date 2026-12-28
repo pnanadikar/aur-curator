@@ -14,8 +14,9 @@ import (
 // checksumAnalyzer flags removed PGP/checksum verification, new PGP keys,
 // checksum-only refreshes, and pkgver/pkgrel bumps. Produces findings with
 // categories "pgp_removed", "pgp_key_changed", "checksum_removed",
-// "checksum_refresh", "version_bump". All compare the whole old and new
-// PKGBUILD (#484, #485).
+// "checksum_refresh", "version_bump", and "array_unreadable" when it cannot
+// tell whether a source is still signed (#654). All compare the whole old
+// and new PKGBUILD (#484, #485).
 // See docs/domain/analyzer-specs.md § Checksum Analyzer.
 type checksumAnalyzer struct{}
 
@@ -36,6 +37,7 @@ func (a *checksumAnalyzer) Run(ctx context.Context, diff *git.GitDiff) ([]domain
 	oldFile := parsePKGBUILDFile(pkgbuild.Old)
 	newFile := parsePKGBUILDFile(pkgbuild.New)
 	findings := pgpFindings(a.Name(), pkgbuild.Path, oldFile, newFile)
+	findings = withSignatureLoss(findings, a.Name(), pkgbuild.Path, signatureDropped(oldFile, newFile))
 	findings = append(findings, checksumFindings(a.Name(), pkgbuild.Path, oldFile, newFile)...)
 	if f, ok := versionBump(a.Name(), pkgbuild.Path, oldFile, newFile); ok {
 		findings = append(findings, f)
@@ -208,6 +210,34 @@ func pgpFindings(analyzerName, path string, oldFile, newFile pkgbuildFile) []dom
 		}
 	}
 	return findings
+}
+
+// withSignatureLoss adds a lost signature to the PGP findings: its own
+// pgp_removed, or a mention in the one for removed keys, so that dropping
+// both is one finding (#654).
+func withSignatureLoss(findings []domain.Finding, analyzerName, path string, loss signatureLoss) []domain.Finding {
+	keys := slices.IndexFunc(findings, func(f domain.Finding) bool { return f.Category == CategoryPGPRemoved })
+	switch {
+	case loss.Unsure && keys < 0:
+		// The why is in Help § Review findings: a finding is one line.
+		return append(findings, domain.Finding{
+			Analyzer: analyzerName,
+			Category: CategoryArrayUnreadable,
+			Summary:  "source: cannot tell if a signature was dropped: see Help, Review findings",
+			Location: location(path, loss.Line),
+		})
+	case loss.Detail == "":
+		return findings
+	case keys >= 0:
+		findings[keys].Summary += "; signature check removed (source): " + loss.Detail
+		return findings
+	}
+	return append(findings, domain.Finding{
+		Analyzer: analyzerName,
+		Category: CategoryPGPRemoved,
+		Summary:  "PGP signature check removed (source): " + loss.Detail,
+		Location: location(path, loss.Line),
+	})
 }
 
 // hasKey reports whether arr has a key-looking entry.

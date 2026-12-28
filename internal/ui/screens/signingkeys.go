@@ -86,7 +86,7 @@ func (k signingKeys) render(help string) string {
 	var lines []string
 	usable := r.Usable()
 	for _, key := range r.Keys {
-		lines = append(lines, renderKey(key, usable))
+		lines = append(lines, renderKey(key, usable, r.NothingSigned))
 	}
 	for _, n := range r.Unreadable {
 		lines = append(lines, theme.CautionStyle().Render(fmt.Sprintf("⚠ validpgpkeys at line %d of the PKGBUILD could not be read: look at it yourself", n)))
@@ -97,12 +97,21 @@ func (k signingKeys) render(help string) string {
 	if len(lines) == 0 {
 		return theme.SubtleStyle().Render("None named in the PKGBUILD")
 	}
+	if r.NothingSigned {
+		// Not amber: it is often the package's usual state, and an update
+		// that drops a signature is a finding (#654).
+		lines = append(lines, theme.SubtleStyle().Render("No source is signed: makepkg checks no signature, so these keys do nothing"))
+		return strings.Join(lines, "\n")
+	}
 	if r.Missing() {
 		last := "Check who a key belongs to before importing it: see "
 		if usable {
 			last = "The build needs only the key that signed the sources: see "
 		}
 		lines = append(lines, theme.SubtleStyle().Render(last+help))
+	}
+	if r.SigningUnknown {
+		lines = append(lines, theme.SubtleStyle().Render("Cannot tell if a source is signed: see "+help))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -111,10 +120,16 @@ func (k signingKeys) render(help string) string {
 // key that is fine is plain; anything worth a look is in the caution
 // style (messages.md P5). A missing key is worth one only while no listed
 // key is usable: amber would press the user to import keys the build may
-// never need (#652). The entry and the user ID are other people's
-// text: escaped, never raw (#491).
-func renderKey(k pgpkeys.Key, usable bool) string {
+// never need (#652). When nothing is signed (unused) no key's state can
+// affect the build, so all are plain but an entry that is not a
+// fingerprint, which stops it all the same (#655). The entry and the user
+// ID are other people's text: escaped, never raw (#491).
+func renderKey(k pgpkeys.Key, usable, unused bool) string {
 	plain, caution := theme.SubtleStyle(), theme.CautionStyle()
+	state := caution
+	if unused {
+		state = plain
+	}
 	entry := renderForeign(k.Text, plain)
 	with := func(style lipgloss.Style, text string) string {
 		return entry + plain.Render("  ") + style.Render(text)
@@ -133,13 +148,13 @@ func renderKey(k pgpkeys.Key, usable bool) string {
 	case k.Info.State == pgpkeys.Missing && usable:
 		return with(plain, "not in your keyring")
 	case k.Info.State == pgpkeys.Missing:
-		return with(caution, "not in your keyring")
+		return with(state, "not in your keyring")
 	case k.Info.State == pgpkeys.Expired:
-		return withID(caution, "in your keyring, expired")
+		return withID(state, "in your keyring, expired")
 	case k.Info.State == pgpkeys.Revoked:
-		return withID(caution, "in your keyring, revoked")
+		return withID(state, "in your keyring, revoked")
 	case k.Info.State == pgpkeys.Subkey:
-		return with(caution, "a subkey of "+k.Info.Primary+": makepkg will refuse it")
+		return with(state, "a subkey of "+k.Info.Primary+": makepkg will refuse it")
 	}
 	return entry // not looked up: the keyring's own line says why
 }

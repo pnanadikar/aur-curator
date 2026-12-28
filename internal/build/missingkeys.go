@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/pramod/aur-curator/internal/analyzer"
 	"github.com/pramod/aur-curator/internal/sanitize"
 )
 
@@ -229,8 +230,8 @@ func (a keyAdvice) brief(fprs []string) []string {
 // srcinfoBrief is what the brief takes from .SRCINFO.
 type srcinfoBrief struct {
 	pkgver, pkgrel, epoch, url string
-	// signed are the source entries makepkg checks a signature for: a
-	// .sig, .sign or .asc file, or a git source with ?signed.
+	// signed are the source entries makepkg checks a signature with
+	// (analyzer.SourceSignature).
 	signed []string
 }
 
@@ -256,36 +257,10 @@ func readSrcinfo(srcinfo string) srcinfoBrief {
 		case k == "url" && b.url == "":
 			b.url = v
 		case k == "source" || strings.HasPrefix(k, "source_"):
-			if signedSource(v) && !slices.Contains(b.signed, v) {
+			if analyzer.SourceSignature(v) == analyzer.Signed && !slices.Contains(b.signed, v) {
 				b.signed = append(b.signed, v)
 			}
 		}
 	}
 	return b
-}
-
-// signedSource is a source entry whose signature makepkg checks, as
-// libmakepkg's integrity/verify_signature.sh decides: a git source whose
-// query is "signed", or a file whose name ends in .sig, .sign or .asc.
-// The file's name is the part before "::" when there is one, else the
-// URL's last path element (get_filename).
-func signedSource(entry string) bool {
-	name, url := "", entry
-	if n, u, ok := strings.Cut(entry, "::"); ok {
-		name, url = n, u
-	}
-	url, _, _ = strings.Cut(url, "#")
-	url, query, _ := strings.Cut(url, "?")
-	if query == "signed" {
-		return true
-	}
-	if name == "" {
-		name = url[strings.LastIndex(url, "/")+1:]
-	}
-	for _, ext := range []string{".sig", ".sign", ".asc"} {
-		if strings.HasSuffix(name, ext) {
-			return true
-		}
-	}
-	return false
 }

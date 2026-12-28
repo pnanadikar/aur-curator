@@ -18,6 +18,8 @@
   classification, "new" entries, Finding fields
 - [PKGBUILD Parsing](#pkgbuild-parsing): how arrays are read from a
   whole file
+- [Signed Sources](#signed-sources): which sources makepkg checks a PGP
+  signature for
 - Analyzers: [URL](#url-analyzer), [Checksum](#checksum-analyzer),
   [Shell](#shell-analyzer), [Depends](#depends-analyzer),
   [Pkgbuild](#pkgbuild-analyzer)
@@ -93,7 +95,7 @@ Limitations).
 | Analyzer | Looks for | Reads | Categories (severity) |
 | --- | --- | --- | --- |
 | URL | new download locations in `source` arrays | whole old and new PKGBUILD | `url_new` (High) |
-| Checksum | weakened verification, new signing keys, version changes | whole old and new PKGBUILD | `pgp_removed` (High), `checksum_removed` (High), `pgp_key_changed` (Medium), `checksum_refresh` (Low), `version_bump` (Low) |
+| Checksum | weakened verification (keys, signatures, checksums), new signing keys, version changes | whole old and new PKGBUILD | `pgp_removed` (High), `array_unreadable` (High, a signature that may be gone), `checksum_removed` (High), `pgp_key_changed` (Medium), `checksum_refresh` (Low), `version_bump` (Low) |
 | Shell | code that runs other code or uses the network; `.install` scriptlets added or changed | added lines of the PKGBUILD and `.install` diffs; `.install` file headers | `shell_exec` (High), `network_download` (High), `shell_in_comment` (Low, a match on a line starting with `#`), `install_changed` (Medium) |
 | Depends | dependencies added | whole old and new PKGBUILD | `depends_added` (Medium) |
 | Pkgbuild | arrays the parser could not read | whole new PKGBUILD | `array_unreadable` (High) |
@@ -204,9 +206,11 @@ All analyzers populate `domain.Finding` the same way:
   - **Array-derived findings** (`url_new`, `pgp_removed`,
     `pgp_key_changed`, `depends_added`, `array_unreadable`,
     `checksum_removed`, `checksum_refresh`): the new-file line of the
-    entry involved (the new URL, the SKIP substitution), or of the
+    entry involved (the new URL, the SKIP substitution, the source that
+    lost its signature), or of the
     array's opening line when no single entry is "the" location — e.g.
-    `pgp_removed`, which is about an absence, not a specific entry.
+    `pgp_removed` for keys, which is about an absence, not a specific
+    entry.
   - **Scalar-derived findings** (`version_bump`): the new-file line of
     the scalar's last assignment.
   - **Line-derived findings** (`shell_exec`, `network_download`): the
@@ -255,7 +259,8 @@ assignments as written (#484).
    line the word starts on.
 4. **Nothing is expanded:** variables, brace expansion
    (`qt5-{base,svg}` is one entry, as written) and `$(…)` are compared
-   as text (§ Known Limitations).
+   as text (§ Known Limitations). Only the signature
+   check reads comma braces (§ Signed Sources).
 5. **Unreadable arrays.** An array of these names that has no unquoted
    closing `)` (end of file, an unterminated quote or expansion), or
    that contains `(`, `;`, `&`, `|`, `<` or `>` outside quotes and
@@ -285,6 +290,59 @@ the `validpgpkeys` entries this parser reads, whether or not the analyzers
 have run (`tui-package-details.md` § Signing Keys, #650). `.SRCINFO` is
 not used for it: a maintainer could list one key there and another in the
 PKGBUILD, and the build reads the PKGBUILD.
+
+---
+
+## Signed Sources
+
+Which `source` entries makepkg checks a PGP signature for, from the
+PKGBUILD's text (`internal/analyzer/signedsources.go`, #654). The rule is
+makepkg's own (`integrity/verify_signature.sh`, `util/source.sh`; the same in
+6.0.2 and 7):
+
+1. **A git source** (`git+…`, `git://…`) is signed when its query is
+   `signed`, before or after the fragment: `?signed#tag=v1` and
+   `#tag=v1?signed` both count. Other VCS sources are not.
+2. **Any other source** is a signature when its file name ends in `.sig`,
+   `.sign` or `.asc`. The file name is the part before `::`, else everything
+   after the last `/`. So `x.sig?raw=1` is not a signature, nor is
+   `s.txt::https://…/x.sig`: makepkg downloads both and checks nothing.
+3. A signature file signs the source of the same name without the ending.
+   `x.tar.sign` also signs `x.tar.gz`, `.bz2`, `.xz`, `.lrz`, `.lzo`, `.Z` and
+   `.zst`.
+4. A signature is checked with or without `validpgpkeys`. Without it, the
+   user's own keyring must trust the key.
+
+Since the text is not expanded:
+
+- Comma braces are expanded first: `x{,.sig}` is two sources, `x.tar.{xz,sign}`
+  too. An entry that would give more than 256 is not read.
+- `${…}`, `$x`, `$(…)` and backticks are kept whole: the `/` in
+  `${pkgname/-selinux}` is not the URL's.
+- **The answer is "unknown"** when the deciding part is an expansion: a file
+  name that ends in one (`"$_sig"`), a git source that ends in one before any
+  `#` (`git+$url`), a query that has one, or `$_repo?signed`. A variable after
+  `#` is taken for a tag or commit.
+
+The build uses the same function on `.SRCINFO`, to list the signed sources in
+its advice on a missing key (#621).
+
+### A Whole PKGBUILD
+
+The Signing Keys block (`tui-package-details.md` § Signing Keys) says when the
+keys check nothing (#655). The answer is over `source` and the `source_<arch>`
+of this machine, since makepkg builds for no other. The first that holds:
+
+1. **Signed:** an entry is signed.
+2. **Unknown:** an entry's answer is "unknown", or one of these arrays could
+   not be read.
+3. **Not signed:** otherwise, also when there are no sources.
+
+The machine's architecture is the one aur-curator was built for: Go's `amd64`
+is `x86_64`, `arm64` is `aarch64`. makepkg takes it from `CARCH` in
+`makepkg.conf`, a shell file, which is not run to find out. On any other
+machine every `source_<arch>` counts, and a signature in one of them gives
+"unknown": it may be for another architecture.
 
 ---
 
@@ -341,14 +399,19 @@ a new source.
 **Target:** the same `FileDiff` (`Kind == FileKindPKGBUILD`).
 
 **Categories produced:** `pgp_removed`, `pgp_key_changed`,
-`checksum_removed`, `checksum_refresh`, `version_bump`. The PGP and
-checksum categories give at most one Finding per array; `version_bump`
-at most one per review. All read the whole old and new PKGBUILD (#484,
-#485).
+`checksum_removed`, `checksum_refresh`, `version_bump`, and
+`array_unreadable` for a signature that may be gone. The PGP and
+checksum categories give at most one Finding per array, all the `source`
+arrays counting as one; `version_bump` at most one per review. All read
+the whole old and new PKGBUILD (#484, #485).
 
 ### pgp_removed
 
-Both PGP checks compare each `validpgpkeys` label (name and arch) of
+PGP verification goes away in two ways: the keys, or the signature.
+
+#### The keys
+
+Both key checks compare each `validpgpkeys` label (name and arch) of
 the old and new file (§ PKGBUILD Parsing), all its assignments
 together. A key-looking entry matches `^[0-9A-Fa-f]{8,}$` (a key ID or
 fingerprint).
@@ -361,6 +424,42 @@ fingerprint).
    and `array_unreadable` already reports it (§ Pkgbuild Analyzer).
 2. If the new array still has a key-looking entry, do not emit: that is
    a key change, § pgp_key_changed.
+
+#### The signature
+
+makepkg checks nothing unless `source` has a signature (§ Signed Sources),
+whatever `validpgpkeys` says. So an update that drops it is reported even
+when the keys stay, change, or were never there (#654). All `source` arrays
+are read together, with their architecture.
+
+1. Nothing when the old file has no signed source (Import too), or when the
+   new file has an unreadable `source` assignment, which `array_unreadable`
+   already reports.
+2. A signature is lost when one of these holds, the first that does:
+   - **none is left:** `no signed source is left`;
+   - **a file is still a source, and its signature is not:** the names of
+     such files. It is the same file when the name is, compression aside;
+     when there is no such file, version numbers are ignored too. It must be
+     in the same array, or either one in plain `source`;
+   - **a signed source was swapped:** it is gone, fewer sources are signed
+     than before, and there is a new download without a signature:
+     `<old file> is gone, new source <file> is not signed`.
+3. A lost signature gives one `Finding{Category: "pgp_removed"}`, `PGP
+   signature check removed (source): <what>`, at the first such source. If the
+   keys are gone in the same update, the finding for the keys says both, and
+   there is no second one.
+4. **Not when a new entry may be the signature:** one whose answer is
+   "unknown", or a signature file whose name matches no source as written
+   (`x-1.2.tar.gz` and `x-$pkgver.tar.gz.sig`). Then the finding is
+   `array_unreadable`, `source: cannot tell if a signature was dropped: see
+   Help, Review findings`, at that entry. With the keys gone
+   too, only their finding is given. An entry with the same text in the old
+   file does not count: it did not hold the signature before.
+
+Counting signatures alone would be wrong: linux-libre has one fewer at each
+new major version, which has no patch file yet. A signature that moves
+between arrays, changes from `.asc` to `.sig`, or has a new version in its
+name is not lost.
 
 ### pgp_key_changed
 
@@ -658,6 +757,9 @@ not read, one Finding: Summary `<array>: could not read lines
 does not name the checks that read the array: a list kept in a message
 would drift from the checks.
 
+The Checksum analyzer gives this category too, for a `source` entry that
+hides whether a signature was dropped (§ pgp_removed, The signature).
+
 If the PKGBUILD `FileDiff` has `ContentLoaded == false`, the analyzer
 returns an error (§ Input shape).
 
@@ -717,6 +819,16 @@ stated preference for flagged assumptions over silent scope creep:
   expanded either: `qt5-{base,svg}` is one entry. Arrays filled at build
   time (`sha256sums=("$(…)")`) are seen as the text written; the Shell
   analyzer flags the `$()` (#487).
+- **A signature already in a variable** (`"$_sig"`) cannot be seen, so
+  dropping it is not reported; nor is a change of such a variable from a
+  signed to an unsigned name. The lines are in the diff (#654).
+- **A signed source swapped for a file of the package's own**, while others
+  stay signed, is not `pgp_removed`: a package's own files are in the diff.
+- **A `source` set by `eval`, `declare` or `mapfile`** is not seen, so the
+  Signing Keys block may say that no source is signed when one is. Nor is a
+  `CARCH` changed by hand in `makepkg.conf` (#655).
+- **`{,.sig}` in quotes** is read as if unquoted. bash would not expand it, and
+  the source would not exist.
 - **Every assignment counts.** Assignments in different branches of an
   `if`, or in different `package_*()` functions, are all taken as the
   array's entries. This errs towards more findings.

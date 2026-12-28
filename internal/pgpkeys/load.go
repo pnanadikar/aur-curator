@@ -36,13 +36,19 @@ type Key struct {
 	Info Info
 }
 
-// Report is the keys one PKGBUILD names.
+// Report is the keys one PKGBUILD names, and whether they are used.
 type Report struct {
 	Commit string
 	Keys   []Key
 	// Unreadable are the first lines of validpgpkeys assignments that
 	// could not be read, so their keys are not in Keys.
 	Unreadable []int
+	// NothingSigned: no source is signed, so makepkg checks no signature
+	// and the keys do nothing (#655).
+	NothingSigned bool
+	// SigningUnknown: the PKGBUILD's text does not say whether a source is
+	// signed. Neither this nor NothingSigned is set when one is.
+	SigningUnknown bool
 	// ReadErr is the PKGBUILD not read; nothing else is set then.
 	ReadErr error
 	// KeyringErr is the keyring not read. The keys looked up before it
@@ -87,6 +93,9 @@ func Load(ctx context.Context, files Files, kr Keyring, pkg domain.PackageName, 
 	}
 	read := analyzer.ReadSigningKeys(text)
 	r.Unreadable = read.Unreadable
+	signed := analyzer.SourcesSigned(text, analyzer.MachineArch())
+	r.NothingSigned = signed == analyzer.NotSigned
+	r.SigningUnknown = signed == analyzer.SignatureUnknown
 
 	lookCtx, lookDone := context.WithTimeout(ctx, lookupTimeout)
 	defer lookDone()

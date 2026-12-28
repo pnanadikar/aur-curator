@@ -32,12 +32,12 @@ narrow enough that it never legitimately belongs to two tiers.
 | Category | Default severity | Produced by | Risk |
 | --- | --- | --- | --- |
 | `url_new` | High | URL analyzer | new download location in `source=()` |
-| `pgp_removed` | High | Checksum analyzer | PGP verification removed |
+| `pgp_removed` | High | Checksum analyzer | PGP verification removed: every key gone from `validpgpkeys`, or a signature gone from `source` while its keys may stay (#654) |
 | `checksum_removed` | High | Checksum analyzer | checksum verification removed or weakened (`SKIP` where a real checksum existed) |
 | `shell_exec` | High | Shell analyzer | new shell execution in `PKGBUILD` or `.install` |
 | `network_download` | High | Shell analyzer | network access from `PKGBUILD` or `.install` code rather than through `source=()` |
 | `shell_in_comment` | Low | Shell analyzer | a `shell_exec` or `network_download` pattern on a line starting with `#`: usually a comment, but it runs inside a multi-line string or unquoted heredoc (`analyzer-specs.md` § Comment Lines, #494) |
-| `array_unreadable` | High | Pkgbuild analyzer | an array the analyzers read (`source`, checksums, `validpgpkeys`, dependencies) could not be parsed, so no check covered it (#484) |
+| `array_unreadable` | High | Pkgbuild analyzer; Checksum analyzer for signatures | an array the analyzers read (`source`, checksums, `validpgpkeys`, dependencies) could not be parsed, so no check covered it (#484); or `source` seems to have lost a signature, and a new entry cannot be read as text (#654) |
 | `install_changed` | Medium | Shell analyzer | a `.install` scriptlet added or changed (it runs as root at install time) |
 | `pgp_key_changed` | Medium | Checksum analyzer | a key added to `validpgpkeys`, with or without one removed |
 | `depends_added` | Medium | Depends analyzer | an entry added to `depends`, `makedepends`, `checkdepends` or `optdepends` |

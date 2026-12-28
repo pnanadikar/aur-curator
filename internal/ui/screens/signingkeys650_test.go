@@ -53,8 +53,8 @@ func (k keyring650) Lookup(_ context.Context, fpr string) (pgpkeys.Info, error) 
 
 func files650() git650 {
 	return git650{files: map[string]string{
-		"reviewed0": "validpgpkeys=(" + fpr1 + " " + fpr2 + ")\n",
-		"head00000": "validpgpkeys=(" + fpr1 + ")\n",
+		"reviewed0": "source=(x.tar{,.sig})\nvalidpgpkeys=(" + fpr1 + " " + fpr2 + ")\n",
+		"head00000": "source=(x.tar{,.sig})\nvalidpgpkeys=(" + fpr1 + ")\n",
 		"nokeys000": "pkgname=yay\n",
 	}}
 }

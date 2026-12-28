@@ -114,7 +114,7 @@ the review.
 | Shell | lines the change adds to the PKGBUILD and `.install` files | commands that run other code (`eval`, `bash -c`, `$(…)`, backticks, `source`, a pipe into `sh`) or use the network (`curl`, `wget`, `git clone`, `nc`, `/dev/tcp/`): High. The same on a line starting with `#`: Low, as "Comment line"; usually a comment, but such a line runs inside a multi-line string or heredoc, so read it in the diff. A `.install` file added or changed (pacman runs it as root): Medium |
 | URL | `source` arrays of the old and new PKGBUILD | a download URL the old file did not have: High |
 | Depends | dependency arrays of the old and new PKGBUILD | packages added to `depends`, `makedepends`, `checkdepends` or `optdepends`: Medium |
-| Checksum | `validpgpkeys`, checksum arrays, `pkgver` and `pkgrel` of the old and new PKGBUILD | every PGP key removed: High; a key added or replaced: Medium; a checksum replaced by `SKIP` or emptied: High; checksums changed: Low; version changed: Low |
+| Checksum | `validpgpkeys`, `source`, checksum arrays, `pkgver` and `pkgrel` of the old and new PKGBUILD | every PGP key removed, or a source's signature dropped: High; a key added or replaced: Medium; a checksum replaced by `SKIP` or emptied: High; checksums changed: Low; version changed: Low |
 | Pkgbuild | arrays of the new PKGBUILD | an array the analyzers could not read: High. Check those lines in the diff |
 | AUR | the package's AUR record, read while the analyzers run | the maintainer or co-maintainers differ from the last review that recorded them (a new maintainer, orphaned, adopted): Medium. An adoption can be legitimate; read the diff with it in mind |
 
@@ -124,13 +124,32 @@ the earlier reviews were approved without analysis. A first review also
 shows when the package was first submitted, its votes and popularity: a
 days-old package with no votes deserves a slow read.
 
+**A dropped signature.** makepkg checks a PGP signature only when `source`
+has one: a `.sig`, `.sign` or `.asc` file, or a git source with `?signed`.
+Without it the keys in `validpgpkeys` do nothing, although they are still
+listed.
+
+**"Cannot tell if a signature was dropped"** means the old `source` had a
+signature, the new one shows none, and a new entry is a variable (or
+`$(…)`), which is not expanded. Often it is harmless: the signature's
+address has moved into the variable. But someone who took over the package
+could hide a swapped download the same way, and makepkg would then build it
+without checking who made it. In the diff, find where the variable is set:
+
+- it ends in `.sig`, `.sign` or `.asc`, or is a git address with `?signed`:
+  the source is still signed;
+- it does not: the signature is gone. Look for the reason (the upstream
+  stopped signing, say) before you approve.
+
 Arrays are compared entry by entry, wherever they are in the file and
 however they are quoted: moving or reformatting an entry is not a
 finding. What they cannot see:
 
 - Variables are not expanded. A `source` entry written as
   `${url}/x.tar.gz` reads the same when `url=` changes: check that line
-  yourself. Brace patterns (`qt5-{base,svg}`) are compared as one word.
+  yourself. The same goes for a signature that was already in a
+  variable: dropping it is not reported. Brace patterns
+  (`qt5-{base,svg}`) are compared as one word.
 - Every assignment counts, in any `if` or `package_*()` function, even
   where only one would run.
 - Checksums are compared by position: when sources are added or
@@ -161,6 +180,19 @@ fails there and the Build Log says which key to check.
 | revoked | its owner withdrew it: makepkg refuses its signatures |
 | a subkey of … | the PKGBUILD names the wrong fingerprint: makepkg refuses it |
 | not a fingerprint | the PKGBUILD computes it: only the build can check it |
+
+**"No source is signed"** means that the keys do nothing: makepkg checks a
+signature only when `source` has one (a `.sig`, `.sign` or `.asc` file, or a
+git source with `?signed`), and this PKGBUILD has none. So "in your keyring"
+does not mean that the sources were verified, and you need none of the keys.
+What protects the download then is its checksum, if it has one, and the AUR
+maintainer wrote that. It is common, and no reason by itself to refuse a
+package.
+
+**"Cannot tell if a source is signed"** means that a `source` entry is a
+variable (or `$(…)`), which is not expanded, or that `source` could not be
+read. Find where the variable is set: the source is signed if it ends in
+`.sig`, `.sign` or `.asc`, or is a git address with `?signed`.
 
 aur-curator never imports a key: importing one means trusting whoever
 holds it. First check that it belongs to whoever signs the sources.

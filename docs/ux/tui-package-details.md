@@ -206,9 +206,26 @@ The build needs only the key that signed the sources: see Help (menu 4)
 - A key can be used when the keyring has it, expired or not, and it is
   neither revoked nor a subkey. Once one can, a missing key is plain:
   amber would press you to import keys the build may never need (#652).
-- The last line shows only when a key is missing. When no listed key can
-  be used it is `Check who a key belongs to before importing it: see Help
-  (menu 4)`.
+- The line on what the build needs shows only when a key is missing. When no
+  listed key can be used it is `Check who a key belongs to before importing
+  it: see Help (menu 4)`.
+- **No source is signed** (#655): makepkg then checks no signature, whatever
+  the keys. The last line says so, also when you have every key, and replaces
+  the one on what the build needs:
+
+  ```text
+  Signing Keys (a1b2c3d)
+  D81C0CB38EB725EF6691C385BB463350D6EF31EF  not in your keyring
+  No source is signed: makepkg checks no signature, so these keys do nothing
+  ```
+
+  The line and the keys are plain, whatever a key's state, since none can
+  affect the build. Only `not a fingerprint` stays in the caution style: it
+  stops the build all the same.
+- **It cannot be told whether a source is signed**, because a variable decides
+  it or `source` could not be read: the block is as for signed sources, and
+  one more plain line follows, `Cannot tell if a source is signed: see Help
+  (menu 4)`. Which sources count: `analyzer-specs.md` § Signed Sources.
 - It is information, not a gate: it makes no action unavailable, and
   aur-curator never imports a key (#621).
 - gpg is asked after the screen has loaded, for at most 10 seconds.

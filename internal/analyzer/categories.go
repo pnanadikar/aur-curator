@@ -11,7 +11,8 @@ package analyzer
 const (
 	// CategoryURLNew is a new download location in source=().
 	CategoryURLNew = "url_new"
-	// CategoryPGPRemoved is PGP verification removed.
+	// CategoryPGPRemoved is PGP verification removed: the keys, or the
+	// signature in source (#654).
 	CategoryPGPRemoved = "pgp_removed"
 	// CategoryChecksumRemoved is checksum verification removed or
 	// weakened.
@@ -40,7 +41,8 @@ const (
 	// (#476).
 	CategoryDependsAdded = "depends_added"
 	// CategoryArrayUnreadable is an array the analyzers read that could
-	// not be parsed, so no check covered it (#484).
+	// not be parsed, so no check covered it (#484), or a source entry that
+	// hides whether a signature was dropped (#654).
 	CategoryArrayUnreadable = "array_unreadable"
 	// CategoryMaintainerChanged is a change of AUR maintainer or
 	// co-maintainers since the last recorded review. Emitted by the

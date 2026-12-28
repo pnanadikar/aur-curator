@@ -457,6 +457,9 @@ there, before anything is built:
 [kgamma] build failed: downloading the sources: One or more PGP signatures could not be verified!; signed by a key not in your keyring: check it, then import it (see the Build Log)
 ```
 
+Some packages name keys although no source is signed. makepkg then checks no
+signature, and the list says that the keys do nothing.
+
 aur-curator never imports a key for you: importing a key means trusting
 whoever holds it, so that step is yours. The Build Log names the key that
 signed, says whether the package ships it in `keys/pgp/`, and gives the

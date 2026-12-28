@@ -50,7 +50,7 @@ func TestLoad(t *testing.T) {
 		var asked []string
 		var got [3]string
 		r := Load(context.Background(), fakeFiles{text: pkgbuild, got: &got}, fakeKeyring{infos: infos, asked: &asked}, "yay", "c1")
-		want := Report{Commit: "c1", Unreadable: []int{2}, Keys: []Key{
+		want := Report{Commit: "c1", Unreadable: []int{2}, NothingSigned: true, Keys: []Key{
 			{Text: strings.ToLower(fprA), Literal: true, Info: present},
 			{Text: "$_k"},
 			{Text: fprB, Literal: true, Info: missing},

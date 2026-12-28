@@ -127,26 +127,6 @@ func TestShellWord(t *testing.T) {
 	}
 }
 
-func TestSignedSource(t *testing.T) {
-	for entry, want := range map[string]bool{
-		"https://example.org/x-1.tar.xz":              false,
-		"https://example.org/x-1.tar.xz.sig":          true,
-		"https://example.org/x-1.tar.gz.sign":         true,
-		"https://example.org/x-1.tar.gz.asc":          true,
-		"x.tar.gz.sig::https://example.org/dl?id=7":   true,
-		"x.tar.gz::https://example.org/x.tar.gz.sig":  false,
-		"x.sig::git+https://example.org/x.git?signed": true,
-		"git+https://example.org/x.git?signed=no":     false,
-		"git+https://example.org/x.git?signed#tag=v1": true,
-		"git+https://example.org/x.git#tag=v1":        false,
-		"https://example.org/sig":                     false,
-	} {
-		if got := signedSource(entry); got != want {
-			t.Errorf("signedSource(%q) = %v, want %v", entry, got, want)
-		}
-	}
-}
-
 // The brief with an epoch, no url, signed sources in two arrays (one
 // named twice), and no key already in the keyring; a value with a
 // control character comes out on one line.
@@ -169,5 +149,15 @@ func TestKeyAdviceBrief(t *testing.T) {
 	got = keyAdvice{keys: buildKeys{missing: []string{fprA}}, pkg: "x", srcinfo: "pkgbase = x\n\turl = https://e.org/\x1b[31mred\n"}.brief([]string{fprA})
 	if got[0] != "package x, upstream https://e.org/[31mred" || got[1] != "signed sources: none named in .SRCINFO" {
 		t.Errorf("got %q", got)
+	}
+}
+
+// A git source's ?signed may come after the tag, as linux-rt writes it; a
+// .sig in a query is not a signature file (#654).
+func TestReadSrcinfoSigned654(t *testing.T) {
+	const signed = "git+https://e.org/linux-rt#tag=v6.1?signed"
+	got := readSrcinfo("pkgbase = x\n\tsource = " + signed + "\n\tsource = https://e.org/x.sig?raw=1\n").signed
+	if !slices.Equal(got, []string{signed}) {
+		t.Errorf("signed = %q, want only %q", got, signed)
 	}
 }
