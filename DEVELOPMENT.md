@@ -55,8 +55,7 @@ record of App after each one (state, queue, `View()`, the messages its
 commands produce) with `internal/ui/testdata/characterize529.golden`
 (#529). It runs in `make test`.
 
-It fails on any change to what App does or shows, including layout and
-the Help screen's text. When the change is deliberate, regenerate the
+It fails on any change to what App does or shows, layout included. When the change is deliberate, regenerate the
 file and read the diff:
 
 ```

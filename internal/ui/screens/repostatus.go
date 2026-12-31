@@ -251,7 +251,7 @@ func (m RepositoryStatusModel) Update(msg tea.Msg) (RepositoryStatusModel, tea.C
 		case "3":
 			return m, nil // Settings — dimmed, doesn't exist
 		case "4":
-			return m, func() tea.Msg { return msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true} }
+			return m, func() tea.Msg { return msgs.OpenGuideMsg{} }
 		case "5":
 			return m, func() tea.Msg { return msgs.OpenErrorLogMsg{} }
 		case "6":

@@ -52,8 +52,8 @@ Packages › yay
    the build log, the activity log. Not a place the user looks at
    unprompted, so a message on screen says when there is more there.
    The Nav Menu opens the error log (`5`: the WARN and ERROR records)
-   and the activity log (`6`: the INFO records) in the pager, newest
-   first (#590, #611); the build log is Package Details' Build Log tab.
+   and the activity log (`6`: everything that happened, failures
+   included, #666) in the pager, newest first (#590, #611); the build log is Package Details' Build Log tab.
 
 ## 2. What Goes Where
 
@@ -65,6 +65,7 @@ Packages › yay
 | the AUR check running: background work with no lane | status bar | `Checking the AUR…` |
 | something this screen could not read or show | the screen, where it would be | `⚠ Could not load the build log: …` |
 | this screen cannot show anything | the screen, the whole body, with how to recover | `Error loading packages: <error>` (`r` retries) |
+| a check that must end before a question can be asked | modal notice, after 200 ms; `Esc` cancels (`workflow.md` § While a Check Runs, #658) | `Checking yay before the build…` |
 | a question that must be answered before going on | modal | `This build includes 2 local commit(s) not on upstream. Build anyway?` |
 
 ### Principles

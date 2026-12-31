@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -71,37 +70,6 @@ func TestTailBufferKeepsTheEnd(t *testing.T) {
 	got := b.String()
 	if len(got) != stderrTail || !strings.HasSuffix(got, "the end") {
 		t.Errorf("len %d, suffix %q", len(got), got[len(got)-10:])
-	}
-}
-
-// TestPagerCmd: $PAGER split on whitespace without a shell, less -R when
-// unset or blank; LESSOPEN and LESSCLOSE removed from its environment.
-func TestPagerCmd(t *testing.T) {
-	t.Setenv("LESSOPEN", "|lesspipe.sh %s")
-	t.Setenv("LESSCLOSE", "lesspipe.sh %s %s")
-	t.Setenv("KEEP_ME", "1")
-
-	for _, tt := range []struct {
-		pager string
-		want  []string
-	}{
-		{"", []string{"less", "-R", "/tmp/f.diff"}},
-		{"   ", []string{"less", "-R", "/tmp/f.diff"}},
-		{"bat --paging=always", []string{"bat", "--paging=always", "/tmp/f.diff"}},
-		{"less", []string{"less", "/tmp/f.diff"}},
-	} {
-		t.Setenv("PAGER", tt.pager)
-		cmd := pagerCmd("/tmp/f.diff")
-		if !reflect.DeepEqual(cmd.Args, tt.want) {
-			t.Errorf("PAGER=%q: Args = %q, want %q", tt.pager, cmd.Args, tt.want)
-		}
-		env := strings.Join(cmd.Env, "\n")
-		if strings.Contains(env, "LESSOPEN=") || strings.Contains(env, "LESSCLOSE=") {
-			t.Errorf("PAGER=%q: LESSOPEN or LESSCLOSE passed to the pager", tt.pager)
-		}
-		if !strings.Contains(env, "KEEP_ME=1") {
-			t.Errorf("PAGER=%q: the rest of the environment was dropped", tt.pager)
-		}
 	}
 }
 

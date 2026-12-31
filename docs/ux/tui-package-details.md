@@ -427,7 +427,9 @@ pacman (`workflow.md` § Installation, #351).
 Build always goes through the Build confirmation flow (`workflow.md`
 § Build Confirmation), shown as a modal over the screen. Confirm always
 goes through the Confirm modal (`workflow.md` § Confirm Confirmation,
-#525); its `a` switches to the Artifacts tab.
+#525); its `a` switches to the Artifacts tab. While either reads files
+first, a notice says so and only `Esc` works (`workflow.md` § While a
+Check Runs, #658).
 
 With `?` pressed, the full help replaces the compact bar (state: Merged).
 After the actions it lists the scroll keys (§ Interaction, #471), which
@@ -496,10 +498,9 @@ is unavailable (#404).
 ### Action Bar Convention
 
 This section is the single definition of the action bar for **every
-screen**: Dashboard, Package Details, Review, Repository Status and Help
+screen**: Dashboard, Package Details, Review and Repository Status
 (#333). Every screen but the Dashboard lists `Esc Back`: a Nav Menu jump
-goes into the back history (#533). Help has no other action and no full
-help, so its bar is `Esc Back` alone, without `? more`.
+goes into the back history (#533).
 
 It replaces the earlier "dimmed with inline `(requires …)` reason"
 convention and its Dashboard Exception: with more actions per screen

@@ -81,8 +81,6 @@ func breadcrumbLabel(s msgs.Screen, pkg string) string {
 		return "Repository"
 	case msgs.ScreenSettings:
 		return "Settings"
-	case msgs.ScreenHelp:
-		return "Help"
 	}
 	return "?"
 }

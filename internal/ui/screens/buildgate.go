@@ -91,8 +91,8 @@ type buildGateRebuildMsg struct {
 // itself.
 //
 // A screen calls Update first for every message. Update consumes the
-// gate's own messages and, while a modal is open, every key; everything
-// else is left to the screen (handled == false).
+// gate's own messages and, while a check runs or a modal is open, every
+// key; everything else is left to the screen (handled == false).
 type BuildGate struct {
 	deps  deps.Dependencies
 	width int
@@ -106,6 +106,7 @@ type BuildGate struct {
 	localCommitsErr error
 
 	modal *widgets.ConfirmModal
+	wait  gateWait // the notice while a check runs (#658)
 
 	// requested is set when the run ends by requesting the build, so the
 	// embedding screen can react (Package Details shows the Build Log
@@ -121,15 +122,28 @@ func NewBuildGate(d deps.Dependencies) BuildGate {
 // Requested reports whether the last run ended by requesting the build.
 func (g BuildGate) Requested() bool { return g.requested }
 
-// ModalOpen reports whether the gate is showing a confirmation modal.
-func (g BuildGate) ModalOpen() bool { return g.modal != nil }
+// ModalOpen reports whether the gate is showing anything: a question, or
+// the notice of a check that takes long.
+func (g BuildGate) ModalOpen() bool { return g.modal != nil || g.wait.shown }
 
-// View renders the open modal, or "" when none is open.
+// View renders what the gate shows, or "".
 func (g BuildGate) View() string {
 	if g.modal == nil {
-		return ""
+		return g.wait.view(g.modalWidth())
 	}
 	return g.modal.View()
+}
+
+// checking reports whether a check is running, so the gate holds the keys.
+func (g BuildGate) checking() bool {
+	return g.stage == buildGateChecking || g.stage == buildGateRebuildChecking
+}
+
+// waitCmd starts the wait for check, or goes on with the one that runs.
+func (g BuildGate) waitCmd(check tea.Cmd) (BuildGate, tea.Cmd) {
+	var timer tea.Cmd
+	g.wait, timer = g.wait.begin("Checking " + displayPath(string(g.pkg)) + " before the build…")
+	return g, tea.Batch(check, timer)
 }
 
 // SetWidth records the screen width used to size the modal.
@@ -145,7 +159,7 @@ func (g BuildGate) modalWidth() int { return max(g.width-8, 48) }
 // Reset abandons any run in progress. A result still in flight for it is
 // dropped when it arrives.
 func (g BuildGate) Reset() BuildGate {
-	return BuildGate{deps: g.deps, width: g.width}
+	return BuildGate{deps: g.deps, width: g.width, wait: g.wait.end()}
 }
 
 // Start begins a new run for pkg, abandoning any previous one. A run
@@ -162,12 +176,16 @@ func (g BuildGate) Start(pkg domain.PackageName) (BuildGate, tea.Cmd) {
 	g.run = nextBuildGateRun()
 	g.stage = buildGateChecking
 	g.ctx = ctx
-	return g, g.checkCmd()
+	return g.waitCmd(g.checkCmd())
 }
 
 // Update advances the flow. handled reports whether msg was consumed.
 func (g BuildGate) Update(msg tea.Msg) (BuildGate, tea.Cmd, bool) {
 	switch msg := msg.(type) {
+	case gateWaitMsg:
+		var mine bool
+		g.wait, mine = g.wait.elapsed(msg)
+		return g, nil, mine
 	case buildGateCheckedMsg:
 		if !g.owns(msg.pkg, msg.run, buildGateChecking) {
 			trace.Log(msg.TraceCtx, "buildGate", "kind", "checked", "result", "dropped-stale")
@@ -215,10 +233,18 @@ func (g BuildGate) Update(msg tea.Msg) (BuildGate, tea.Cmd, bool) {
 		return g, cmd, true
 	}
 
-	if g.modal == nil {
+	keyMsg, isKey := msg.(tea.KeyMsg)
+	if !isKey {
 		return g, nil, false
 	}
-	if _, isKey := msg.(tea.KeyMsg); !isKey {
+	if g.checking() {
+		if abandonsWait(keyMsg) {
+			trace.Log(g.ctx, "key", "action", "cancelled", "stage", g.stage.String())
+			return g.Reset(), nil, true
+		}
+		return g, nil, true
+	}
+	if g.modal == nil {
 		return g, nil, false
 	}
 
@@ -261,6 +287,7 @@ func (g BuildGate) openModal(stage buildGateStage, lines ...string) (BuildGate, 
 	modal := widgets.NewChoiceModal(lines...)
 	modal.SetWidth(g.modalWidth())
 	g.modal = &modal
+	g.wait = g.wait.end()
 	g.stage = stage
 	return g, g.modal.Focus()
 }
@@ -288,7 +315,7 @@ func (g BuildGate) localCommitsStage() (BuildGate, tea.Cmd) {
 
 func (g BuildGate) rebuildStage() (BuildGate, tea.Cmd) {
 	g.stage = buildGateRebuildChecking
-	return g, g.rebuildCheckCmd()
+	return g.waitCmd(g.rebuildCheckCmd())
 }
 
 // request ends the run and requests the build.

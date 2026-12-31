@@ -62,7 +62,7 @@ var log611 = strings.Join([]string{
 // among the k=v wherever the record has them, the rest in record order,
 // op and trace last, every value quoted.
 func TestErrorsView611(t *testing.T) {
-	text, n := Render(Errors, []Source{{Name: "aur-curator.log", Data: []byte(log611)}})
+	text, n := Render(Errors, []Source{{Name: "aur-curator.log", Data: []byte(log611)}}, Run{})
 	if n != 3 {
 		t.Fatalf("lines = %d, want 3:\n%s", n, text)
 	}
@@ -85,27 +85,11 @@ func TestErrorsView611(t *testing.T) {
 	}
 }
 
-// TestActivityView611: menu 6 holds the INFO records only, its fields
-// in record order, op and trace last.
-func TestActivityView611(t *testing.T) {
-	text, n := Render(Activity, []Source{{Name: "aur-curator.log", Data: []byte(log611)}})
-	if n != 1 {
-		t.Fatalf("lines = %d, want 1:\n%s", n, text)
-	}
-	want := [][]string{
-		{"TIME", "EVENT", "PKG"},
-		append(strings.Fields(localTime(t, t1)), "merge", "yay", `from="aaa"`, `to="bbb"`, `local_commits="0"`, `op="merge"`, `trace="a3f9-1"`),
-	}
-	if got := lines(text); strings.Join(flatten(got), "|") != strings.Join(flatten(want), "|") {
-		t.Errorf("view =\n%s\nwant fields\n%q", text, want)
-	}
-}
-
 // TestValuesCannotForgeLines611: a value's newline, tab, escape and bidi
 // control show as escapes; a record is one line however its text reads.
 func TestValuesCannotForgeLines611(t *testing.T) {
 	rec := `{"time":"` + t1 + `","level":"ERROR","msg":"two\nlines","source":"git","err":"a\tb\u001b[31m\r\u202e\n2026-12-20 10:00:00  ERROR  forged"}` + "\n"
-	text, n := Render(Errors, []Source{{Name: "aur-curator.log", Data: []byte(rec)}})
+	text, n := Render(Errors, []Source{{Name: "aur-curator.log", Data: []byte(rec)}}, Run{})
 	if n != 1 || strings.Count(text, "\n") != 2 {
 		t.Fatalf("view has %d records, %d lines; want 1 and 2:\n%s", n, strings.Count(text, "\n"), text)
 	}
@@ -132,10 +116,12 @@ func TestRotatedCopies611(t *testing.T) {
 		{Name: "aur-curator.log.2.gz", Data: []byte("this is not gzip data"), Gzip: true},
 		{Name: "aur-curator.log.3.gz", Err: errors.New("permission denied"), Gzip: true},
 	}
-	text, n := Render(Activity, sources)
+	text, n := Render(Activity, sources, Run{})
 	if n != 5 {
 		t.Fatalf("lines = %d, want 5:\n%s", n, text)
 	}
+	// The first row is the header; the records have no trace ID, so they are
+	// of no run and have no heading.
 	rows := strings.Split(strings.TrimRight(text, "\n"), "\n")[1:]
 	for i, want := range []string{" publish ", " build ", " merge ", "--- aur-curator.log.2.gz not read: gzip: invalid header ---", "--- aur-curator.log.3.gz not read: permission denied ---"} {
 		if !strings.Contains(rows[i], want) {
@@ -148,7 +134,7 @@ func TestRotatedCopies611(t *testing.T) {
 // not read.
 func TestRotatedCopyTooLarge611(t *testing.T) {
 	big := gz(t, strings.Repeat("x", MaxUncompressed+1))
-	text, n := Render(Errors, []Source{{Name: "aur-curator.log.1.gz", Data: big, Gzip: true}})
+	text, n := Render(Errors, []Source{{Name: "aur-curator.log.1.gz", Data: big, Gzip: true}}, Run{})
 	if n != 1 || !strings.Contains(text, "--- aur-curator.log.1.gz not read: larger than 64 MiB ---") {
 		t.Fatalf("view = %q (%d lines), want the not-read line", text, n)
 	}
@@ -157,12 +143,12 @@ func TestRotatedCopyTooLarge611(t *testing.T) {
 // TestEmptyView611: no record of the view's levels is nothing to show.
 func TestEmptyView611(t *testing.T) {
 	for _, src := range [][]Source{nil, {{Name: "a", Data: nil}}, {{Name: "a", Data: []byte(`{"level":"DEBUG","msg":"x"}` + "\n")}}} {
-		if text, n := Render(Activity, src); n != 0 || text != "" {
+		if text, n := Render(Activity, src, Run{Prefix: "a3f9", Start: time.Now()}); n != 0 || text != "" {
 			t.Errorf("Render(%v) = %q, %d; want nothing", src, text, n)
 		}
 	}
 	// A line that is not a record is the error log's only.
-	if _, n := Render(Activity, []Source{{Name: "a", Data: []byte("garbage\n")}}); n != 0 {
+	if _, n := Render(Activity, []Source{{Name: "a", Data: []byte("garbage\n")}}, Run{}); n != 0 {
 		t.Errorf("activity view shows a line that is not a record")
 	}
 }

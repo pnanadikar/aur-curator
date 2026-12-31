@@ -151,8 +151,8 @@ and otherwise the message goes on with the `App` the handler returned
    `enqueueRequest`, for every kind. `DecisionRequestedMsg` goes to
    `requestDecision` instead (§ Review Decisions).
 7. **Delivery to screens** (`forward`):
-   - operation results go to **every** screen except Help, which has no
-     derived state, so each can refresh whichever screen is active;
+   - operation results go to **every** screen, so each can refresh
+     whichever screen is active;
    - `PackagesLoadedMsg` and `AURUpdateMsg` always go to the Dashboard,
      even when another screen is active (#286); an accepted
      `SnapshotLoadedMsg` goes to the Dashboard, Package Details and the
@@ -228,8 +228,7 @@ Dashboard ([1])
  ├── Package Details        tabs: Summary · Commits · Build Log · Artifacts
  │     └── Review           (Enter; a separate screen, not a tab)
  ├── Repository Status ([2])
- ├── Settings ([3])         stub: the menu key does nothing yet
- └── Help ([4])
+ └── Settings ([3])         stub: the menu key does nothing yet
 ```
 
 | Screen | File | Notes |
@@ -238,13 +237,23 @@ Dashboard ([1])
 | Package Details | `screens/detail.go` | Tabs switch with `^PgDn`/`^PgUp` (or `^→`/`^←`). Same actions as the Dashboard for one package; `End` on Build Log reloads the log and follows it. |
 | Review | `screens/review_screen.go` and siblings | Diff tabs, Findings, Run Analyzers, Approve/Reject modals (`tui-review.md`). |
 | Repository Status | `screens/repostatus.go` | Read-only view of the local pacman repository. |
-| Help | `screens/help.go` | Renders `internal/help` (shared with `--help`). |
 
 The Nav Menu (`1` Packages, `2` Repository, `3` Settings, `4` Help, `5`
 Error Log, `6` Activity Log, `q` Quit) appears on every screen except
 Review, which is a focused task that ends in a decision and is left with
-`Esc`. `5` and `6` open a log in the pager, not a screen, so they go into
-no history (#590): the screen sends `OpenErrorLogMsg` or
+`Esc`. `4`, `5` and `6` open a text in the pager, not a screen, so they go
+into no history (#590, #661).
+
+`4` opens the guide (`internal/help/help.md`): the screen sends
+`OpenGuideMsg`, and the App, which has the terminal's width, returns
+`screens.OpenGuide`. `aur-curator --help=full` opens the same text
+(`help.ForPager`) when its output is a terminal, and prints it plain when it
+is not (`cmd/aur-curator/guide.go`). The guide is aur-curator's own text, so
+it keeps its colours in the pager; every other text the pager gets is plain
+(`tui-review.md` § Your Own Tools). `internal/pager` makes the command for
+all of them.
+
+For a log the screen sends `OpenErrorLogMsg` or
 `OpenActivityLogMsg`, and the App, which has the paths, returns
 `screens.OpenLog` with the view (`logview.Errors` for `5`,
 `logview.Activity` for `6`, #611). That command reads `aur-curator.log`
@@ -257,6 +266,14 @@ view with no record is a toast, and no pager. `internal/logview` is
 pure: bytes in, text out; the reading is `OpenLog`'s. The Build confirmation flow (local commits, dirty tree, rebuild,
 `workflow.md`) is one shared component, `BuildGate`, used by both the
 Dashboard and Package Details.
+
+`BuildGate` and `ConfirmGate` share `gateWait` (`screens/gatewait.go`, #658):
+the timer and the notice of a check that takes long (`workflow.md` § While a
+Check Runs). A gate holds every key while its stage is a checking one,
+whether or not the notice is shown. A gate's results reach the active screen
+only, so a gate left waiting on another screen would hold that screen's keys
+for good: `App.leaveScreen` resets the gates of the screen it leaves, on
+every navigation and every Back.
 
 ---
 

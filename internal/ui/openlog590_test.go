@@ -32,8 +32,8 @@ func drain590(cmd tea.Cmd) []tea.Msg {
 	return []tea.Msg{msg}
 }
 
-// Keys 5 and 6 on every screen with the Nav Menu send the open-log
-// messages and change neither the screen nor the history (#590). Package
+// Keys 4, 5 and 6 on every screen with the Nav Menu send the messages
+// that open the guide (#661) and the logs, and change neither the screen nor the history (#590). Package
 // Details, which takes no key while it loads, is tested loaded in
 // screens (TestDetailLogKeys590).
 func TestNavMenuLogKeys590(t *testing.T) {
@@ -43,9 +43,9 @@ func TestNavMenuLogKeys590(t *testing.T) {
 	}{
 		{"Dashboard", nil},
 		{"Repository Status", []msgs.NavigateMsg{{To: msgs.ScreenRepositoryStatus, FromMenu: true}}},
-		{"Help", []msgs.NavigateMsg{{To: msgs.ScreenPackageDetail, Package: "foo"}, {To: msgs.ScreenHelp, FromMenu: true}}},
+		{"Repository Status from Package Details", []msgs.NavigateMsg{{To: msgs.ScreenPackageDetail, Package: "foo"}, {To: msgs.ScreenRepositoryStatus, FromMenu: true}}},
 	} {
-		for key, want := range map[string]tea.Msg{"5": msgs.OpenErrorLogMsg{}, "6": msgs.OpenActivityLogMsg{}} {
+		for key, want := range map[string]tea.Msg{"4": msgs.OpenGuideMsg{}, "5": msgs.OpenErrorLogMsg{}, "6": msgs.OpenActivityLogMsg{}} {
 			a := newApp532(t)
 			for _, n := range tt.nav {
 				a = update532(t, a, n)

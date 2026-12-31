@@ -23,18 +23,20 @@ Letter keys work in either case: `r` and `R` both refresh.
 
 The Nav Menu, on every screen except Review:
 
-- `1` Packages (the Dashboard), `2` Repository (Repository Status),
-  `4` Help; `3` Settings is not available yet
+- `1` Packages (the Dashboard), `2` Repository (Repository Status);
+  `3` Settings is not available yet
+- `4` Help: open this guide in your pager (`$PAGER`, else `less -R`); in
+  `less`, `/` searches and `q` comes back
 - `5` Error Log and `6` Activity Log: open the log,
-  `<rootPath>/.aur-curator/aur-curator.log` (one JSON record per line:
-  the errors and the activity), in your pager (`$PAGER`, else `less -R`),
-  at the first line; quit the pager to come back. An empty log opens
-  nothing.
+  `<rootPath>/.aur-curator/aur-curator.log`, in your pager, newest first;
+  quit the pager to come back. `6` shows everything that happened, failures
+  included, this session first; `5` only what went wrong, with every
+  detail. An empty log opens nothing.
 - `q`: quit, asked first as above
 
 And:
 
-- `?`: the screen's keys (not on Help); `Esc` closes them
+- `?`: the screen's keys; `Esc` closes them
 - `Esc`: back to the previous screen (not on the Dashboard), Nav Menu
   jumps included. The header's second line shows the way back, e.g.
   `Packages › yay › Repository`. A Nav Menu key for a screen already on
@@ -226,7 +228,8 @@ again. It needs no signing or trust setting.
 
 Confirm (`c`) first reads the built package and shows what it installs
 with special power, for each package file, with its sha256. Nothing is
-checked against the PKGBUILD and nothing is blocked: you decide.
+checked against the PKGBUILD and nothing is blocked: you decide. While it
+reads, only `Esc` works: it cancels.
 
 | Shown | Entries |
 | --- | --- |
@@ -319,7 +322,7 @@ it is installed, the summary says so and how to remove it
 | --- | --- |
 | `--debug`, `-debug` | Write the debug log, `<workspace>/.aur-curator/debug.log`: every record, the step-by-step trace of each operation included. |
 | `--help`, `-h` | Show a short summary of the commands, flags and environment variables, and exit. |
-| `--help=full` | Show this guide and exit. |
+| `--help=full` | Open this guide in your pager (`$PAGER`, else `less -R`) and exit; piped or redirected, print it as plain text. |
 | `--version`, `-version` | Print version and exit. |
 
 `make install` also installs a fish completion (flags, config files,

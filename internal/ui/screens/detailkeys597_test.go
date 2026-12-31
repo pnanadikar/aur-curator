@@ -37,7 +37,7 @@ func TestUnloadedDetailKeysThatAct597(t *testing.T) {
 			{tea.KeyMsg{Type: tea.KeyEsc}, msgs.BackMsg{Changed: true}},
 			{runes597("1"), msgs.NavigateMsg{To: msgs.ScreenDashboard, FromMenu: true}},
 			{runes597("2"), msgs.NavigateMsg{To: msgs.ScreenRepositoryStatus, FromMenu: true}},
-			{runes597("4"), msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true}},
+			{runes597("4"), msgs.OpenGuideMsg{}},
 			{runes597("5"), msgs.OpenErrorLogMsg{}},
 			{runes597("6"), msgs.OpenActivityLogMsg{}},
 			{runes597("q"), msgs.QuitRequestedMsg{}},

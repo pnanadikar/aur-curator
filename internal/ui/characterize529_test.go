@@ -113,8 +113,6 @@ func characterizeScript() []step {
 		key("j"),
 		nav(msgs.ScreenSettings, "", true),
 		key("j"),
-		nav(msgs.ScreenHelp, "", true),
-		key("j"),
 		nav(msgs.ScreenRepositoryStatus, "", false),
 		key("j"),
 		{label: "back changed", msg: msgs.BackMsg{Changed: true}},

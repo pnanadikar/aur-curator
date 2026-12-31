@@ -77,21 +77,6 @@ func TestRepoStatusHomeEnd(t *testing.T) {
 	}
 }
 
-func TestHelpScreenHomeEnd(t *testing.T) {
-	m := NewHelpModel()
-	m, _ = m.Update(tea.WindowSizeMsg{Width: theme.MinScreenWidth, Height: 40})
-	m.pane.SetContent(manyLines(200))
-
-	m, _ = m.Update(endKeyMsg)
-	if m.pane.YOffset == 0 {
-		t.Fatal("End did not scroll to the bottom")
-	}
-	m, _ = m.Update(homeKeyMsg)
-	if m.pane.YOffset != 0 {
-		t.Fatalf("Home: offset %d, want 0", m.pane.YOffset)
-	}
-}
-
 // Dashboard is out of scope (#344): Home/End must not trigger anything there.
 func TestDashboardIgnoresHomeEnd(t *testing.T) {
 	m := dashboardWith(lifecycle.Merged)

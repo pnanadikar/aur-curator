@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pramod/aur-curator/internal/applog"
 	"github.com/pramod/aur-curator/internal/applog/applogtest"
@@ -185,5 +186,18 @@ func TestFields605(t *testing.T) {
 	}
 	if f := Fields(WithPackage(nil, "yay")); f.Pkg != "yay" || f.Trace != "" { //nolint:staticcheck // a nil context is what is tested
 		t.Errorf("WithPackage(nil) = %+v, want pkg yay and no trace", f)
+	}
+}
+
+// TestRun666: Run names this process as its trace IDs do, with a start that
+// is not after now.
+func TestRun666(t *testing.T) {
+	prefix, start := Run()
+	id, _ := IDFromContext(Start(context.Background(), "x"))
+	if prefix == "" || !strings.HasPrefix(id, prefix+"-") {
+		t.Errorf("prefix %q, trace ID %q", prefix, id)
+	}
+	if start.IsZero() || start.After(time.Now()) || time.Since(start) > time.Hour {
+		t.Errorf("start %v", start)
 	}
 }

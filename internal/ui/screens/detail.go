@@ -457,6 +457,13 @@ func (m PackageDetailModel) loadBuildLogCmd() tea.Cmd {
 	}
 }
 
+// AbandonGates ends a Build or Confirm flow in progress: the screen is
+// being left (#658).
+func (m PackageDetailModel) AbandonGates() PackageDetailModel {
+	m.gate, m.confirmGate = m.gate.Reset(), m.confirmGate.Reset()
+	return m
+}
+
 // Update processes messages for the package detail screen.
 func (m PackageDetailModel) Update(msg tea.Msg) (PackageDetailModel, tea.Cmd) {
 	gate, gateCmd, handled := m.gate.Update(msg)
@@ -830,9 +837,7 @@ func navMenuKey(keyMsg tea.KeyMsg) (tea.Cmd, bool) {
 	case "3":
 		return nil, true
 	case "4":
-		return func() tea.Msg {
-			return msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true}
-		}, true
+		return func() tea.Msg { return msgs.OpenGuideMsg{} }, true
 	case "5":
 		return func() tea.Msg { return msgs.OpenErrorLogMsg{} }, true
 	case "6":

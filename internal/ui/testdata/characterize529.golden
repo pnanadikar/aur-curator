@@ -324,9 +324,9 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 13 navigate 5  menu=true
-cmd: nil
-screen: 5 history: [0 1 3]
+=== 13 navigate 2  menu=false
+cmd: screens.RepoStatusLoadedMsg
+screen: 2 history: [0 1 3]
 toast: "" (id 3) quitModal: false
 active: none
 pending: []
@@ -337,34 +337,11 @@ lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
 | aur-curator dev          Workspace: <root>          Last Refresh: —
-| Packages › pkg-a › Settings › Help
+| Packages › pkg-a › Settings › Repository
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │                                                                                                                                      │
-| │                                                                                                                                      │
-| │   aur-curator                                                                                                                        │
-| │                                                                                                                                      │
-| │  aur-curator is a review-gated workflow tool for the Arch User Repository                                                            │
-| │  (AUR). It provides a TUI dashboard to import, review, merge, build,                                                                 │
-| │  confirm, and publish curated packages into a local pacman repository.                                                               │
-| │                                                                                                                                      │
-| │  aur-curator never installs or uninstalls packages. Once a package is                                                                │
-| │  published, install and upgrade it with plain pacman from the local                                                                  │
-| │  repository ( pacman -S <pkg> ,  pacman -Syu ).                                                                                      │
-| │                                                                                                                                      │
-| │  It also ships CLI subcommands for one-shot operations that do not require                                                           │
-| │  the TUI.                                                                                                                            │
-| │                                                                                                                                      │
-| │  ## Keys on every screen                                                                                                             │
-| │                                                                                                                                      │
-| │  Letter keys work in either case:  r  and  R  both refresh.                                                                          │
-| │                                                                                                                                      │
-| │  •  ^T : cancel the running operation (shown as  ^T Cancel  while one                                                                │
-| │  runs). If none can be cancelled, the queued operations are dropped. A                                                               │
-| │  publish that has begun to update the repository database finishes.                                                                  │
-| │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
-| │                                                                                                                                      │
-| │Esc Back                                                                                                                              │
+| │Loading repository status...                                                                                                          │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -377,7 +354,7 @@ view:
 | Idle
 === 14 key j
 cmd: nil
-screen: 5 history: [0 1 3]
+screen: 2 history: [0 1 3]
 toast: "" (id 3) quitModal: false
 active: none
 pending: []
@@ -388,58 +365,7 @@ lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
 | aur-curator dev          Workspace: <root>          Last Refresh: —
-| Packages › pkg-a › Settings › Help
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
-| │                                                                                                                                      │
-| │   aur-curator                                                                                                                        │
-| │                                                                                                                                      │
-| │  aur-curator is a review-gated workflow tool for the Arch User Repository                                                            │
-| │  (AUR). It provides a TUI dashboard to import, review, merge, build,                                                                 │
-| │  confirm, and publish curated packages into a local pacman repository.                                                               │
-| │                                                                                                                                      │
-| │  aur-curator never installs or uninstalls packages. Once a package is                                                                │
-| │  published, install and upgrade it with plain pacman from the local                                                                  │
-| │  repository ( pacman -S <pkg> ,  pacman -Syu ).                                                                                      │
-| │                                                                                                                                      │
-| │  It also ships CLI subcommands for one-shot operations that do not require                                                           │
-| │  the TUI.                                                                                                                            │
-| │                                                                                                                                      │
-| │  ## Keys on every screen                                                                                                             │
-| │                                                                                                                                      │
-| │  Letter keys work in either case:  r  and  R  both refresh.                                                                          │
-| │                                                                                                                                      │
-| │  •  ^T : cancel the running operation (shown as  ^T Cancel  while one                                                                │
-| │  runs). If none can be cancelled, the queued operations are dropped. A                                                               │
-| │  publish that has begun to update the repository database finishes.                                                                  │
-| │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
-| │   y  quits;  n  or  Esc  stays.                                                                                                      │
-| │                                                                                                                                      │
-| │Esc Back                                                                                                                              │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ Operations                                                                                                                           │
-| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch                                                                                                                              │
-| │   Analyze                                                                                                                            │
-| │   Build                                                                                                                              │
-| │   Publish                                                                                                                            │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 15 navigate 2  menu=false
-cmd: screens.RepoStatusLoadedMsg
-screen: 2 history: [0 1 3 5]
-toast: "" (id 3) quitModal: false
-active: none
-pending: []
-lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
-view:
-|
-| aur-curator dev          Workspace: <root>          Last Refresh: —
-| Packages › pkg-a › Settings › Help › Repository
+| Packages › pkg-a › Settings › Repository
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │                                                                                                                                      │
@@ -454,86 +380,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 16 key j
-cmd: nil
-screen: 2 history: [0 1 3 5]
-toast: "" (id 3) quitModal: false
-active: none
-pending: []
-lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
-view:
-|
-| aur-curator dev          Workspace: <root>          Last Refresh: —
-| Packages › pkg-a › Settings › Help › Repository
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
-| │                                                                                                                                      │
-| │Loading repository status...                                                                                                          │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ Operations                                                                                                                           │
-| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch                                                                                                                              │
-| │   Analyze                                                                                                                            │
-| │   Build                                                                                                                              │
-| │   Publish                                                                                                                            │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 17 back changed
-cmd: nil
-screen: 5 history: [0 1 3]
-toast: "" (id 3) quitModal: false
-active: none
-pending: []
-lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
-view:
-|
-| aur-curator dev          Workspace: <root>          Last Refresh: —
-| Packages › pkg-a › Settings › Help
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
-| │                                                                                                                                      │
-| │   aur-curator                                                                                                                        │
-| │                                                                                                                                      │
-| │  aur-curator is a review-gated workflow tool for the Arch User Repository                                                            │
-| │  (AUR). It provides a TUI dashboard to import, review, merge, build,                                                                 │
-| │  confirm, and publish curated packages into a local pacman repository.                                                               │
-| │                                                                                                                                      │
-| │  aur-curator never installs or uninstalls packages. Once a package is                                                                │
-| │  published, install and upgrade it with plain pacman from the local                                                                  │
-| │  repository ( pacman -S <pkg> ,  pacman -Syu ).                                                                                      │
-| │                                                                                                                                      │
-| │  It also ships CLI subcommands for one-shot operations that do not require                                                           │
-| │  the TUI.                                                                                                                            │
-| │                                                                                                                                      │
-| │  ## Keys on every screen                                                                                                             │
-| │                                                                                                                                      │
-| │  Letter keys work in either case:  r  and  R  both refresh.                                                                          │
-| │                                                                                                                                      │
-| │  •  ^T : cancel the running operation (shown as  ^T Cancel  while one                                                                │
-| │  runs). If none can be cancelled, the queued operations are dropped. A                                                               │
-| │  publish that has begun to update the repository database finishes.                                                                  │
-| │  •  ^C  or  ^Q : quit. With an operation running you are asked first:                                                                │
-| │   y  quits;  n  or  Esc  stays.                                                                                                      │
-| │                                                                                                                                      │
-| │Esc Back                                                                                                                              │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ Operations                                                                                                                           │
-| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch                                                                                                                              │
-| │   Analyze                                                                                                                            │
-| │   Build                                                                                                                              │
-| │   Publish                                                                                                                            │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 18 back
+=== 15 back changed
 cmd: nil
 screen: 3 history: [0 1]
 toast: "" (id 3) quitModal: false
@@ -558,9 +405,9 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 19 navigate 1 pkg-a menu=false
+=== 16 back
 cmd: batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg]
-screen: 1 history: [0 1 3]
+screen: 1 history: [0]
 toast: "" (id 3) quitModal: false
 active: none
 pending: []
@@ -571,7 +418,7 @@ lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
 | aur-curator dev          Workspace: <root>          Last Refresh: —
-| Packages › pkg-a › Settings › pkg-a
+| Packages › pkg-a
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │                                                                                                                                      │
@@ -588,9 +435,9 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 20 review decision back
-cmd: nil
-screen: 3 history: [0 1]
+=== 17 navigate 1 pkg-a menu=false
+cmd: batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg]
+screen: 1 history: [0]
 toast: "" (id 3) quitModal: false
 active: none
 pending: []
@@ -601,59 +448,13 @@ lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
 view:
 |
 | aur-curator dev          Workspace: <root>          Last Refresh: —
-| Packages › pkg-a › Settings
-| Settings (not implemented yet)
-|
+| Packages › pkg-a
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ Operations                                                                                                                           │
-| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch                                                                                                                              │
-| │   Analyze                                                                                                                            │
-| │   Build                                                                                                                              │
-| │   Publish                                                                                                                            │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 21 navigate 4 pkg-a menu=false
-cmd: msgs.SnapshotWantedMsg
-screen: 4 history: [0 1 3]
-toast: "" (id 3) quitModal: false
-active: none
-pending: []
-lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
-view:
-|
-| aur-curator dev          Workspace: <root>          Last Refresh: —
-| Packages › pkg-a › Settings › Review
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │pkg-a - Review  Status: Pending                                                                                                       │
-| │Reviewing: …        0 commits, 0 files changed                                                                                        │
-| │ [ Diff ]  .SRCINFO .install Patches  Findings                                                                                        │
-| │No changes.                                                                                                                           │
+| │ [1] Packages   [2] Repository   [3] Settings   [4] Help   [5] Error Log   [6] Activity Log   [q] Quit                                │
 | │                                                                                                                                      │
+| │Loading pkg-a…                                                                                                                        │
 | │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │^PgDn/^PgUp Tabs  a Run Analyzers  ENTER Approve  ^X Reject  d Diff tool  v View  Esc Back  ? more                                    │
+| │Esc Back                                                                                                                              │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 | │ Operations                                                                                                                           │
@@ -664,58 +465,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 22 key j
-cmd: nil
-screen: 4 history: [0 1 3]
-toast: "" (id 3) quitModal: false
-active: none
-pending: []
-lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
-lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
-view:
-|
-| aur-curator dev          Workspace: <root>          Last Refresh: —
-| Packages › pkg-a › Settings › Review
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │pkg-a - Review  Status: Pending                                                                                                       │
-| │Reviewing: …        0 commits, 0 files changed                                                                                        │
-| │ [ Diff ]  .SRCINFO .install Patches  Findings                                                                                        │
-| │No changes.                                                                                                                           │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │                                                                                                                                      │
-| │^PgDn/^PgUp Tabs  a Run Analyzers  ENTER Approve  ^X Reject  d Diff tool  v View  Esc Back  ? more                                    │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-| │ Operations                                                                                                                           │
-| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-| │   Fetch                                                                                                                              │
-| │   Analyze                                                                                                                            │
-| │   Build                                                                                                                              │
-| │   Publish                                                                                                                            │
-| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-| Idle
-=== 23 navigate 0  menu=true
+=== 18 review decision back
 cmd: nil
 screen: 0 history: []
 toast: "" (id 3) quitModal: false
@@ -742,7 +492,136 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Idle
-=== 24 packages loaded on the Dashboard
+=== 19 navigate 4 pkg-a menu=false
+cmd: msgs.SnapshotWantedMsg
+screen: 4 history: [0]
+toast: "" (id 3) quitModal: false
+active: none
+pending: []
+lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
+view:
+|
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › Review
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │pkg-a - Review  Status: Pending                                                                                                       │
+| │Reviewing: …        0 commits, 0 files changed                                                                                        │
+| │ [ Diff ]  .SRCINFO .install Patches  Findings                                                                                        │
+| │No changes.                                                                                                                           │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │^PgDn/^PgUp Tabs  a Run Analyzers  ENTER Approve  ^X Reject  d Diff tool  v View  Esc Back  ? more                                    │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ Operations                                                                                                                           │
+| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+| │   Fetch                                                                                                                              │
+| │   Analyze                                                                                                                            │
+| │   Build                                                                                                                              │
+| │   Publish                                                                                                                            │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+| Idle
+=== 20 key j
+cmd: nil
+screen: 4 history: [0]
+toast: "" (id 3) quitModal: false
+active: none
+pending: []
+lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
+view:
+|
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages › Review
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │pkg-a - Review  Status: Pending                                                                                                       │
+| │Reviewing: …        0 commits, 0 files changed                                                                                        │
+| │ [ Diff ]  .SRCINFO .install Patches  Findings                                                                                        │
+| │No changes.                                                                                                                           │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │                                                                                                                                      │
+| │^PgDn/^PgUp Tabs  a Run Analyzers  ENTER Approve  ^X Reject  d Diff tool  v View  Esc Back  ? more                                    │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ Operations                                                                                                                           │
+| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+| │   Fetch                                                                                                                              │
+| │   Analyze                                                                                                                            │
+| │   Build                                                                                                                              │
+| │   Publish                                                                                                                            │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+| Idle
+=== 21 navigate 0  menu=true
+cmd: nil
+screen: 0 history: []
+toast: "" (id 3) quitModal: false
+active: none
+pending: []
+lane: {Name:Fetch Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Analyze Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Build Status:idle LastLine: Pkg: Kind:}
+lane: {Name:Publish Status:idle LastLine: Pkg: Kind:}
+view:
+|
+| aur-curator dev          Workspace: <root>          Last Refresh: —
+| Packages
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │Loading packages...                                                                                                                   │
+| │                                                                                                                                      │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+| ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+| │ Operations                                                                                                                           │
+| │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+| │   Fetch                                                                                                                              │
+| │   Analyze                                                                                                                            │
+| │   Build                                                                                                                              │
+| │   Publish                                                                                                                            │
+| └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+| Idle
+=== 22 packages loaded on the Dashboard
 cmd: batch[msgs.SnapshotWantedMsg, msgs.SnapshotWantedMsg, msgs.AURUpdateMsg]
 screen: 0 history: []
 toast: "" (id 3) quitModal: false
@@ -771,7 +650,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 25 snapshot pkg-a
+=== 23 snapshot pkg-a
 cmd: screens.reviewLoadedMsg
 screen: 0 history: []
 toast: "" (id 3) quitModal: false
@@ -800,7 +679,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 26 setup: empty queue
+=== 24 setup: empty queue
 screen: 0 history: []
 toast: "" (id 3) quitModal: false
 active: none
@@ -828,7 +707,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 27 fetch q-1
+=== 25 fetch q-1
 cmd: OperationFailed(q-1 fetch: git provider not configured)
 screen: 0 history: []
 toast: "" (id 3) quitModal: false
@@ -858,7 +737,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 28 fetch q-2
+=== 26 fetch q-2
 cmd: timer(4s → clearToast(4))
 screen: 0 history: []
 toast: "1 item ahead of you in queue" (id 4) quitModal: false
@@ -888,7 +767,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 1 queued  |  Checking the AUR…
-=== 29 fetch q-3
+=== 27 fetch q-3
 cmd: timer(4s → clearToast(5))
 screen: 0 history: []
 toast: "2 items ahead of you in queue" (id 5) quitModal: false
@@ -918,7 +797,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 30 fetch q-1
+=== 28 fetch q-1
 cmd: timer(4s → clearToast(6))
 screen: 0 history: []
 toast: "Already queued: q-1" (id 6) quitModal: false
@@ -948,7 +827,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 31 setup: empty queue
+=== 29 setup: empty queue
 screen: 0 history: []
 toast: "Already queued: q-1" (id 6) quitModal: false
 active: none
@@ -976,7 +855,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 32 analyze q-1
+=== 30 analyze q-1
 cmd: OperationFailed(q-1 analyze: dependencies not configured)
 screen: 0 history: []
 toast: "Already queued: q-1" (id 6) quitModal: false
@@ -1006,7 +885,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 33 analyze q-2
+=== 31 analyze q-2
 cmd: timer(4s → clearToast(7))
 screen: 0 history: []
 toast: "1 item ahead of you in queue" (id 7) quitModal: false
@@ -1036,7 +915,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 1 queued  |  Checking the AUR…
-=== 34 analyze q-3
+=== 32 analyze q-3
 cmd: timer(4s → clearToast(8))
 screen: 0 history: []
 toast: "2 items ahead of you in queue" (id 8) quitModal: false
@@ -1066,7 +945,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 35 analyze q-1
+=== 33 analyze q-1
 cmd: timer(4s → clearToast(9))
 screen: 0 history: []
 toast: "Already queued: q-1" (id 9) quitModal: false
@@ -1096,7 +975,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 36 setup: empty queue
+=== 34 setup: empty queue
 screen: 0 history: []
 toast: "Already queued: q-1" (id 9) quitModal: false
 active: none
@@ -1124,7 +1003,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 37 build q-1
+=== 35 build q-1
 cmd: OperationFailed(q-1 build: build engine not configured)
 screen: 0 history: []
 toast: "Already queued: q-1" (id 9) quitModal: false
@@ -1154,7 +1033,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 38 build q-2
+=== 36 build q-2
 cmd: timer(4s → clearToast(10))
 screen: 0 history: []
 toast: "1 item ahead of you in queue" (id 10) quitModal: false
@@ -1184,7 +1063,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 1 queued  |  Checking the AUR…
-=== 39 build q-3
+=== 37 build q-3
 cmd: timer(4s → clearToast(11))
 screen: 0 history: []
 toast: "2 items ahead of you in queue" (id 11) quitModal: false
@@ -1214,7 +1093,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 40 build q-1
+=== 38 build q-1
 cmd: timer(4s → clearToast(12))
 screen: 0 history: []
 toast: "Already queued: q-1" (id 12) quitModal: false
@@ -1244,7 +1123,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 41 setup: empty queue
+=== 39 setup: empty queue
 screen: 0 history: []
 toast: "Already queued: q-1" (id 12) quitModal: false
 active: none
@@ -1272,7 +1151,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 42 confirm q-1
+=== 40 confirm q-1
 cmd: OperationFailed(q-1 confirm: build store not configured)
 screen: 0 history: []
 toast: "Already queued: q-1" (id 12) quitModal: false
@@ -1302,7 +1181,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 43 confirm q-2
+=== 41 confirm q-2
 cmd: timer(4s → clearToast(13))
 screen: 0 history: []
 toast: "1 item ahead of you in queue" (id 13) quitModal: false
@@ -1332,7 +1211,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 1 queued  |  Checking the AUR…
-=== 44 confirm q-3
+=== 42 confirm q-3
 cmd: timer(4s → clearToast(14))
 screen: 0 history: []
 toast: "2 items ahead of you in queue" (id 14) quitModal: false
@@ -1362,7 +1241,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 45 confirm q-1
+=== 43 confirm q-1
 cmd: timer(4s → clearToast(15))
 screen: 0 history: []
 toast: "Already queued: q-1" (id 15) quitModal: false
@@ -1392,7 +1271,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 46 setup: empty queue
+=== 44 setup: empty queue
 screen: 0 history: []
 toast: "Already queued: q-1" (id 15) quitModal: false
 active: none
@@ -1420,7 +1299,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 47 publish q-1
+=== 45 publish q-1
 cmd: OperationFailed(q-1 publish: not implemented yet)
 screen: 0 history: []
 toast: "Already queued: q-1" (id 15) quitModal: false
@@ -1450,7 +1329,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 48 publish q-2
+=== 46 publish q-2
 cmd: timer(4s → clearToast(16))
 screen: 0 history: []
 toast: "1 item ahead of you in queue" (id 16) quitModal: false
@@ -1480,7 +1359,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 1 queued  |  Checking the AUR…
-=== 49 publish q-3
+=== 47 publish q-3
 cmd: timer(4s → clearToast(17))
 screen: 0 history: []
 toast: "2 items ahead of you in queue" (id 17) quitModal: false
@@ -1510,7 +1389,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 50 publish q-1
+=== 48 publish q-1
 cmd: timer(4s → clearToast(18))
 screen: 0 history: []
 toast: "Already queued: q-1" (id 18) quitModal: false
@@ -1540,7 +1419,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 51 setup: empty queue
+=== 49 setup: empty queue
 screen: 0 history: []
 toast: "Already queued: q-1" (id 18) quitModal: false
 active: none
@@ -1568,7 +1447,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 52 merge q-1
+=== 50 merge q-1
 cmd: OperationFailed(q-1 merge: git provider not configured)
 screen: 0 history: []
 toast: "Already queued: q-1" (id 18) quitModal: false
@@ -1598,7 +1477,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 53 merge q-2
+=== 51 merge q-2
 cmd: timer(4s → clearToast(19))
 screen: 0 history: []
 toast: "1 item ahead of you in queue" (id 19) quitModal: false
@@ -1628,7 +1507,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 1 queued  |  Checking the AUR…
-=== 54 merge q-3
+=== 52 merge q-3
 cmd: timer(4s → clearToast(20))
 screen: 0 history: []
 toast: "2 items ahead of you in queue" (id 20) quitModal: false
@@ -1658,7 +1537,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 55 merge q-1
+=== 53 merge q-1
 cmd: timer(4s → clearToast(21))
 screen: 0 history: []
 toast: "Already queued: q-1" (id 21) quitModal: false
@@ -1688,7 +1567,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 56 setup: empty queue
+=== 54 setup: empty queue
 screen: 0 history: []
 toast: "Already queued: q-1" (id 21) quitModal: false
 active: none
@@ -1716,7 +1595,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 57 fetch pkg-a
+=== 55 fetch pkg-a
 cmd: OperationFailed(pkg-a fetch: git provider not configured)
 screen: 0 history: []
 toast: "Already queued: q-1" (id 21) quitModal: false
@@ -1746,7 +1625,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 58 analyze pkg-b
+=== 56 analyze pkg-b
 cmd: timer(4s → clearToast(22))
 screen: 0 history: []
 toast: "1 item ahead of you in queue" (id 22) quitModal: false
@@ -1776,7 +1655,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 1 queued  |  Checking the AUR…
-=== 59 build pkg-c
+=== 57 build pkg-c
 cmd: timer(4s → clearToast(23))
 screen: 0 history: []
 toast: "2 items ahead of you in queue" (id 23) quitModal: false
@@ -1806,7 +1685,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 60 fetch pkg-a again
+=== 58 fetch pkg-a again
 cmd: timer(4s → clearToast(24))
 screen: 0 history: []
 toast: "Already queued: pkg-a" (id 24) quitModal: false
@@ -1836,7 +1715,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 61 analyze pkg-b again
+=== 59 analyze pkg-b again
 cmd: timer(4s → clearToast(25))
 screen: 0 history: []
 toast: "Already queued: pkg-b" (id 25) quitModal: false
@@ -1866,7 +1745,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 62 build pkg-c again
+=== 60 build pkg-c again
 cmd: timer(4s → clearToast(26))
 screen: 0 history: []
 toast: "Already queued: pkg-c" (id 26) quitModal: false
@@ -1896,7 +1775,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 63 confirm pkg-d
+=== 61 confirm pkg-d
 cmd: timer(4s → clearToast(27))
 screen: 0 history: []
 toast: "3 items ahead of you in queue" (id 27) quitModal: false
@@ -1926,7 +1805,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 3 queued  |  Checking the AUR…
-=== 64 confirm pkg-d again
+=== 62 confirm pkg-d again
 cmd: timer(4s → clearToast(28))
 screen: 0 history: []
 toast: "Already queued: pkg-d" (id 28) quitModal: false
@@ -1956,7 +1835,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 3 queued  |  Checking the AUR…
-=== 65 publish pkg-e
+=== 63 publish pkg-e
 cmd: timer(4s → clearToast(29))
 screen: 0 history: []
 toast: "4 items ahead of you in queue" (id 29) quitModal: false
@@ -1986,7 +1865,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 4 queued  |  Checking the AUR…
-=== 66 publish pkg-e again
+=== 64 publish pkg-e again
 cmd: timer(4s → clearToast(30))
 screen: 0 history: []
 toast: "Already queued: pkg-e" (id 30) quitModal: false
@@ -2016,7 +1895,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 4 queued  |  Checking the AUR…
-=== 67 merge pkg-f
+=== 65 merge pkg-f
 cmd: timer(4s → clearToast(31))
 screen: 0 history: []
 toast: "5 items ahead of you in queue" (id 31) quitModal: false
@@ -2046,7 +1925,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 5 queued  |  Checking the AUR…
-=== 68 merge pkg-f again
+=== 66 merge pkg-f again
 cmd: timer(4s → clearToast(32))
 screen: 0 history: []
 toast: "Already queued: pkg-f" (id 32) quitModal: false
@@ -2076,7 +1955,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 5 queued  |  Checking the AUR…
-=== 69 pkg-a completed with its review
+=== 67 pkg-a completed with its review
 cmd: batch[batch[msgs.SnapshotWantedMsg, batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg], msgs.SnapshotWantedMsg], OperationFailed(pkg-b analyze: dependencies not configured)]
 screen: 0 history: []
 toast: "Already queued: pkg-f" (id 32) quitModal: false
@@ -2106,7 +1985,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 4 queued  |  Checking the AUR…
-=== 70 pkg-b failed
+=== 68 pkg-b failed
 cmd: batch[msgs.SnapshotWantedMsg, OperationFailed(pkg-c build: build engine not configured)]
 screen: 0 history: []
 toast: "Already queued: pkg-f" (id 32) quitModal: false
@@ -2136,7 +2015,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 3 queued  |  Checking the AUR…
-=== 71 stale cancel
+=== 69 stale cancel
 cmd: nil
 screen: 0 history: []
 toast: "Already queued: pkg-f" (id 32) quitModal: false
@@ -2166,7 +2045,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 3 queued  |  Checking the AUR…
-=== 72 stale cancel no ctx
+=== 70 stale cancel no ctx
 cmd: nil
 screen: 0 history: []
 toast: "Already queued: pkg-f" (id 32) quitModal: false
@@ -2196,7 +2075,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 3 queued  |  Checking the AUR…
-=== 73 key ctrl+t
+=== 71 key ctrl+t
 cmd: nil
 screen: 0 history: []
 toast: "Already queued: pkg-f" (id 32) quitModal: false
@@ -2226,7 +2105,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 3 queued  |  Checking the AUR…
-=== 74 pkg-c cancelled
+=== 72 pkg-c cancelled
 cmd: OperationFailed(pkg-d confirm: build store not configured)
 screen: 0 history: []
 toast: "Already queued: pkg-f" (id 32) quitModal: false
@@ -2256,7 +2135,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 2 queued  |  Checking the AUR…
-=== 75 pkg-d completed (no text)
+=== 73 pkg-d completed (no text)
 cmd: OperationFailed(pkg-e publish: not implemented yet)
 screen: 0 history: []
 toast: "Already queued: pkg-f" (id 32) quitModal: false
@@ -2286,7 +2165,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 1 queued  |  Checking the AUR…
-=== 76 pkg-e completed (empty text)
+=== 74 pkg-e completed (empty text)
 cmd: OperationFailed(pkg-f merge: git provider not configured)
 screen: 0 history: []
 toast: "Already queued: pkg-f" (id 32) quitModal: false
@@ -2316,7 +2195,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 77 setup: empty queue
+=== 75 setup: empty queue
 screen: 0 history: []
 toast: "Already queued: pkg-f" (id 32) quitModal: false
 active: none
@@ -2344,7 +2223,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 78 navigate 1 pkg-a menu=false
+=== 76 navigate 1 pkg-a menu=false
 cmd: batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg]
 screen: 1 history: [0]
 toast: "" (id 32) quitModal: false
@@ -2374,7 +2253,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 79 build pkg-a from Detail
+=== 77 build pkg-a from Detail
 cmd: OperationFailed(pkg-a build: build engine not configured)
 screen: 1 history: [0]
 toast: "" (id 32) quitModal: false
@@ -2405,7 +2284,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 80 pkg-a failed
+=== 78 pkg-a failed
 cmd: batch[msgs.SnapshotWantedMsg, batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg], msgs.SnapshotWantedMsg]
 screen: 1 history: [0]
 toast: "" (id 32) quitModal: false
@@ -2435,7 +2314,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 81 fetch pkg-a from Detail
+=== 79 fetch pkg-a from Detail
 cmd: OperationFailed(pkg-a fetch: git provider not configured)
 screen: 1 history: [0]
 toast: "" (id 32) quitModal: false
@@ -2466,7 +2345,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 82 pkg-a completed
+=== 80 pkg-a completed
 cmd: batch[msgs.SnapshotWantedMsg, batch[screens.detailLoadedMsg, msgs.SnapshotWantedMsg], msgs.SnapshotWantedMsg]
 screen: 1 history: [0]
 toast: "" (id 32) quitModal: false
@@ -2496,7 +2375,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 83 navigate 3  menu=true
+=== 81 navigate 3  menu=true
 cmd: nil
 screen: 3 history: [0 1]
 toast: "" (id 32) quitModal: false
@@ -2521,7 +2400,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 84 packages loaded
+=== 82 packages loaded
 cmd: msgs.AURUpdateMsg
 screen: 3 history: [0 1]
 toast: "" (id 32) quitModal: false
@@ -2546,7 +2425,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 85 snapshot loaded
+=== 83 snapshot loaded
 cmd: nil
 screen: 3 history: [0 1]
 toast: "" (id 32) quitModal: false
@@ -2571,7 +2450,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 86 aur update
+=== 84 aur update
 cmd: nil
 screen: 3 history: [0 1]
 toast: "" (id 32) quitModal: false
@@ -2596,7 +2475,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 87 setup: active without cancel, one pending
+=== 85 setup: active without cancel, one pending
 screen: 3 history: [0 1]
 toast: "" (id 32) quitModal: false
 active: {pkg-x fetch pkg=pkg-x review="" build="" cancel=false}
@@ -2621,7 +2500,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | 1 queued  |  Checking the AUR…
-=== 88 key ctrl+t
+=== 86 key ctrl+t
 cmd: nil
 screen: 3 history: [0 1]
 toast: "" (id 32) quitModal: false
@@ -2647,7 +2526,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 89 navigate 0  menu=true
+=== 87 navigate 0  menu=true
 cmd: nil
 screen: 0 history: []
 toast: "" (id 32) quitModal: false
@@ -2675,7 +2554,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 90 packages loaded again
+=== 88 packages loaded again
 cmd: batch[msgs.SnapshotWantedMsg, msgs.SnapshotWantedMsg, msgs.AURUpdateMsg]
 screen: 0 history: []
 toast: "" (id 32) quitModal: false
@@ -2705,7 +2584,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 91 snapshot pkg-a
+=== 89 snapshot pkg-a
 cmd: screens.reviewLoadedMsg
 screen: 0 history: []
 toast: "" (id 32) quitModal: false
@@ -2735,7 +2614,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 92 snapshot pkg-b
+=== 90 snapshot pkg-b
 cmd: nil
 screen: 0 history: []
 toast: "" (id 32) quitModal: false
@@ -2786,7 +2665,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 93 key j
+=== 91 key j
 cmd: nil
 screen: 0 history: []
 toast: "" (id 32) quitModal: false
@@ -2837,7 +2716,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 94 key ctrl+q
+=== 92 key ctrl+q
 cmd: nil
 screen: 0 history: []
 toast: "" (id 32) quitModal: true
@@ -2901,7 +2780,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 95 key k
+=== 93 key k
 cmd: nil
 screen: 0 history: []
 toast: "" (id 32) quitModal: true
@@ -2965,7 +2844,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 96 key esc
+=== 94 key esc
 cmd: nil
 screen: 0 history: []
 toast: "" (id 32) quitModal: false
@@ -3016,7 +2895,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 97 key ctrl+c
+=== 95 key ctrl+c
 cmd: nil
 screen: 0 history: []
 toast: "" (id 32) quitModal: true
@@ -3080,7 +2959,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 98 key y
+=== 96 key y
 cmd: tea.QuitMsg
 screen: 0 history: []
 toast: "" (id 32) quitModal: true
@@ -3144,7 +3023,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 99 quit requested with an operation running
+=== 97 quit requested with an operation running
 cmd: nil
 screen: 0 history: []
 toast: "" (id 32) quitModal: true
@@ -3208,7 +3087,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 100 key enter
+=== 98 key enter
 cmd: tea.QuitMsg
 screen: 0 history: []
 toast: "" (id 32) quitModal: true
@@ -3272,7 +3151,7 @@ view:
 | │  ^T Cancel                                                                                                                           │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 101 setup: empty queue
+=== 99 setup: empty queue
 screen: 0 history: []
 toast: "" (id 32) quitModal: true
 active: none
@@ -3334,7 +3213,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 102 quit requested, nothing running
+=== 100 quit requested, nothing running
 cmd: tea.QuitMsg
 screen: 0 history: []
 toast: "" (id 32) quitModal: true
@@ -3397,7 +3276,7 @@ view:
 | │   Publish                                                                                                                            │
 | └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 | Checking the AUR…
-=== 103 key ctrl+c
+=== 101 key ctrl+c
 cmd: nil
 screen: 0 history: []
 toast: "" (id 32) quitModal: true

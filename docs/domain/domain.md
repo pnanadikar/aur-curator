@@ -1439,9 +1439,12 @@ workspace, under its lock and § File Modes, and the build sandbox hides
 it with `rootPath`.
 
 **Reading the logs.** The Nav Menu's `5` and `6` show
-`aur-curator.log` and its rotated copies as two views, the error log
-(WARN, ERROR) and the activity log (INFO), newest first
-(`tui-dashboard-wireframe.md` § 1, #611). For the whole of either file,
+`aur-curator.log` and its rotated copies as two views, newest first: the
+error log (WARN and ERROR, every field) and the activity log (INFO, WARN and
+ERROR together, grouped by run of aur-curator, #666)
+(`tui-dashboard-wireframe.md` § 1, #611). The log has no record of a start: a
+run is told by the prefix of its trace IDs, and one that wrote no record is
+not seen. For the whole of either file,
 `contrib/lnav/aur-curator.json` is a format for lnav.
 
 The logs before #601 (`errors.log`, `activity.log`, `trace.log`) are left

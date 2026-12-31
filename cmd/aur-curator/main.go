@@ -34,7 +34,6 @@ import (
 	"github.com/pramod/aur-curator/internal/domain"
 	"github.com/pramod/aur-curator/internal/errorlog"
 	"github.com/pramod/aur-curator/internal/git"
-	"github.com/pramod/aur-curator/internal/help"
 	"github.com/pramod/aur-curator/internal/instancelock"
 	"github.com/pramod/aur-curator/internal/publish"
 	"github.com/pramod/aur-curator/internal/review"
@@ -78,13 +77,7 @@ func main() {
 		fmt.Print(synopsis())
 		os.Exit(0)
 	case inv.help == helpFull:
-		rendered, err := help.Render(80, false)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		fmt.Print(rendered)
-		os.Exit(0)
+		os.Exit(showGuide(os.Stdout, os.Stderr))
 	case inv.version:
 		fmt.Println(version.Version)
 		os.Exit(0)

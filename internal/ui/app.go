@@ -77,7 +77,6 @@ type App struct {
 	repoStatus screens.RepositoryStatusModel
 	settings   screens.SettingsModel
 	review     screens.ReviewScreen
-	help       screens.HelpModel
 
 	toast         string
 	toastID       int    // incremented each time a.toast is set; guards against stale dismiss timers
@@ -115,7 +114,6 @@ func NewApp(deps Dependencies) App {
 		detail:     screens.NewPackageDetailModel(deps),
 		repoStatus: screens.NewRepositoryStatusModel(deps),
 		settings:   screens.NewSettingsModel(deps),
-		help:       screens.NewHelpModel(),
 		deps:       deps,
 	}
 }
@@ -228,8 +226,6 @@ func (a App) syncScreenSize() (App, tea.Cmd) {
 	cmds = append(cmds, c)
 	a.settings, c = a.settings.Update(size)
 	cmds = append(cmds, c)
-	a.help, c = a.help.Update(size)
-	cmds = append(cmds, c)
 	// Review is constructed lazily on first navigation; a zero-value
 	// ReviewScreen must not receive a size.
 	if a.review.Package() != "" {
@@ -265,8 +261,7 @@ func (a App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 	// 5. Operation results: never stops a message; results go on to
-	// every screen but Help, with the App and queue command returned
-	// here.
+	// every screen, with the App and queue command returned here.
 	a, queueCmd := a.handleOperationResult(msg)
 	// 6. Requests: every one is queued and stops here.
 	if m, cmd, done := a.handleRequest(msg); done {
@@ -456,8 +451,6 @@ func (a App) viewScreen() string {
 		return a.repoStatus.View()
 	case msgs.ScreenSettings:
 		return a.settings.View()
-	case msgs.ScreenHelp:
-		return a.help.View()
 	case msgs.ScreenReview:
 		return a.review.View()
 	default:
@@ -539,7 +532,10 @@ func (a App) handleToasts(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	case msgs.ToolDoneMsg:
 		m, cmd := a.toolDone(msg)
 		return m, cmd, true
-	// Both menus are views of aur-curator.log, by level (#611).
+	// 4, 5 and 6 open a text in the pager, not a screen (#590, #661).
+	case msgs.OpenGuideMsg:
+		return a, screens.OpenGuide(a.width), true
+	// Both logs are views of aur-curator.log, by level (#611).
 	case msgs.OpenErrorLogMsg:
 		return a, screens.OpenLog("error log", logview.Errors, applog.MainPath(a.deps.Config.RootPath)), true
 	case msgs.OpenActivityLogMsg:
@@ -558,7 +554,7 @@ func (a App) handleToasts(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 
 // handleOperationResult is update's stage 5 (#529): App owns the
 // queue. It records a result and starts the next operation, and never
-// stops the message, which goes on to every screen but Help; the
+// stops the message, which goes on to every screen; the
 // returned command is batched with the screens' there.
 func (a App) handleOperationResult(msg tea.Msg) (App, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -703,7 +699,7 @@ func (a App) enqueueRequest(op Operation) (App, tea.Cmd) {
 // batching queueCmd (from stage 5) with their commands.
 func (a App) forward(msg tea.Msg, queueCmd tea.Cmd) (App, tea.Cmd) {
 	// Broadcast operation completion/failure/cancellation to every screen
-	// except Help (it has no derived state), so each can independently
+	// so each can independently
 	// refresh its derived state regardless of which screen is currently
 	// active. All other message types continue to reach only the active
 	// screen (e.g. NavigateMsg).
@@ -773,8 +769,6 @@ func (a App) forward(msg tea.Msg, queueCmd tea.Cmd) (App, tea.Cmd) {
 			a.repoStatus, cmd = a.repoStatus.Update(msg)
 		case msgs.ScreenSettings:
 			a.settings, cmd = a.settings.Update(msg)
-		case msgs.ScreenHelp:
-			a.help, cmd = a.help.Update(msg)
 		}
 	}
 	if queueCmd != nil {
@@ -835,9 +829,6 @@ func (a App) handleWindowSize(msg tea.WindowSizeMsg) (App, tea.Cmd) {
 	case msgs.ScreenSettings:
 		debug.Logf("app", "  -> settings.Update(WindowSizeMsg, content W=%d H=%d)", msg.Width, max(a.height-a.topHeight()-a.bottomHeight(), 0))
 		a.settings, cmd = a.settings.Update(a.screenWindowSizeMsg())
-	case msgs.ScreenHelp:
-		debug.Logf("app", "  -> help.Update(WindowSizeMsg, content W=%d H=%d)", msg.Width, max(a.height-a.topHeight()-a.bottomHeight(), 0))
-		a.help, cmd = a.help.Update(a.screenWindowSizeMsg())
 	case msgs.ScreenReview:
 		debug.Logf("app", "  -> review.Update(WindowSizeMsg, content W=%d H=%d)", msg.Width, max(a.height-a.topHeight()-a.bottomHeight(), 0))
 		a.review, cmd = a.review.Update(a.screenWindowSizeMsg())
@@ -856,6 +847,7 @@ func (a App) handleBack(msg msgs.BackMsg) (tea.Model, tea.Cmd) {
 	}
 	prev := a.history[len(a.history)-1]
 	a.history = a.history[:len(a.history)-1]
+	a = a.leaveScreen()
 	a.screen = prev
 	{
 		ctx := trace.WithPackage(trace.Start(context.Background(), "nav_back"), a.detail.Package()) // #605
@@ -924,6 +916,9 @@ func (a App) requestQuit() (App, tea.Cmd) {
 // jump, goes back to the target if history holds it: menuHistory) and
 // switches to the target screen. Also clears any lingering toast.
 func (a App) handleNavigate(msg msgs.NavigateMsg) (tea.Model, tea.Cmd) {
+	if msg.To != a.screen {
+		a = a.leaveScreen()
+	}
 	switch {
 	case msg.To == a.screen:
 	case msg.FromMenu:
@@ -954,11 +949,23 @@ func (a App) handleNavigate(msg msgs.NavigateMsg) (tea.Model, tea.Cmd) {
 	case msgs.ScreenRepositoryStatus:
 		a.repoStatus, _ = a.repoStatus.Update(a.screenWindowSizeMsg())
 		return a, a.repoStatus.Init()
-	case msgs.ScreenHelp:
-		a.help, _ = a.help.Update(a.screenWindowSizeMsg())
-		return a, nil
 	}
 	return a, nil
+}
+
+// leaveScreen abandons the Build or Confirm flow of the screen shown now,
+// before another one replaces it. A key pressed just before `b` or `c` can
+// change the screen once the flow has started; its result then reaches the
+// new screen only, and the gate would wait for it, holding every key, when
+// the user comes back (#658).
+func (a App) leaveScreen() App {
+	switch a.screen {
+	case msgs.ScreenDashboard:
+		a.dashboard = a.dashboard.AbandonGates()
+	case msgs.ScreenPackageDetail:
+		a.detail = a.detail.AbandonGates()
+	}
+	return a
 }
 
 // menuHistory is the history after a Nav Menu jump from current to a

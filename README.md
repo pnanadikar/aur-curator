@@ -225,7 +225,10 @@ aur-curator [flags] <config-file> remove <package-name>  stop curating a package
 ```
 
 `aur-curator --help` lists the commands, flags and environment variables;
-`aur-curator --help=full` (or `?` in the TUI) shows the full guide.
+`aur-curator --help=full` (or `4` in the TUI) opens the full guide in your
+pager (`$PAGER`, else `less -R`), where you can search it. Piped or
+redirected, it is printed as plain text. Set `NO_COLOR=1` for a guide
+without colours.
 
 ### Curating your first package
 
@@ -560,11 +563,13 @@ in two views.
 - **The error log**: failures (ERROR) and things that were degraded but
   carried on (WARN), each with what failed, its cause and the whole
   error. Look here first when an operation fails.
-- **The activity log**: one record for every change: import, review
-  decision, merge, build, confirm, publish, remove, and a fetch that
-  brought something new, each with what changed (commits, version,
-  files). This is your record of what was decided and done, similar to
-  `/var/log/pacman.log`. Failures are in the error log, not here.
+- **The activity log**: everything that happened, in one list: every
+  change (import, review decision, merge, build, confirm, publish, remove,
+  and a fetch that brought something new) with what changed (commits,
+  version, files), and the failures among them, marked `ERROR` or `WARN`,
+  with their cause. It is grouped by run of aur-curator, this session first.
+  This is your record of what was decided and done, similar to
+  `/var/log/pacman.log`. Look here to see how a batch of builds went.
 
 In the TUI, the Nav Menu opens them in your pager (`$PAGER`, else
 `less -R`): `5` the error log, `6` the activity log, newest first, one

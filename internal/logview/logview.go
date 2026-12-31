@@ -1,7 +1,8 @@
 // Package logview turns aur-curator.log and its rotated copies into the
 // Nav Menu's two views: the error log (WARN and ERROR records) and the
-// activity log (INFO records), newest first, one line per record in
-// aligned columns (tui-dashboard-wireframe.md § 1, #611).
+// activity log (everything that happened: INFO, WARN and ERROR, grouped by
+// run, #666), newest first, one line per record in aligned columns
+// (tui-dashboard-wireframe.md § 1, #611).
 //
 // It is pure: bytes in, text out. Reading the files is the caller's
 // (screens.OpenLog). A decoded record's values hold the raw text of git,
@@ -32,7 +33,8 @@ const (
 	// Errors is the error log, menu 5: WARN and ERROR records, and any
 	// line that is not a record.
 	Errors View = iota
-	// Activity is the activity log, menu 6: INFO records.
+	// Activity is the activity log, menu 6: INFO, WARN and ERROR records,
+	// grouped by run of aur-curator (#666).
 	Activity
 )
 
@@ -58,19 +60,20 @@ const timeLayout = "2006-01-02 15:04:05"
 // current file, then .1.gz, .2.gz, .3.gz), and how many lines it holds
 // besides the header: records, lines that are not records (Errors only),
 // and notes for files that could not be read. With none, the view is
-// empty, and the caller says so instead of paging it.
-func Render(v View, sources []Source) (string, int) {
+// empty, and the caller says so instead of paging it. this is the running
+// aur-curator, for the activity log's headings (renderActivity).
+func Render(v View, sources []Source, this Run) (string, int) {
+	if v == Activity {
+		return renderActivity(sources, this)
+	}
 	var rows []string
 	for _, src := range sources {
-		data, err := src.Data, src.Err
-		if err == nil && src.Gzip {
-			data, err = gunzip(data)
-		}
-		if err != nil {
-			rows = append(rows, fmt.Sprintf("--- %s not read: %s ---", src.Name, err))
+		data, note := src.read()
+		if note != "" {
+			rows = append(rows, note)
 			continue
 		}
-		rows = append(rows, reversed(fileRows(v, data))...)
+		rows = append(rows, reversed(errorRows(data))...)
 	}
 	if len(rows) == 0 {
 		return "", 0
@@ -78,7 +81,7 @@ func Render(v View, sources []Source) (string, int) {
 	var b strings.Builder
 	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 	// Writes to a strings.Builder do not fail.
-	_, _ = fmt.Fprintln(tw, header(v))
+	_, _ = fmt.Fprintln(tw, "TIME\tLEVEL\tSOURCE\tPKG\tMSG\t")
 	for _, r := range rows {
 		_, _ = fmt.Fprintln(tw, r)
 	}
@@ -86,11 +89,17 @@ func Render(v View, sources []Source) (string, int) {
 	return sanitize.Escape(b.String()), len(rows)
 }
 
-func header(v View) string {
-	if v == Activity {
-		return "TIME\tEVENT\tPKG\t"
+// read is the source's bytes, decompressed, or the note that stands in its
+// place when it could not be read.
+func (s Source) read() (data []byte, note string) {
+	data, err := s.Data, s.Err
+	if err == nil && s.Gzip {
+		data, err = gunzip(data)
 	}
-	return "TIME\tLEVEL\tSOURCE\tPKG\tMSG\t"
+	if err != nil {
+		return nil, fmt.Sprintf("--- %s not read: %s ---", s.Name, err)
+	}
+	return data, ""
 }
 
 // gunzip decompresses a rotated copy, up to MaxUncompressed.
@@ -109,25 +118,31 @@ func gunzip(data []byte) ([]byte, error) {
 	return out, nil
 }
 
-// fileRows is one file's rows for v, in file order (oldest first).
-func fileRows(v View, data []byte) []string {
-	var rows []string
+// recordLines is one file's lines, in file order (oldest first), without
+// the empty ones.
+func recordLines(data []byte) [][]byte {
+	var out [][]byte
 	for _, line := range bytes.Split(data, []byte("\n")) {
 		line = bytes.TrimRight(line, "\r")
-		if len(bytes.TrimSpace(line)) == 0 {
-			continue
+		if len(bytes.TrimSpace(line)) > 0 {
+			out = append(out, line)
 		}
+	}
+	return out
+}
+
+// errorRows is one file's rows for the error log, in file order. A line that
+// is not a record, from a crash in the middle of a write, is a row.
+func errorRows(data []byte) []string {
+	var rows []string
+	for _, line := range recordLines(data) {
 		rec, err := parse(line)
 		if err != nil {
-			// Not a record: a crash in the middle of a write. The error
-			// log shows it; the activity log has nothing to say about it.
-			if v == Errors {
-				rows = append(rows, "-\t?\t-\t-\t"+quote(string(line))+"\t")
-			}
+			rows = append(rows, "-\t?\t-\t-\t"+quote(string(line))+"\t")
 			continue
 		}
-		if row, ok := rec.row(v); ok {
-			rows = append(rows, row)
+		if level := rec.get(keyLevel); level == "ERROR" || level == "WARN" {
+			rows = append(rows, rec.errorRow(level))
 		}
 	}
 	return rows
@@ -224,30 +239,30 @@ const (
 	keyErr    = "err"
 )
 
-// row is the record's line in v, and whether v shows it.
-func (r record) row(v View) (string, bool) {
-	level := r.get(keyLevel)
-	switch v {
-	case Errors:
-		if level != "ERROR" && level != "WARN" {
-			return "", false
-		}
-		cols := []string{showTime(r.get(keyTime)), level, column(r.get(keySource)), column(r.get(keyPkg)), column(r.get(keyMsg))}
-		kv := r.pairs(keyCause, keyErr)
-		return strings.Join(cols, "\t") + "\t" + kv, true
-	case Activity:
-		if level != "INFO" {
-			return "", false
-		}
-		cols := []string{showTime(r.get(keyTime)), column(r.get(keyMsg)), column(r.get(keyPkg))}
-		return strings.Join(cols, "\t") + "\t" + r.pairs(), true
-	}
-	return "", false
+// errorRow is the record's line in the error log.
+func (r record) errorRow(level string) string {
+	cols := []string{showTime(r.get(keyTime)), level, column(r.get(keySource)), column(r.get(keyPkg)), column(r.get(keyMsg))}
+	return strings.Join(cols, "\t") + "\t" + r.pairs(keyCause, keyErr)
 }
 
 // pairs is the record's other fields as k="v": first the keys in first
 // (when present), then the rest in record order, then op and trace.
 func (r record) pairs(first ...string) string {
+	parts := r.fieldParts(first...)
+	for _, k := range []string{keyOp, keyTrace} {
+		for _, f := range r {
+			if f.key == k {
+				parts = append(parts, k+"="+quote(f.value))
+			}
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+// fields is pairs without op and trace.
+func (r record) fields() string { return strings.Join(r.fieldParts(), " ") }
+
+func (r record) fieldParts(first ...string) []string {
 	shown := map[string]bool{keyTime: true, keyLevel: true, keyMsg: true, keySource: true, keyPkg: true, keyOp: true, keyTrace: true}
 	var parts []string
 	add := func(f field) {
@@ -266,14 +281,7 @@ func (r record) pairs(first ...string) string {
 			add(f)
 		}
 	}
-	for _, k := range []string{keyOp, keyTrace} {
-		for _, f := range r {
-			if f.key == k {
-				parts = append(parts, k+"="+quote(f.value))
-			}
-		}
-	}
-	return strings.Join(parts, " ")
+	return parts
 }
 
 // showTime is a record's time in local time, or the text as it is when it

@@ -344,6 +344,29 @@ own Analyze runs (#551) or its decision is being saved (#545); those are
 the screen's conditions, not the package's (`tui-review.md` § Action
 Bar).
 
+### While a Check Runs
+
+The Build and Confirm flows read files before they can ask anything, and a
+large package takes a noticeable time. Both wait in the same way (#658):
+
+- After 200 ms a notice says what is being done, with `[Esc] Cancel`. A
+  check that ends sooner shows none. When a question comes between two
+  checks, the second is a new wait with its own 200 ms; two checks with no
+  question between them are one wait.
+- From the key press on, also before the notice is shown, every key is held
+  back from the screen: the cursor stays on the package, and a second `b`
+  or `c` does nothing. The keys that work on every screen (`^C`, `^Q`,
+  `^T`) still work.
+- `Esc` alone abandons the wait: nothing is built, confirmed or recorded,
+  and a result that comes later is dropped. Enter does nothing, because it
+  would answer yes to the question if that replaced the notice at that
+  moment.
+- Leaving the screen abandons the wait too. A key pressed just before `b`
+  or `c` can do that; the result would reach the other screen and be lost.
+
+Abandoning does not stop a file read that has started. It ends by itself,
+and changes nothing.
+
 ### Build Confirmation
 
 Pressing Build (T10, T15) on the Dashboard or on Package Details runs the
@@ -362,6 +385,9 @@ at the key press, never from a value shown on screen.
 3. **Rebuild** — § Rebuild Confirmation.
 
 When every stage has passed, the build is requested.
+
+While the checks run, the flow waits as in § While a Check Runs, showing
+`Checking <package> before the build…`.
 
 ### Rebuild Confirmation
 
@@ -387,7 +413,8 @@ running or failed rebuild leaves the state unchanged.
 Pressing Confirm (T11) on the Dashboard or on Package Details runs the
 same flow, from one shared implementation (#525). aur-curator first
 inspects every artifact of the last success (`domain.md` § Build →
-Confirmed), showing `Inspecting <package>…`, then opens a modal:
+Confirmed), waiting as in § While a Check Runs with `Inspecting
+<package>…`, then opens a modal:
 
 - per artifact: its file name and the file's sha256, read with the
   inspection (not the one in its artifact record, #565), then each

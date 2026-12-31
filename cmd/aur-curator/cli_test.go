@@ -155,7 +155,7 @@ func TestSynopsisLiteral(t *testing.T) {
 		"\n  --debug     write the debug log, <workspace>/.aur-curator/debug.log\n  -h, --help  show this summary; --help=full shows the full guide\n",
 		"\n  A single dash works too: -debug.\n",
 		"\n  AUR_CURATOR_DEBUG  set to 1: the same as --debug\n\n",
-		"\nFull guide: aur-curator --help=full, or ? in the TUI.\n",
+		"\nFull guide: aur-curator --help=full, or 4 in the TUI.\n",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("synopsis lacks %q:\n%s", want, s)

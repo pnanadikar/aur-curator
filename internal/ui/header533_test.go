@@ -64,11 +64,11 @@ func TestHeaderWidth533(t *testing.T) {
 // is cut from the left (#533).
 func TestBreadcrumb533(t *testing.T) {
 	const (
-		dash   = msgs.ScreenDashboard
-		detail = msgs.ScreenPackageDetail
-		review = msgs.ScreenReview
-		repo   = msgs.ScreenRepositoryStatus
-		help   = msgs.ScreenHelp
+		dash     = msgs.ScreenDashboard
+		detail   = msgs.ScreenPackageDetail
+		review   = msgs.ScreenReview
+		repo     = msgs.ScreenRepositoryStatus
+		settings = msgs.ScreenSettings
 	)
 	tests := []struct {
 		name    string
@@ -79,8 +79,8 @@ func TestBreadcrumb533(t *testing.T) {
 	}{
 		{"Dashboard", nil, dash, 128, "Packages"},
 		{"Review", []msgs.Screen{dash, detail}, review, 128, "Packages › yay › Review"},
-		{"menu jumps", []msgs.Screen{dash, detail, repo}, help, 128, "Packages › yay › Repository › Help"},
-		{"cut from the left", []msgs.Screen{dash, detail, repo}, help, 20, "…› Repository › Help"},
+		{"menu jumps", []msgs.Screen{dash, detail, repo}, settings, 128, "Packages › yay › Repository › Settings"},
+		{"cut from the left", []msgs.Screen{dash, detail, repo}, settings, 24, "…› Repository › Settings"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -97,7 +97,7 @@ func TestBreadcrumb533(t *testing.T) {
 func TestViewHeaderTwoLines533(t *testing.T) {
 	a := newApp532(t)
 	a = update532(t, a, msgs.NavigateMsg{To: msgs.ScreenPackageDetail, Package: "yay"})
-	a = update532(t, a, msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true})
+	a = update532(t, a, msgs.NavigateMsg{To: msgs.ScreenSettings, FromMenu: true})
 	lines := strings.Split(ansi.Strip(a.viewHeader()), "\n")
 	if len(lines) != 2 {
 		t.Fatalf("header has %d lines, want 2:\n%s", len(lines), strings.Join(lines, "\n"))
@@ -105,7 +105,7 @@ func TestViewHeaderTwoLines533(t *testing.T) {
 	if !strings.HasPrefix(lines[0], "aur-curator ") || !strings.HasSuffix(lines[0], "Last Refresh: —") {
 		t.Errorf("first line: %q", lines[0])
 	}
-	if lines[1] != "Packages › yay › Help" {
+	if lines[1] != "Packages › yay › Settings" {
 		t.Errorf("breadcrumb: %q", lines[1])
 	}
 }

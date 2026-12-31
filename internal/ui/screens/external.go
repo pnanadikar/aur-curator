@@ -16,7 +16,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/pramod/aur-curator/internal/domain"
+	"github.com/pramod/aur-curator/internal/help"
 	"github.com/pramod/aur-curator/internal/logview"
+	"github.com/pramod/aur-curator/internal/pager"
+	"github.com/pramod/aur-curator/internal/trace"
 	"github.com/pramod/aur-curator/internal/ui/msgs"
 )
 
@@ -71,25 +74,6 @@ func toolFailed(what string, pkg domain.PackageName, err error) tea.Cmd {
 	return func() tea.Msg { return msgs.ToolDoneMsg{What: what, Pkg: pkg, Err: err} }
 }
 
-// pagerCmd returns the pager command for path: $PAGER split on
-// whitespace, without a shell, or "less -R" when it is unset or blank. The
-// pager runs without LESSOPEN and LESSCLOSE: lesspipe would run a program
-// on the hostile file, which is plain text and needs no filter (#488).
-func pagerCmd(path string) *exec.Cmd {
-	args := strings.Fields(os.Getenv("PAGER"))
-	if len(args) == 0 {
-		args = []string{"less", "-R"}
-	}
-	cmd := exec.Command(args[0], append(args[1:], path)...) //nolint:gosec // $PAGER is the user's own choice
-	for _, kv := range os.Environ() {
-		if strings.HasPrefix(kv, "LESSOPEN=") || strings.HasPrefix(kv, "LESSCLOSE=") {
-			continue
-		}
-		cmd.Env = append(cmd.Env, kv)
-	}
-	return cmd
-}
-
 // unsafeNameChars are replaced in a temp file's name.
 var unsafeNameChars = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
@@ -108,15 +92,15 @@ func openPager(pkg domain.PackageName, name, content string) tea.Cmd {
 	pattern := "aur-curator-" + unsafeNameChars.ReplaceAllString(string(pkg), "-") +
 		"-*-" + unsafeNameChars.ReplaceAllString(name, "-")
 	return func() tea.Msg {
-		return pageCopy(pkg, pattern, ansi.Strip(content))
+		return pageCopy(pkg, pattern, ansi.Strip(content), pager.Command)
 	}
 }
 
 // pageCopy writes content to a private temp file named by pattern
-// (os.CreateTemp) and opens it in the pager; the file is removed when the
-// pager exits. It does I/O, so it runs inside a command, never in Update.
+// (os.CreateTemp) and opens it in the pager, with the command that command
+// makes for it; the file is removed when the pager exits. It does I/O, so it runs inside a command, never in Update.
 // A failed write is a failed Pager ToolDoneMsg, and no pager starts.
-func pageCopy(pkg domain.PackageName, pattern, content string) tea.Msg {
+func pageCopy(pkg domain.PackageName, pattern, content string, command func(path string) *exec.Cmd) tea.Msg {
 	const what = "Pager"
 	f, err := os.CreateTemp("", pattern) // mode 0600
 	if err != nil {
@@ -131,7 +115,23 @@ func pageCopy(pkg domain.PackageName, pattern, content string) tea.Msg {
 		_ = os.Remove(path)
 		return toolFailed(what, pkg, werr)()
 	}
-	return runTool(what, pkg, pagerCmd(path), func() { _ = os.Remove(path) })()
+	return runTool(what, pkg, command(path), func() { _ = os.Remove(path) })()
+}
+
+// OpenGuide opens the guide in the pager, from the Nav Menu (#661), wrapped
+// for a terminal of the given width. It is aur-curator's own text, so its
+// colours are kept, unlike openPager's. A failure is a failed ToolDoneMsg,
+// which App toasts and logs.
+//
+// The returned command does the work; OpenGuide itself does no I/O.
+func OpenGuide(width int) tea.Cmd {
+	return func() tea.Msg {
+		text, err := help.ForPager(width)
+		if err != nil {
+			return toolFailed("Opening the guide", "", err)()
+		}
+		return pageCopy("", "aur-curator-*-guide.txt", text, pager.ForGuide)
+	}
 }
 
 // OpenLog opens view of the log at path in the pager, from the Nav Menu
@@ -167,12 +167,13 @@ func OpenLog(name string, view logview.View, path string) tea.Cmd {
 			}
 			sources = append(sources, logview.Source{Name: filepath.Base(rotated), Data: data, Gzip: true, Err: err})
 		}
-		text, lines := logview.Render(view, sources)
+		prefix, start := trace.Run()
+		text, lines := logview.Render(view, sources, logview.Run{Prefix: prefix, Start: start})
 		if lines == 0 {
 			return msgs.ToastMsg{Text: "The " + name + " is empty"}
 		}
 		pattern := "aur-curator-*-" + unsafeNameChars.ReplaceAllString(name, "-") + ".log"
-		return pageCopy("", pattern, text)
+		return pageCopy("", pattern, text, pager.Command)
 	}
 }
 

@@ -50,7 +50,7 @@ func TestBuildGateStatusFailureLogged582(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := openLog601(t)
 			tc.gp.mockGitProvider = &mockGitProvider{}
-			_, cmd := NewBuildGate(deps.Dependencies{Git: tc.gp, Config: domain.WorkspaceConfig{RootPath: root}}).Start("yay")
+			_, cmd := quietGate658(deps.Dependencies{Git: tc.gp, Config: domain.WorkspaceConfig{RootPath: root}}).Start("yay")
 			cmd()
 			lines := errorLog582(t, root)
 			switch {

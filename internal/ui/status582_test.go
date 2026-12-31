@@ -55,7 +55,7 @@ func TestStatusBarNamesAURCheckFailures582(t *testing.T) {
 	}
 
 	a = updateApp(t, a, msgs.AURUpdateMsg{Err: errors.New("aur.archlinux.org: timeout"), TraceCtx: context.Background()})
-	for _, screen := range []msgs.Screen{msgs.ScreenDashboard, msgs.ScreenHelp} {
+	for _, screen := range []msgs.Screen{msgs.ScreenDashboard, msgs.ScreenRepositoryStatus} {
 		a.screen = screen
 		if got, want := lastLine(), "⚠ AUR check failed (see the error log, menu 5)"; !strings.Contains(got, want) {
 			t.Errorf("screen %v: status bar = %q, want %q", screen, got, want)

@@ -54,6 +54,7 @@ func gateAt(pkg domain.PackageName, stage buildGateStage) BuildGate {
 		run:   nextBuildGateRun(),
 		stage: stage,
 		ctx:   context.Background(),
+		wait:  gateWait{after: noTimer658},
 	}
 }
 
@@ -302,7 +303,7 @@ func TestBuildGateStart(t *testing.T) {
 	}
 
 	gp := gateGit{mockGitProvider: &mockGitProvider{}, status: &git.RepositoryStatus{Clean: true}, n: 4}
-	g, cmd = NewBuildGate(deps.Dependencies{Git: gp}).Start("yay")
+	g, cmd = quietGate658(deps.Dependencies{Git: gp}).Start("yay")
 	if g.stage != buildGateChecking || cmd == nil {
 		t.Fatalf("stage %v, cmd %v", g.stage, cmd != nil)
 	}
@@ -325,7 +326,7 @@ func TestBuildGateStart(t *testing.T) {
 func TestBuildGateStatusNilIsAnError(t *testing.T) {
 	gp := gateGit{mockGitProvider: &mockGitProvider{}}
 	cfg := domain.WorkspaceConfig{RootPath: t.TempDir()} // the failure is logged (#582)
-	g, cmd := NewBuildGate(deps.Dependencies{Git: gp, Config: cfg}).Start("yay")
+	g, cmd := quietGate658(deps.Dependencies{Git: gp, Config: cfg}).Start("yay")
 	msg := cmd().(buildGateCheckedMsg)
 	if msg.statusErr == nil {
 		t.Fatal("nil status must be reported as an error")
@@ -372,7 +373,7 @@ func TestBuildGateRebuildCheckCmd(t *testing.T) {
 // dropped, never opening a modal for Detail's package.
 func TestDashboardResultNotAcceptedByDetail(t *testing.T) {
 	gp := gateGit{mockGitProvider: &mockGitProvider{}, status: &git.RepositoryStatus{Clean: true}, n: 2}
-	dash := NewBuildGate(deps.Dependencies{Git: gp})
+	dash := quietGate658(deps.Dependencies{Git: gp})
 	dash, cmd := dash.Start("yay")
 	result := cmd()
 
@@ -431,6 +432,7 @@ func TestDashboardBuildKeyStartsGate(t *testing.T) {
 		want bool
 	}{{lifecycle.Published, true}, {lifecycle.Merged, true}, {lifecycle.Approved, false}} {
 		m := loadSnaps(NewDashboardModel(deps.Dependencies{Git: gp}), snapInState("yay", tc.lc))
+		m.gate = quietGate658(m.deps)
 		m, cmd := m.Update(keyRune("b"))
 		started := m.gate.stage == buildGateChecking
 		if started != tc.want || (cmd != nil) != tc.want {

@@ -15,8 +15,9 @@ type NavItem struct {
 	Live  bool
 }
 
-// DefaultNavItems returns the standard navigation menu items. 5 and 6 open
-// the logs in the pager rather than a screen (#590).
+// DefaultNavItems returns the standard navigation menu items. 4, 5 and 6
+// open the guide and the logs in the pager rather than a screen (#590,
+// #661).
 func DefaultNavItems() []NavItem {
 	return []NavItem{
 		{Key: "1", Label: "Packages", Live: true},

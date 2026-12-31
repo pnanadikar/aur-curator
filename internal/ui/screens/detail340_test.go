@@ -79,9 +79,10 @@ func TestDetailConfirmPublishKeys(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			m := detailAt(tc.ls, "A")
+			m.confirmGate = quietConfirm658(m.deps)
 			m, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(tc.key)})
 			// c goes through the Confirm modal (#525): inspection, then y.
-			if cmd != nil && m.confirmGate.ModalOpen() {
+			if cmd != nil && m.confirmGate.stage == confirmGateInspecting {
 				m, _ = m.Update(cmd())
 				if !m.confirmGate.ModalOpen() {
 					t.Fatal("no Confirm modal after the inspection")

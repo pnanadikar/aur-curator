@@ -22,6 +22,9 @@ const (
 	ModalKindConfirmText
 	// ModalKindNotice displays information only; Enter or Esc dismisses it.
 	ModalKindNotice
+	// ModalKindWait says that something is being done; only Esc acts, and
+	// cancels it.
+	ModalKindWait
 )
 
 // ModalResult reports the user's action from a modal update.
@@ -93,6 +96,17 @@ func NewNoticeModal(lines ...string) ConfirmModal {
 	}
 }
 
+// NewWaitModal constructs a modal that says what is being done, from one
+// or more text lines. Esc reports Cancelled. Enter does nothing: a
+// question may replace the modal at any moment, and Enter would answer it
+// (#658).
+func NewWaitModal(lines ...string) ConfirmModal {
+	return ConfirmModal{
+		kind:  ModalKindWait,
+		lines: append([]string(nil), lines...),
+	}
+}
+
 // SetWidth updates the target width for centering the modal.
 func (m *ConfirmModal) SetWidth(width int) {
 	m.width = width
@@ -124,6 +138,8 @@ func (m *ConfirmModal) Update(msg tea.Msg) (ModalResult, tea.Cmd) {
 		return m.updateConfirmText(keyMsg)
 	case ModalKindNotice:
 		return m.updateNotice(keyMsg)
+	case ModalKindWait:
+		return ModalResult{Cancelled: keyMsg.String() == "esc"}, nil
 	default:
 		return ModalResult{}, nil
 	}
@@ -158,6 +174,9 @@ func (m ConfirmModal) View() string {
 	case ModalKindNotice:
 		lines = append(lines, m.lines...)
 		lines = append(lines, "", theme.SubtleStyle().Render("[Enter/Esc] Dismiss"))
+	case ModalKindWait:
+		lines = append(lines, m.lines...)
+		lines = append(lines, "", theme.SubtleStyle().Render("[Esc] Cancel"))
 	default:
 		lines = append(lines, m.prompt)
 	}

@@ -21,6 +21,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"sync/atomic"
+	"time"
 
 	"github.com/pramod/aur-curator/internal/applog"
 	"github.com/pramod/aur-curator/internal/domain"
@@ -38,6 +39,15 @@ type (
 
 // processPrefix names this process in its trace IDs (D14).
 var processPrefix = newPrefix()
+
+// processStart is when this process started, near enough: package
+// initialisation.
+var processStart = time.Now()
+
+// Run is this process in the log: the prefix of its trace IDs, and when it
+// started. The log has no record of a start (domain.md § Workspace → Logs,
+// #666).
+func Run() (prefix string, start time.Time) { return processPrefix, processStart }
 
 // newPrefix is four random hex digits.
 func newPrefix() string {

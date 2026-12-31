@@ -32,7 +32,9 @@ func TestMenuJumpsInHistory533(t *testing.T) {
 		detail = msgs.ScreenPackageDetail
 		review = msgs.ScreenReview
 		repo   = msgs.ScreenRepositoryStatus
-		help   = msgs.ScreenHelp
+		// Settings has no menu key yet, but App can show it: the second
+		// menu screen these cases need.
+		settings = msgs.ScreenSettings
 	)
 	tests := []struct {
 		name        string
@@ -40,14 +42,14 @@ func TestMenuJumpsInHistory533(t *testing.T) {
 		wantHistory []msgs.Screen
 		wantPkg     domain.PackageName // a.detail's package at the end, when set
 	}{
-		{"Esc reverses a jump", []navStep533{menu533(help), back533(dash)}, nil, ""},
+		{"Esc reverses a jump", []navStep533{menu533(settings), back533(dash)}, nil, ""},
 		{"jumps back and forth do not grow it", []navStep533{menu533(repo), menu533(dash), menu533(repo), menu533(dash), menu533(repo)}, []msgs.Screen{dash}, ""},
 		{"back through two jumps from Package Details", []navStep533{
-			open533(detail, "foo"), menu533(repo), menu533(help),
+			open533(detail, "foo"), menu533(repo), menu533(settings),
 			back533(repo), back533(detail), back533(dash),
 		}, nil, "foo"},
 		{"a jump to a screen on the way back goes back to it", []navStep533{
-			open533(detail, "foo"), menu533(repo), menu533(help), menu533(repo),
+			open533(detail, "foo"), menu533(repo), menu533(settings), menu533(repo),
 		}, []msgs.Screen{dash, detail}, ""},
 		{"never back to another package", []navStep533{
 			open533(detail, "foo"), menu533(dash), open533(detail, "bar"), menu533(repo),

@@ -316,7 +316,7 @@ func synopsis() string {
 	}
 	writeRows(&b, rows)
 
-	b.WriteString("\nFull guide: " + appName + " --help=" + helpFullValue + ", or ? in the TUI.\n")
+	b.WriteString("\nFull guide: " + appName + " --help=" + helpFullValue + ", or 4 in the TUI.\n")
 	return b.String()
 }
 

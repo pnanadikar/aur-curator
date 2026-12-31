@@ -360,6 +360,13 @@ func (m DashboardModel) loadPackagesCmd(ctx context.Context) tea.Cmd {
 	}
 }
 
+// AbandonGates ends a Build or Confirm flow in progress: the screen is
+// being left (#658).
+func (m DashboardModel) AbandonGates() DashboardModel {
+	m.gate, m.confirmGate = m.gate.Reset(), m.confirmGate.Reset()
+	return m
+}
+
 // Update processes messages for the dashboard screen.
 func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 	gate, gateCmd, handled := m.gate.Update(msg)
@@ -583,11 +590,7 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 		case "3":
 			return m, nil
 		case "4":
-			ctx := trace.Start(context.Background(), "nav_help")
-			trace.Log(ctx, "key", "action", "nav", "target", "ScreenHelp")
-			return m, func() tea.Msg {
-				return msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true}
-			}
+			return m, func() tea.Msg { return msgs.OpenGuideMsg{} }
 		case "5":
 			return m, func() tea.Msg { return msgs.OpenErrorLogMsg{} }
 		case "6":
@@ -746,11 +749,14 @@ func (m DashboardModel) View() string {
 
 	b.WriteString(m.renderActionBar())
 	body := b.String()
+	// Centred in the box the App draws, not in body: a line of body can be
+	// wider than the box, which cuts it (#658).
+	boxWidth := widgets.ScreenContentWidth(m.width)
 	if m.gate.ModalOpen() {
-		return overlay.Render(body, m.gate.View(), lipgloss.Width(body), lipgloss.Height(body))
+		return overlay.Render(body, m.gate.View(), boxWidth, lipgloss.Height(body))
 	}
 	if m.confirmGate.ModalOpen() {
-		return overlay.Render(body, m.confirmGate.View(), lipgloss.Width(body), lipgloss.Height(body))
+		return overlay.Render(body, m.confirmGate.View(), boxWidth, lipgloss.Height(body))
 	}
 	return body
 }

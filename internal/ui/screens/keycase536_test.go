@@ -82,7 +82,6 @@ func TestCapitalQQuits536(t *testing.T) {
 		"dashboard":  func(m tea.Msg) tea.Cmd { _, c := d.Update(m); return c },
 		"detail":     func(m tea.Msg) tea.Cmd { _, c := pd.Update(m); return c },
 		"repostatus": func(m tea.Msg) tea.Cmd { _, c := NewRepositoryStatusModel(deps.Dependencies{}).Update(m); return c },
-		"help":       func(m tea.Msg) tea.Cmd { _, c := NewHelpModel().Update(m); return c },
 	}
 	for name, update := range screens {
 		for _, k := range []string{"q", "Q"} {

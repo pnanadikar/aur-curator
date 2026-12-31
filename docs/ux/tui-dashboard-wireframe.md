@@ -65,11 +65,17 @@ The first row of the Dashboard:
 [1] Packages  [2] Repository  [3] Settings  [4] Help  [5] Error Log  [6] Activity Log  [q] Quit
 ```
 
-A single key press jumps to that screen. The jump goes into the Back
+A single key press jumps to that screen, or for `[4]`, `[5]` and `[6]`
+opens a text in the pager. A jump goes into the Back
 history, so `Esc` returns; a jump to a screen already in it goes back to
 that screen (`developer-guide.md` § Navigation, #533). `[1]` is the
 current screen, so it does nothing here. `[3]` is dimmed until the Settings screen
 exists.
+
+`[4]` opens the guide (`help.md`), the text of `aur-curator --help=full`, in
+the pager (#661): wrapped at the terminal's width, at most 100 columns, with
+headings and code in colour and the rest in the terminal's own colour. It is
+plain when `NO_COLOR` is set or `TERM` is `dumb`.
 
 `[5]` and `[6]` open the error log and the activity log in the pager
 (`$PAGER`, else `less -R`), at the first line. Both are views of
@@ -80,23 +86,48 @@ exists.
   other fields as `k=v` (`cause`, `err`, the rest, then `op` and
   `trace`). A line of the file that is not a record (a crash in the
   middle of a write) is a row of its own, level `?`.
-- `[6]`, the activity log: its INFO records, `TIME  EVENT  PKG`, then
-  the record's fields as `k=v` (`domain.md` § Workspace → Logs).
+- `[6]`, the activity log: everything that happened, its INFO, WARN and
+  ERROR records in one list (#666). `TIME  LEVEL  EVENT  PKG`, then for a
+  success the record's fields as `k=v` (`domain.md` § Workspace → Logs), and
+  for a problem its `cause`, or its fields when it has none; `[5]` has the
+  rest. `LEVEL` is empty for a success, so that a problem stands out.
+
+  The records are grouped by run of aur-curator, each run under a heading:
+
+  ```text
+  TIME                 LEVEL  EVENT         PKG
+  ── this session, since 2026-12-31 10:02:11 ──
+  2026-12-31 10:14:02  ERROR  build failed  unison  cause="…"
+  2026-12-31 10:11:40         build         sysz    build_id="…" …
+  ── earlier run, 2026-12-30 21:40:03 ──
+  2026-12-30 21:47:19         publish       yay     build_id="…" …
+  ```
+
+  This session is always first, with the time it started; without a record
+  of its own its heading ends `: nothing yet`. An earlier run has the time of
+  its first record in the log. A run that wrote no record is not listed, and
+  neither is an operation that changed nothing, such as a cancelled build or
+  a fetch that found nothing new (#609). A record that carries no trace ID
+  goes with this session when it is not older than its start, else with the
+  run of the record before it.
 
 Newest first, so the first screen shows what just happened, across the
 current file and its rotated copies (`aur-curator.log.1.gz` to `.3.gz`,
 read in place). A copy that cannot be read is left out, with a line at
 its place naming it and why. Time is local, `2006-01-02 15:04:05`. Every
 value is quoted as Go quotes it (`"a\nb"`), so it stays on its line and
-a newline, tab or hidden character in it shows as an escape. Quitting
-the pager returns to the screen as it was. They are not screens:
-nothing goes into the Back history. The pager gets a copy, as for `v`
-(`tui-review.md` § Your Own Tools), with hidden characters shown as
+a newline, tab or hidden character in it shows as an escape. The pager
+gets a copy, as for `v` (`tui-review.md` § Your Own Tools), with hidden characters shown as
 escapes (`\x1b`). A log with no record for the view (none yet, or only
 the other kind) opens no pager: the toast says `The error log is empty`
 (or `The activity log is empty`). A log that cannot be read gives the
 toast `Opening the error log failed: <error>`, also written to the error
 log (#590).
+
+Quitting the pager returns to the screen as it was. The guide and the logs
+are not screens: nothing goes into the Back history. While the pager is open
+the Operations panel is not visible, and a result that comes meanwhile is
+handled afterwards (`developer-guide.md` § External tools: the event loop blocks).
 
 ---
 
@@ -428,6 +459,8 @@ Build always goes through the Build confirmation flow (`workflow.md`
 § Build Confirmation). Its prompts open as a modal over the Dashboard.
 Confirm always goes through the Confirm modal (`workflow.md` § Confirm
 Confirmation, #525); its `a` opens Package Details on the Artifacts tab.
+While either reads files first, a notice says so and only `Esc` works
+(`workflow.md` § While a Check Runs, #658).
 
 `r` reloads the package list, review data and AUR check. If the list is
 empty (for example because the first load failed), it shows the loading
@@ -474,8 +507,8 @@ Drawn by the App, around every screen, not by the Dashboard:
     the box (#533).
   - The second line is the breadcrumb (#533): the screens `Esc` goes back
     through, then the current one, separated by ` › `, e.g. `Packages ›
-    yay › Review`. The labels are the Nav Menu's (Packages, Repository,
-    Help), the package's name for Package Details, and Review. Wider than
+    yay › Review`. The labels are the Nav Menu's (Packages,
+    Repository), the package's name for Package Details, and Review. Wider than
     the line, it is cut from the left with `…`, so the current screen
     always shows.
 - **Toast row**: the very first line, above the header. Short messages

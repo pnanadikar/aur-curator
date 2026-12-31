@@ -86,7 +86,7 @@ func TestLastRefreshSetBySuccessfulLoad532(t *testing.T) {
 		t.Fatalf("after a successful load: got %q, want %s", got, before.Format("15:04"))
 	}
 	// Navigating away and back keeps it.
-	a = update532(t, a, msgs.NavigateMsg{To: msgs.ScreenHelp, FromMenu: true})
+	a = update532(t, a, msgs.NavigateMsg{To: msgs.ScreenRepositoryStatus, FromMenu: true})
 	a = update532(t, a, msgs.NavigateMsg{To: msgs.ScreenDashboard, FromMenu: true})
 	if again := refreshShown(t, a); again != got {
 		t.Fatalf("after navigating back: got %q, want %q", again, got)

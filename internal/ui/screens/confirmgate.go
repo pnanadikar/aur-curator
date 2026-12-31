@@ -73,8 +73,8 @@ type confirmGateInstallMsg struct {
 // #525): inspect the last success's artifacts, show what they install
 // with special power, then ConfirmRequestedMsg on `y`. Package Details
 // and the Dashboard each embed one. Like BuildGate, a screen calls Update
-// first for every message; while the gate shows anything, every key is
-// its own.
+// first for every message; while it inspects or shows anything, every key
+// is its own.
 type ConfirmGate struct {
 	deps  deps.Dependencies
 	width int
@@ -89,6 +89,7 @@ type ConfirmGate struct {
 	inspections []artifactInspection
 
 	modal *widgets.ConfirmModal
+	wait  gateWait // the notice while it inspects (#658)
 
 	// artifactsWanted is set when the run ended with `a`: the screen
 	// shows the Artifacts tab. Cleared by Start and Reset.
@@ -109,12 +110,12 @@ func (g ConfirmGate) ArtifactsWanted() (domain.PackageName, bool) {
 
 // ModalOpen reports whether the gate shows anything (the inspection
 // notice or the Confirm modal).
-func (g ConfirmGate) ModalOpen() bool { return g.modal != nil }
+func (g ConfirmGate) ModalOpen() bool { return g.modal != nil || g.wait.shown }
 
 // View renders what the gate shows, or "".
 func (g ConfirmGate) View() string {
 	if g.modal == nil {
-		return ""
+		return g.wait.view(g.modalWidth())
 	}
 	return g.modal.View()
 }
@@ -131,10 +132,12 @@ func (g ConfirmGate) modalWidth() int { return max(g.width-8, 48) }
 
 // Reset abandons any run in progress; a result still in flight is
 // dropped when it arrives.
-func (g ConfirmGate) Reset() ConfirmGate { return ConfirmGate{deps: g.deps, width: g.width} }
+func (g ConfirmGate) Reset() ConfirmGate {
+	return ConfirmGate{deps: g.deps, width: g.width, wait: g.wait.end()}
+}
 
-// Start begins a run for pkg: the inspection, shown as a notice until it
-// arrives. onArtifacts says Confirm was pressed on the Artifacts tab,
+// Start begins a run for pkg: the inspection, with a notice when it takes
+// long (#658). onArtifacts says Confirm was pressed on the Artifacts tab,
 // which already shows the full list: the modal then offers no `a`.
 func (g ConfirmGate) Start(pkg domain.PackageName, onArtifacts bool) (ConfirmGate, tea.Cmd) {
 	g = g.Reset()
@@ -144,15 +147,18 @@ func (g ConfirmGate) Start(pkg domain.PackageName, onArtifacts bool) (ConfirmGat
 	g.run = nextConfirmGateRun()
 	g.stage = confirmGateInspecting
 	trace.Log(g.ctx, "key", "action", "pressed")
-	modal := widgets.NewNoticeModal("Inspecting " + displayPath(string(pkg)) + "…")
-	modal.SetWidth(g.modalWidth())
-	g.modal = &modal
-	return g, g.inspectCmd()
+	var timer tea.Cmd
+	g.wait, timer = g.wait.begin("Inspecting " + displayPath(string(pkg)) + "…")
+	return g, tea.Batch(g.inspectCmd(), timer)
 }
 
 // Update advances the flow. handled reports whether msg was consumed.
 func (g ConfirmGate) Update(msg tea.Msg) (ConfirmGate, tea.Cmd, bool) {
 	switch msg := msg.(type) {
+	case gateWaitMsg:
+		var mine bool
+		g.wait, mine = g.wait.elapsed(msg)
+		return g, nil, mine
 	case confirmGateInspectedMsg:
 		if g.run == 0 || msg.run != g.run || msg.pkg != g.pkg || g.stage != confirmGateInspecting {
 			trace.Log(msg.TraceCtx, "confirmGate", "kind", "inspected", "result", "dropped-stale")
@@ -162,6 +168,7 @@ func (g ConfirmGate) Update(msg tea.Msg) (ConfirmGate, tea.Cmd, bool) {
 		modal := widgets.NewChoiceModal(g.modalLines(msg)...)
 		modal.SetWidth(g.modalWidth())
 		g.modal = &modal
+		g.wait = g.wait.end()
 		g.stage = confirmGateModal
 		return g, g.modal.Focus(), true
 	case confirmGateInstallMsg:
@@ -171,21 +178,19 @@ func (g ConfirmGate) Update(msg tea.Msg) (ConfirmGate, tea.Cmd, bool) {
 		return g, openPager(g.pkg, "install.txt", msg.content), true
 	}
 
-	if g.modal == nil {
-		return g, nil, false
-	}
 	keyMsg, isKey := msg.(tea.KeyMsg)
 	if !isKey {
 		return g, nil, false
 	}
-
 	if g.stage == confirmGateInspecting {
-		// Enter or Esc on the notice abandons the run.
-		if result, _ := g.modal.Update(keyMsg); result.Confirmed || result.Cancelled {
+		if abandonsWait(keyMsg) {
 			trace.Log(g.ctx, "key", "action", "cancelled", "stage", g.stage.String())
 			return g.Reset(), nil, true
 		}
 		return g, nil, true
+	}
+	if g.modal == nil {
+		return g, nil, false
 	}
 
 	switch keyMsg.String() {

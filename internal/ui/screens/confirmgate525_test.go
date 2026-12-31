@@ -55,12 +55,9 @@ func runeKey(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes:
 // gate with its modal open.
 func startConfirm(t *testing.T, d deps.Dependencies) ConfirmGate {
 	t.Helper()
-	g := NewConfirmGate(d)
+	g := quietConfirm658(d)
 	g.SetWidth(200)
 	g, cmd := g.Start("yay", false)
-	if !g.ModalOpen() || !strings.Contains(ansi.Strip(g.View()), "Inspecting yay…") {
-		t.Fatalf("no inspecting notice: %q", ansi.Strip(g.View()))
-	}
 	msg := cmd()
 	g, _, handled := g.Update(msg)
 	if !handled || !g.ModalOpen() || g.stage != confirmGateModal {
@@ -172,7 +169,7 @@ func TestConfirmGateKeys(t *testing.T) {
 		}
 	})
 	t.Run("Esc while inspecting abandons the run", func(t *testing.T) {
-		g := NewConfirmGate(d)
+		g := quietConfirm658(d)
 		g, cmd := g.Start("yay", false)
 		g, _, _ = g.Update(tea.KeyMsg{Type: tea.KeyEsc})
 		if g.ModalOpen() {
@@ -287,7 +284,7 @@ func TestConfirmOnArtifactsTab(t *testing.T) {
 	}{{TabArtifactHistory, false}, {TabSummary, true}} {
 		m := detailAt(&domain.Build{Status: domain.BuildSuccess, ReviewedCommit: "A"}, "A")
 		m.deps = d
-		m.confirmGate = NewConfirmGate(d)
+		m.confirmGate = quietConfirm658(d)
 		m.confirmGate.SetWidth(200)
 		m.tab = tc.tab
 		m, cmd := m.Update(runeKey("c"))

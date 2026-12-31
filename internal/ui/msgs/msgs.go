@@ -21,7 +21,6 @@ const (
 	ScreenRepositoryStatus
 	ScreenSettings
 	ScreenReview
-	ScreenHelp
 )
 
 // NavigateMsg instructs App to switch to a different screen.
@@ -190,6 +189,10 @@ type ToolDoneMsg struct {
 	Err    error
 	Stderr string
 }
+
+// OpenGuideMsg asks App to open the guide in the pager: Nav Menu entry 4
+// (#661). It is not a screen, so nothing goes into the history.
+type OpenGuideMsg struct{}
 
 // OpenErrorLogMsg asks App to open the error log in the pager: Nav Menu
 // entry 5 (#590). It is not a screen, so nothing goes into the history.
